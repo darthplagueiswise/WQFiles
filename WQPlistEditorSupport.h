@@ -212,4 +212,152 @@ static inline NSNumber *_Nullable WQPParseInteger(NSString *text)
     return [NSNumber numberWithUnsignedLongLong:value];
 }
 
+// Decoded payloads are a presentation layer only. The model keeps its original
+// NSString/NSData storage type, including when the bytes are UTF-8 JSON.
+enum { WQPMaxDecodedPayloadBytes = 2 * 1024 * 1024 };
+
+static inline BOOL WQPIsJSONPayload(NSData *data)
+{
+    return data.length > 0 && data.length <= WQPMaxDecodedPayloadBytes &&
+        [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingFragmentsAllowed error:NULL] != nil;
+}
+
+static inline NSString *_Nullable WQPReadableUTF8(NSData *data)
+{
+    if (!data.length || data.length > WQPMaxDecodedPayloadBytes) return nil;
+    NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    if (!text.length) return nil;
+    NSMutableCharacterSet *controls = [NSCharacterSet.controlCharacterSet mutableCopy];
+    [controls removeCharactersInString:@"\t\r\n"];
+    if ([text rangeOfCharacterFromSet:controls].location != NSNotFound) return nil;
+    return text;
+}
+
+// Strict canonical Base64 (standard or URL-safe, padded or unpadded).
+// Ignore ASCII wrapping whitespace only; never ignore arbitrary garbage.
+static inline NSData *_Nullable WQPDecodeBase64(NSString *input, BOOL *urlSafe, BOOL *unpadded)
+{
+    if (input.length > WQPMaxDecodedPayloadBytes * 2) return nil;
+    NSString *compact = [[input componentsSeparatedByCharactersInSet:
+        [NSCharacterSet characterSetWithCharactersInString:@" \t\r\n"]] componentsJoinedByString:@""];
+    if (compact.length < 4 || compact.length % 4 == 1) return nil;
+    BOOL url = [compact containsString:@"-"] || [compact containsString:@"_"];
+    if (url && ([compact containsString:@"+"] || [compact containsString:@"/"])) return nil;
+    NSString *standard = [[compact stringByReplacingOccurrencesOfString:@"-" withString:@"+"]
+                                   stringByReplacingOccurrencesOfString:@"_" withString:@"/"];
+    BOOL noPadding = ![standard hasSuffix:@"="] && standard.length % 4 != 0;
+    if ([standard containsString:@"="] && standard.length % 4 != 0) return nil;
+    NSString *padded = [standard stringByPaddingToLength:(standard.length + 3) / 4 * 4
+                                              withString:@"=" startingAtIndex:0];
+    NSData *data = [[NSData alloc] initWithBase64EncodedString:padded options:0];
+    if (!data.length || data.length > WQPMaxDecodedPayloadBytes ||
+        ![[data base64EncodedStringWithOptions:0] isEqualToString:padded]) return nil;
+    if (urlSafe) *urlSafe = url;
+    if (unpadded) *unpadded = noPadding || url;
+    return data;
+}
+
+// Descriptor is transient and never inserted into a property list.
+static inline NSDictionary *_Nullable WQPDecodedPayload(id value)
+{
+    BOOL isData = [value isKindOfClass:NSData.class];
+    if (!isData && ![value isKindOfClass:NSString.class]) return nil;
+    if (isData && [(NSData *)value length] <= WQPMaxDecodedPayloadBytes) {
+        NSString *text = WQPReadableUTF8(value);
+        if (text && WQPIsJSONPayload(value))
+            return @{@"text":text, @"json":@YES, @"base64":@NO, @"data":@YES};
+    }
+    NSString *encoded = isData ? WQPReadableUTF8(value) : value;
+    if (!encoded) return nil;
+    BOOL url = NO, unpadded = NO;
+    NSData *decoded = WQPDecodeBase64(encoded, &url, &unpadded);
+    if (!decoded) return nil;
+    NSString *text = WQPReadableUTF8(decoded);
+    if (!text) return nil;
+    // Ordinary strings that happen to be Base64 are inherently ambiguous.
+    // Expose the raw representation in the UI and preserve untouched values.
+    return @{@"text":text, @"json":@(WQPIsJSONPayload(decoded)), @"base64":@YES,
+             @"data":@(isData), @"url":@(url), @"unpadded":@(unpadded)};
+}
+
+static inline NSString *WQPPayloadKind(NSDictionary *payload)
+{
+    if ([payload[@"base64"] boolValue])
+        return [payload[@"json"] boolValue] ? @"Base64 JSON" : @"Base64 UTF-8";
+    return @"JSON / Data";
+}
+
+// Indent JSON by changing whitespace outside strings only. Never parse and
+// reserialize its objects: duplicate keys, number lexemes and escapes survive.
+static inline NSString *WQPDisplayPayload(NSDictionary *payload)
+{
+    NSString *source = payload[@"text"];
+    if (![payload[@"json"] boolValue] || source.length > 64 * 1024) return source;
+    NSMutableString *out = [NSMutableString string];
+    NSUInteger depth = 0;
+    BOOL quoted = NO, escaped = NO;
+    for (NSUInteger i = 0; i < source.length; i++) {
+        unichar c = [source characterAtIndex:i];
+        if (quoted) {
+            [out appendFormat:@"%C", c];
+            if (escaped) escaped = NO;
+            else if (c == '\\') escaped = YES;
+            else if (c == '"') quoted = NO;
+            continue;
+        }
+        if (c == '"') { quoted = YES; [out appendString:@"\""]; continue; }
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\n') continue;
+        if (c == '{' || c == '[') {
+            [out appendFormat:@"%C", c];
+            depth++;
+        } else if (c == '}' || c == ']') {
+            if (depth) depth--;
+            if (![out hasSuffix:@"{"] && ![out hasSuffix:@"["]) {
+                [out appendString:@"\n"];
+                for (NSUInteger j = 0; j < MIN(depth, 40); j++) [out appendString:@"  "];
+            }
+            [out appendFormat:@"%C", c];
+            continue;
+        } else if (c == ',') {
+            [out appendString:@","];
+        } else if (c == ':') {
+            [out appendString:@": "];
+            continue;
+        } else {
+            [out appendFormat:@"%C", c];
+            continue;
+        }
+        // No blank line for empty arrays/objects; trailing spaces are harmless.
+        NSUInteger next = i + 1;
+        while (next < source.length && [[NSCharacterSet whitespaceAndNewlineCharacterSet]
+                                        characterIsMember:[source characterAtIndex:next]]) next++;
+        if (next < source.length && [source characterAtIndex:next] != '}' &&
+            [source characterAtIndex:next] != ']') {
+            [out appendString:@"\n"];
+            for (NSUInteger j = 0; j < MIN(depth, 40); j++) [out appendString:@"  "];
+        }
+        if (out.length > WQPMaxDecodedPayloadBytes) return source;
+    }
+    return out;
+}
+
+// Encode on every valid edit. A no-op returns the original bytes/string exactly.
+static inline id _Nullable WQPEncodePayload(NSDictionary *payload, id original,
+                                            NSString *initialText, NSString *text)
+{
+    if ([text isEqualToString:initialText]) return original;
+    if (text.length > WQPMaxDecodedPayloadBytes) return nil;
+    NSData *bytes = [text dataUsingEncoding:NSUTF8StringEncoding];
+    if (!bytes || bytes.length > WQPMaxDecodedPayloadBytes) return nil;
+    if ([payload[@"json"] boolValue] && !WQPIsJSONPayload(bytes)) return nil;
+    if (![payload[@"base64"] boolValue]) return bytes;
+    NSString *encoded = [bytes base64EncodedStringWithOptions:0];
+    if ([payload[@"url"] boolValue])
+        encoded = [[encoded stringByReplacingOccurrencesOfString:@"+" withString:@"-"]
+                            stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
+    if ([payload[@"unpadded"] boolValue])
+        encoded = [encoded stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"="]];
+    return [payload[@"data"] boolValue] ? [encoded dataUsingEncoding:NSUTF8StringEncoding] : encoded;
+}
+
 NS_ASSUME_NONNULL_END

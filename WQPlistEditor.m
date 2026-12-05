@@ -132,6 +132,119 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 @implementation WQPlistDocument
 @end
 
+
+// A dedicated multiline editor keeps the encoded candidate separate from the
+// draft, so incomplete JSON never touches the plist and Cancel is lossless.
+@interface WQDecodedPayloadController : UIViewController <UITextViewDelegate>
+@property (nonatomic, strong) NSDictionary *payload;
+@property (nonatomic, strong) id original;
+@property (nonatomic, strong) id candidate;
+@property (nonatomic, copy) NSString *initialText;
+@property (nonatomic, copy) NSString *draft;
+@property (nonatomic, copy) void (^done)(id);
+@property (nonatomic, strong) UITextView *textView;
+@property (nonatomic, strong) UILabel *statusLabel;
+@property (nonatomic, strong) UIBarButtonItem *applyButton;
+@property (nonatomic, strong) UISegmentedControl *mode;
+@property (nonatomic) BOOL readOnly;
+@end
+
+@implementation WQDecodedPayloadController
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = UIColor.systemBackgroundColor;
+    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(close)];
+    self.applyButton = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+        target:self action:@selector(apply)];
+    if (!self.readOnly) self.navigationItem.rightBarButtonItem = self.applyButton;
+    self.initialText = WQPDisplayPayload(self.payload);
+    self.draft = self.initialText;
+    self.candidate = self.original;
+    self.mode = [[UISegmentedControl alloc] initWithItems:@[@"Decoded", @"Raw"]];
+    self.mode.selectedSegmentIndex = 0;
+    [self.mode addTarget:self action:@selector(changeMode) forControlEvents:UIControlEventValueChanged];
+    self.statusLabel = [UILabel new];
+    self.statusLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    self.statusLabel.numberOfLines = 0;
+    self.textView = [UITextView new];
+    self.textView.font = [UIFont monospacedSystemFontOfSize:14 weight:UIFontWeightRegular];
+    self.textView.adjustsFontForContentSizeCategory = YES;
+    self.textView.autocorrectionType = UITextAutocorrectionTypeNo;
+    self.textView.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    self.textView.smartQuotesType = UITextSmartQuotesTypeNo;
+    self.textView.smartDashesType = UITextSmartDashesTypeNo;
+    self.textView.smartInsertDeleteType = UITextSmartInsertDeleteTypeNo;
+    self.textView.delegate = self;
+    self.textView.editable = !self.readOnly;
+    self.textView.text = self.draft;
+    self.textView.backgroundColor = UIColor.secondarySystemBackgroundColor;
+    self.textView.layer.cornerRadius = 12;
+    self.textView.textContainerInset = UIEdgeInsetsMake(12, 10, 12, 10);
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[self.mode, self.statusLabel, self.textView]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 10;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:stack];
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.topAnchor constraintEqualToAnchor:safe.topAnchor constant:12],
+        [stack.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:16],
+        [stack.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-16],
+        [stack.bottomAnchor constraintEqualToAnchor:self.view.keyboardLayoutGuide.topAnchor constant:-12]
+    ]];
+    [self updateStatus];
+}
+
+- (void)updateStatus
+{
+    NSString *kind = WQPPayloadKind(self.payload);
+    self.statusLabel.text = self.candidate ? [NSString stringWithFormat:@"%@ · %@", kind,
+        self.readOnly ? @"Read only" : @"Valid · original storage type preserved"] :
+        [NSString stringWithFormat:@"%@ · Invalid JSON or payload exceeds 2 MiB", kind];
+    self.statusLabel.textColor = self.candidate ? UIColor.secondaryLabelColor : UIColor.systemRedColor;
+    self.applyButton.enabled = self.candidate != nil && !self.readOnly;
+}
+
+- (void)textViewDidChange:(UITextView *)textView
+{
+    if (self.readOnly || self.mode.selectedSegmentIndex != 0) return;
+    self.draft = textView.text ?: @"";
+    self.candidate = WQPEncodePayload(self.payload, self.original, self.initialText, self.draft);
+    [self updateStatus];
+}
+
+- (void)changeMode
+{
+    [self.textView resignFirstResponder];
+    BOOL raw = self.mode.selectedSegmentIndex == 1;
+    self.textView.editable = !raw && !self.readOnly;
+    if (raw) {
+        id value = self.candidate;
+        // For NSData show its actual serialized XML <data> representation.
+        self.textView.text = !value ? @"Invalid draft — no encoded value" :
+            ([value isKindOfClass:NSData.class] ? [value base64EncodedStringWithOptions:0] : value);
+    } else {
+        self.textView.text = self.draft;
+    }
+}
+
+- (void)close
+{
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)apply
+{
+    if (self.readOnly || !self.candidate) return;
+    if (![self.candidate isEqual:self.original] && self.done) self.done(self.candidate);
+    [self close];
+}
+@end
+
 #pragma mark - Editor
 
 @interface WQPlistEditorViewController ()
@@ -501,10 +614,14 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     id value = [self valueAt:indexPath.row];
     WQPType t = wqp_type(value);
     c.text = self.isArray ? WQLocalizedFormat(@"Item %ld", (long)indexPath.row) : [self keyAt:indexPath.row];
-    c.secondaryText = WQLocalizedFormat(@"%@ · %@", wqp_type_name(t), wqp_summary(value));
+    NSDictionary *payload = WQPDecodedPayload(value);
+    c.secondaryText = payload
+        ? [NSString stringWithFormat:@"%@ · %@ · %@", wqp_type_name(t), WQPPayloadKind(payload),
+                                    WQPBoundedStringPreview(payload[@"text"])]
+        : WQLocalizedFormat(@"%@ · %@", wqp_type_name(t), wqp_summary(value));
     c.secondaryTextProperties.numberOfLines = 3;
     c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
-    if (t == WQPTypeDictionary || t == WQPTypeArray) {
+    if (payload || t == WQPTypeDictionary || t == WQPTypeArray) {
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else if (t == WQPTypeBoolean) {
         UISwitch *sw = [UISwitch new];
@@ -545,6 +662,27 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     }
     if (t == WQPTypeUID) {
         wqp_alert(self, @"Reference value", @"Keyed-archive references are read-only in this editor. Edit the archived data through its owning key instead.");
+        return;
+    }
+    NSDictionary *payload = WQPDecodedPayload(value);
+    if (payload) {
+        NSInteger row = indexPath.row;
+        WQDecodedPayloadController *controller = [WQDecodedPayloadController new];
+        controller.title = name;
+        controller.payload = payload;
+        controller.original = value;
+        controller.readOnly = self.doc.readOnly;
+        __weak typeof(self) weakSelf = self;
+        controller.done = ^(id candidate) {
+            WQPlistEditorViewController *owner = weakSelf;
+            if (!owner || owner.doc.readOnly || owner.doc.edit.saving ||
+                ![[owner valueAt:row] isEqual:value]) return;
+            [owner setValue:candidate at:row];
+            [owner changed];
+        };
+        UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:controller];
+        nav.modalPresentationStyle = UIModalPresentationFullScreen;
+        [self presentViewController:nav animated:YES completion:nil];
         return;
     }
     if (t == WQPTypeBoolean || self.doc.readOnly || self.doc.edit.saving) return;
