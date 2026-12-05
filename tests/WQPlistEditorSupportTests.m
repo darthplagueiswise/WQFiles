@@ -232,11 +232,27 @@ static void TestDecodedPayloads(void)
     WQCheck(WQPDecodedPayload([NSMutableData dataWithLength:WQPMaxDecodedPayloadBytes + 1]) == nil);
 }
 
+static void TestPayloadSearch(void)
+{
+    NSString *json = @"{\"nested\":\"unique search needle\",\"enabled\":true}";
+    NSData *data = [json dataUsingEncoding:NSUTF8StringEncoding];
+    NSString *encoded = [data base64EncodedStringWithOptions:0];
+    WQCheck(WQPValueMatchesSearch(data, @"NEEDLE"));
+    WQCheck(WQPValueMatchesSearch(encoded, @"needle"));
+    WQCheck(WQPValueMatchesSearch(@{@"outer": @[@{@"inner": encoded}]}, @"needle"));
+    WQCheck(WQPValueMatchesSearch(@{@"outer": @[@{@"inner": encoded}]}, @"INNER"));
+    WQCheck(!WQPValueMatchesSearch(@{@"outer": @[@{@"inner": encoded}]}, @"missing"));
+    WQCheck(WQPValueMatchesSearch(@YES, @"true"));
+    WQCheck(WQPValueMatchesSearch(@"café", @"CAFE"));
+    WQCheck(WQPValueMatchesSearch(@"any", @""));
+}
+
 int main(void)
 {
     @autoreleasepool {
         TestInputLimits();
         TestDecodedPayloads();
+        TestPayloadSearch();
         TestFractionalDates();
         TestPreviewAndSerializedLimits();
         TestFormatPolicy();

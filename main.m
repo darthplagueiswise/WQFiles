@@ -414,6 +414,7 @@ static NSString *wq_file_hex_dump(NSData *data, BOOL truncated)
     UITextView *_textView;
     UIImageView *_imageView;
     UIBarButtonItem *_editButton;
+    UIBarButtonItem *_findButton;
     WQViewKind _kind;
     NSPropertyListFormat _plistFormat;
     BOOL _truncated;
@@ -539,6 +540,13 @@ static UIColor *wq_syntax_color(WQSyntaxKind kind)
     ]];
     UIBarButtonItem *more = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"] menu:openAs];
     self.navigationItem.rightBarButtonItems = @[share, more];
+    if (@available(iOS 16.0, *)) {
+        _textView.findInteractionEnabled = YES;
+        _findButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"magnifyingglass"]
+            style:UIBarButtonItemStylePlain target:self action:@selector(findText:)];
+        _findButton.enabled = NO;
+        self.navigationItem.rightBarButtonItems = @[share, more, _findButton];
+    }
     _textView.text = WQLocalizedNullable(@"Loading…");
     [self load];
 }
@@ -640,8 +648,15 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
     });
 }
 
+- (void)findText:(UIBarButtonItem *__unused)sender
+{
+    if (_editState.saving || _textView.hidden) return;
+    if (@available(iOS 16.0, *)) [_textView.findInteraction presentFindNavigatorShowingReplace:NO];
+}
+
 - (void)showDisplay:(WQFileDisplay *)display
 {
+    _findButton.enabled = display.image == nil || display.plistText != nil;
     _truncated = display.truncated;
     if (display.plistText) {
         _kind = WQViewPlist;
@@ -682,6 +697,10 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
     _editButton.title = _textView.editable ? WQLocalized(@"Save") : WQLocalized(@"Edit");
     _editButton.style = _textView.editable ? wq_primary_button_style() : UIBarButtonItemStylePlain;
     _editButton.enabled = !_editState.saving;
+    _findButton.enabled = !_editState.saving && !_textView.hidden;
+    if (_editState.saving) {
+        if (@available(iOS 16.0, *)) [_textView.findInteraction dismissFindNavigator];
+    }
 }
 
 - (void)enableEditing

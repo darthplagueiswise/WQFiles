@@ -240,7 +240,7 @@ static inline NSData *_Nullable WQPDecodeBase64(NSString *input, BOOL *urlSafe, 
     if (input.length > WQPMaxDecodedPayloadBytes * 2) return nil;
     NSString *compact = [[input componentsSeparatedByCharactersInSet:
         [NSCharacterSet characterSetWithCharactersInString:@" \t\r\n"]] componentsJoinedByString:@""];
-    if (compact.length < 4 || compact.length % 4 == 1) return nil;
+    if (compact.length < 2 || compact.length % 4 == 1) return nil;
     BOOL url = [compact containsString:@"-"] || [compact containsString:@"_"];
     if (url && ([compact containsString:@"+"] || [compact containsString:@"/"])) return nil;
     NSString *standard = [[compact stringByReplacingOccurrencesOfString:@"-" withString:@"+"]
@@ -253,7 +253,7 @@ static inline NSData *_Nullable WQPDecodeBase64(NSString *input, BOOL *urlSafe, 
     if (!data.length || data.length > WQPMaxDecodedPayloadBytes ||
         ![[data base64EncodedStringWithOptions:0] isEqualToString:padded]) return nil;
     if (urlSafe) *urlSafe = url;
-    if (unpadded) *unpadded = noPadding || url;
+    if (unpadded) *unpadded = noPadding || (url && ![standard hasSuffix:@"="]);
     return data;
 }
 
@@ -358,6 +358,40 @@ static inline id _Nullable WQPEncodePayload(NSDictionary *payload, id original,
     if ([payload[@"unpadded"] boolValue])
         encoded = [encoded stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"="]];
     return [payload[@"data"] boolValue] ? [encoded dataUsingEncoding:NSUTF8StringEncoding] : encoded;
+}
+
+// Match full decoded values (not their truncated cell previews), dictionary
+// keys, scalar values and descendants. Never mutate the model while searching.
+static inline BOOL WQPTextMatches(NSString *text, NSString *query)
+{
+    return query.length == 0 || (text && [text rangeOfString:query
+        options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound);
+}
+
+static inline BOOL WQPValueMatchesSearch(id value, NSString *query)
+{
+    if (!query.length) return YES;
+    if ([value isKindOfClass:NSDictionary.class]) {
+        for (NSString *key in (NSDictionary *)value) {
+            if (WQPTextMatches(key, query) || WQPValueMatchesSearch(value[key], query)) return YES;
+        }
+        return NO;
+    }
+    if ([value isKindOfClass:NSArray.class]) {
+        for (id child in (NSArray *)value)
+            if (WQPValueMatchesSearch(child, query)) return YES;
+        return NO;
+    }
+    NSDictionary *payload = WQPDecodedPayload(value);
+    if (payload && WQPTextMatches(payload[@"text"], query)) return YES;
+    if ([value isKindOfClass:NSString.class]) return WQPTextMatches(value, query);
+    if ([value isKindOfClass:NSNumber.class]) {
+        if (CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID())
+            return WQPTextMatches([value boolValue] ? @"true YES" : @"false NO", query);
+        return WQPTextMatches([value stringValue], query);
+    }
+    if ([value isKindOfClass:NSDate.class]) return WQPTextMatches(WQPDateText(value), query);
+    return NO;
 }
 
 NS_ASSUME_NONNULL_END

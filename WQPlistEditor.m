@@ -179,6 +179,12 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     self.textView.smartDashesType = UITextSmartDashesTypeNo;
     self.textView.smartInsertDeleteType = UITextSmartInsertDeleteTypeNo;
     self.textView.delegate = self;
+    if (@available(iOS 16.0, *)) {
+        self.textView.findInteractionEnabled = YES;
+        UIBarButtonItem *find = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"magnifyingglass"]
+            style:UIBarButtonItemStylePlain target:self action:@selector(findText)];
+        self.navigationItem.rightBarButtonItems = self.readOnly ? @[find] : @[self.applyButton, find];
+    }
     self.textView.editable = !self.readOnly;
     self.textView.text = self.draft;
     self.textView.backgroundColor = UIColor.secondarySystemBackgroundColor;
@@ -197,6 +203,11 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         [stack.bottomAnchor constraintEqualToAnchor:self.view.keyboardLayoutGuide.topAnchor constant:-12]
     ]];
     [self updateStatus];
+}
+
+- (void)findText
+{
+    if (@available(iOS 16.0, *)) [self.textView.findInteraction presentFindNavigatorShowingReplace:NO];
 }
 
 - (void)updateStatus
@@ -247,7 +258,10 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 
 #pragma mark - Editor
 
-@interface WQPlistEditorViewController ()
+@interface WQPlistEditorViewController () <UISearchBarDelegate>
+@property (nonatomic, strong) UISearchBar *plistSearchBar;
+@property (nonatomic, copy) NSArray<NSNumber *> *filteredRows;
+@property (nonatomic, copy) NSString *searchQuery;
 @property (nonatomic, strong) WQPlistDocument *doc;
 @property (nonatomic, strong) id container;   // NSMutableDictionary or NSMutableArray
 @property (nonatomic, copy) NSArray *keys;    // sorted keys (dictionary) or nil (array)
@@ -288,6 +302,15 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 {
     [super viewDidLoad];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+    self.plistSearchBar = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 56)];
+    self.plistSearchBar.placeholder = WQLocalizedNullable(@"Search");
+    self.plistSearchBar.delegate = self;
+    self.plistSearchBar.text = self.searchQuery;
+    self.plistSearchBar.autocorrectionType = UITextAutocorrectionTypeNo;
+    self.plistSearchBar.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    self.plistSearchBar.searchBarStyle = UISearchBarStyleMinimal;
+    self.tableView.tableHeaderView = self.plistSearchBar;
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     __weak typeof(self) weakSelf = self;
     if (self.isRoot) {
         self.navigationItem.backAction = [UIAction actionWithHandler:^(UIAction *__unused a) { [weakSelf leave]; }];
@@ -368,8 +391,46 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         _sortedKeyCache = nil;
         _keysDirty = NO;
     }
+    [self rebuildSearchRows];
     [self updateBar];
     [self.tableView reloadData];
+}
+
+- (void)rebuildSearchRows
+{
+    NSString *query = self.searchQuery;
+    if (!query.length || !self.container) {
+        self.filteredRows = nil;
+        return;
+    }
+    NSMutableArray<NSNumber *> *matches = [NSMutableArray array];
+    NSUInteger count = [self.container count];
+    for (NSUInteger i = 0; i < count; i++) {
+        NSString *key = self.isArray ? [NSString stringWithFormat:@"%lu", (unsigned long)i] : self.keys[i];
+        if (WQPTextMatches(key, query) || WQPValueMatchesSearch([self valueAt:(NSInteger)i], query))
+            [matches addObject:@(i)];
+    }
+    self.filteredRows = matches;
+}
+
+// UI rows are filtered; mutation helpers always receive original model rows.
+- (NSInteger)modelRow:(NSInteger)visibleRow
+{
+    return self.filteredRows ? self.filteredRows[(NSUInteger)visibleRow].integerValue : visibleRow;
+}
+
+- (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText
+{
+    if (self.tableView.editing) [self.tableView setEditing:NO animated:NO];
+    self.searchQuery = searchText;
+    [self rebuildSearchRows];
+    [self updateBar];
+    [self.tableView reloadData];
+}
+
+- (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar
+{
+    [searchBar resignFirstResponder];
 }
 
 - (BOOL)isArray
@@ -392,7 +453,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     }
     NSMutableArray *menu = [NSMutableArray array];
     __weak typeof(self) weakSelf = self;
-    if (self.isArray && !self.doc.readOnly && !self.doc.edit.saving && self.container) {
+    if (self.isArray && !self.doc.readOnly && !self.doc.edit.saving && self.container && !self.searchQuery.length) {
         [menu addObject:[UIAction actionWithTitle:WQLocalizedNullable(self.tableView.editing ? @"Done Reordering" : @"Reorder Items")
                                             image:[UIImage systemImageNamed:@"arrow.up.arrow.down"] identifier:nil
                                           handler:^(UIAction *__unused a) {
@@ -571,12 +632,13 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
 {
-    return self.status ? 0 : (NSInteger)[self.container count];
+    return self.status ? 0 : (NSInteger)(self.filteredRows ? self.filteredRows.count : [self.container count]);
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
 {
     if (self.status) return self.status;
+    if (self.filteredRows) return [NSString stringWithFormat:@"%lu / %lu", (unsigned long)self.filteredRows.count, (unsigned long)[self.container count]];
     if (!self.isRoot) return nil;
     NSString *fmt = WQLocalized(WQPlistFormatName(self.doc.format));
     if (self.doc.readOnly) {
@@ -611,9 +673,10 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     cell.accessoryType = UITableViewCellAccessoryNone;
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     UIListContentConfiguration *c = [UIListContentConfiguration subtitleCellConfiguration];
-    id value = [self valueAt:indexPath.row];
+    NSInteger row = [self modelRow:indexPath.row];
+    id value = [self valueAt:row];
     WQPType t = wqp_type(value);
-    c.text = self.isArray ? WQLocalizedFormat(@"Item %ld", (long)indexPath.row) : [self keyAt:indexPath.row];
+    c.text = self.isArray ? WQLocalizedFormat(@"Item %ld", (long)row) : [self keyAt:row];
     NSDictionary *payload = WQPDecodedPayload(value);
     c.secondaryText = payload
         ? [NSString stringWithFormat:@"%@ · %@ · %@", wqp_type_name(t), WQPPayloadKind(payload),
@@ -627,7 +690,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         UISwitch *sw = [UISwitch new];
         sw.on = [value boolValue];
         sw.enabled = !self.doc.readOnly && !self.doc.edit.saving;
-        sw.tag = indexPath.row;
+        sw.tag = row;
         [sw addTarget:self action:@selector(boolChanged:) forControlEvents:UIControlEventValueChanged];
         cell.accessoryView = sw;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
@@ -650,13 +713,16 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (self.doc.edit.saving) return;
-    id value = [self valueAt:indexPath.row];
+    [self.plistSearchBar resignFirstResponder];
+    NSInteger row = [self modelRow:indexPath.row];
+    id value = [self valueAt:row];
     WQPType t = wqp_type(value);
     // A raw plist key or an already rendered "Item n": shown as is, never
     // looked up as a localization key.
-    NSString *name = WQVerbatim(self.isArray ? WQLocalizedFormat(@"Item %ld", (long)indexPath.row) : [self keyAt:indexPath.row]);
+    NSString *name = WQVerbatim(self.isArray ? WQLocalizedFormat(@"Item %ld", (long)row) : [self keyAt:row]);
     if (t == WQPTypeDictionary || t == WQPTypeArray) {
         WQPlistEditorViewController *child = [[WQPlistEditorViewController alloc] initWithDocument:self.doc container:value title:name];
+        child.searchQuery = self.searchQuery;
         [self.navigationController pushViewController:child animated:YES];
         return;
     }
@@ -666,7 +732,6 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     }
     NSDictionary *payload = WQPDecodedPayload(value);
     if (payload) {
-        NSInteger row = indexPath.row;
         WQDecodedPayloadController *controller = [WQDecodedPayloadController new];
         controller.title = name;
         controller.payload = payload;
@@ -686,7 +751,6 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         return;
     }
     if (t == WQPTypeBoolean || self.doc.readOnly || self.doc.edit.saving) return;
-    NSInteger row = indexPath.row;
     [self editValueOfType:t current:value title:name done:^(id newValue) {
         [self setValue:newValue at:row];
         [self changed];
@@ -831,7 +895,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath
 {
     if (self.doc.readOnly || self.doc.edit.saving) return nil;
-    NSInteger row = indexPath.row;
+    NSInteger row = [self modelRow:indexPath.row];
     UIContextualAction *del = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:WQLocalizedNullable(@"Delete")
         handler:^(UIContextualAction *__unused action, UIView *__unused view, void (^completion)(BOOL)) {
         if (self.doc.readOnly || self.doc.edit.saving) { completion(NO); return; }
@@ -860,7 +924,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 
 - (BOOL)tableView:(UITableView *)tableView canMoveRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    return self.isArray && !self.doc.readOnly && !self.doc.edit.saving;
+    return self.isArray && !self.doc.readOnly && !self.doc.edit.saving && !self.searchQuery.length;
 }
 
 - (UITableViewCellEditingStyle)tableView:(UITableView *)tableView editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath
@@ -875,7 +939,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 
 - (void)tableView:(UITableView *)tableView moveRowAtIndexPath:(NSIndexPath *)from toIndexPath:(NSIndexPath *)to
 {
-    if (self.doc.readOnly || self.doc.edit.saving) return;
+    if (self.doc.readOnly || self.doc.edit.saving || self.searchQuery.length) return;
     id v = self.container[(NSUInteger)from.row];
     [self.container removeObjectAtIndex:(NSUInteger)from.row];
     [self.container insertObject:v atIndex:(NSUInteger)to.row];
