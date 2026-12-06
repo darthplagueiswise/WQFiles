@@ -29,11 +29,13 @@ int main(void)
         NSData *original = [s dataUsingEncoding:NSUTF8StringEncoding];
         WQJSONDocument *doc = [WQJSONDocument documentWithData:original];
         assert(doc.fields.count == 4 && [doc.encodedData isEqual:original]);
-        id<WQEditableField> field = [doc.fields[2] children][0];
+        id<WQEditableField> wrappedParent = doc.fields[2];
+        id<WQEditableField> field = wrappedParent.children[0];
         assert([field.title isEqual:@"a"] && [field.text isEqual:@"true"]);
         assert(![field setEditedText:@"tru"]);
         assert([field setEditedText:@"false"]);
-        id<WQEditableField> embedded = [doc.fields[3] children][0];
+        id<WQEditableField> embeddedParent = doc.fields[3];
+        id<WQEditableField> embedded = embeddedParent.children[0];
         assert([embedded setEditedText:@"2"]);
         NSString *expected = [[s stringByReplacingOccurrencesOfString:@"eyJhIjp0cnVlfQ==" withString:@"eyJhIjpmYWxzZX0="]
             stringByReplacingOccurrencesOfString:@"x\\\":1" withString:@"x\\\":2"];
