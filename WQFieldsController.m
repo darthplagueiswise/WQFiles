@@ -4,6 +4,7 @@
 #import "WQMessagePack.h"
 #import "WQBase64Document.h"
 #import "WQBinaryInspector.h"
+#import "WQTextPages.h"
 #import "WQPlistEditorSupport.h"
 #import "WQAccess.h"
 #import "WQUI.h"
@@ -30,14 +31,7 @@
     self.view.backgroundColor = UIColor.systemBackgroundColor;
     self.editor = [UITextView new];
     NSString *value = self.field.text ?: @"";
-    self.pages = [NSMutableArray array];
-    for (NSUInteger offset = 0; offset < value.length;) {
-        NSUInteger end = MIN(value.length, offset + 16384);
-        if (end < value.length && CFStringIsSurrogateHighCharacter([value characterAtIndex:end-1])) end--;
-        [self.pages addObject:[value substringWithRange:NSMakeRange(offset, end-offset)]];
-        offset = end;
-    }
-    if (!self.pages.count) [self.pages addObject:@""];
+    self.pages = WQTextPages(value, 16384);
     self.editor.text = self.pages.firstObject;
     self.editor.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     self.editor.adjustsFontForContentSizeCategory = YES;
@@ -210,7 +204,7 @@
     });
 }
 
-- (void)close { [self dismissViewControllerAnimated:YES completion:nil]; }
+- (void)close { if (!_saving) [self dismissViewControllerAnimated:YES completion:nil]; }
 
 - (void)find
 {

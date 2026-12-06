@@ -4,6 +4,7 @@
 #import "WQBinaryInspector.h"
 #import "WQFieldDocument.h"
 #import "WQTextRuns.h"
+#import "WQTextPages.h"
 #import <assert.h>
 
 #define Bytes(...) [NSData dataWithBytes:(const uint8_t[]){__VA_ARGS__} length:sizeof((const uint8_t[]){__VA_ARGS__})]
@@ -134,6 +135,13 @@ int main(void)
         id<WQEditableField> binaryLeaf=binaryParent.children[0];
         assert([binaryLeaf setEditedText:@"00010203ffff"]);
         assert([binaryDoc.encodedData isEqual:[@"{\"v\":\"AAECA///\",\"plain\":\"true\"}" dataUsingEncoding:NSUTF8StringEncoding]]);
+
+        NSString *pageSource = @"abc😀def";
+        NSMutableArray<NSString *> *pageParts = WQTextPages(pageSource, 4);
+        assert(pageParts.count == 3 && [pageParts[0] isEqual:@"abc"]);
+        assert([[pageParts componentsJoinedByString:@""] isEqual:pageSource]);
+        pageParts[0] = @"longer";
+        assert([[pageParts componentsJoinedByString:@""] isEqual:@"longer😀def"]);
 
         for (NSString *bad in @[@"[1,]", @"{\"a\":1", @"null more", @"[0,,1]"])
             assert(![WQJSONDocument documentWithData:[bad dataUsingEncoding:NSUTF8StringEncoding]]);

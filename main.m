@@ -43,6 +43,7 @@
 #import "WQMessagePack.h"
 #import "WQBase64Document.h"
 #import "WQBinaryInspector.h"
+#import "WQTextPages.h"
 #import "WQMediaStream.h"
 #import "WQInspector.h"
 #import <AVKit/AVKit.h>
@@ -403,6 +404,9 @@ static const NSUInteger kViewLimit = 4 * 1024 * 1024;
     NSDictionary<NSString *, NSNumber *> *_version;
     NSString *_syntaxLanguage;
     NSUInteger _syntaxGeneration;
+    NSMutableArray<NSString *> *_textPages;
+    NSUInteger _pageIndex;
+    UIBarButtonItem *_pageButton;
 }
 
 static UIColor *wq_syntax_color(WQSyntaxKind kind)
@@ -616,6 +620,8 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
                 display.image = [UIImage imageWithData:view];
                 if (!display.image) {
                     NSString *text = [[NSString alloc] initWithData:view encoding:NSUTF8StringEncoding];
+                    if (!text && display.truncated) for (NSUInteger cut = 1; cut < 4 && cut < view.length && !text; cut++)
+                        text = [[NSString alloc] initWithBytes:view.bytes length:view.length-cut encoding:NSUTF8StringEncoding];
                     if (text && ![text containsString:@"\0"]) display.text = text;
                 }
             }
@@ -644,6 +650,73 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
     if (@available(iOS 16.0, *)) [_textView.findInteraction presentFindNavigatorShowingReplace:NO];
 }
 
+// UITextView should never be handed a megabyte-long minified JSON/XML line.
+// Pages are presentation only: edits are rejoined without inserted separators.
+- (void)installText:(NSString *)text language:(NSString *)language
+{
+    if (text.length <= 64 * 1024) {
+        _textView.text = text;
+        _syntaxLanguage = language;
+        [self highlightAfter:0];
+        return;
+    }
+    _textPages = WQTextPages(text, 16384);
+    _pageIndex = 0;
+    _syntaxLanguage = nil;  // page boundaries can fall inside a token
+    _syntaxGeneration++;
+    _textView.text = _textPages.firstObject;
+    _pageButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"book"] menu:nil];
+    self.navigationItem.rightBarButtonItems = [self.navigationItem.rightBarButtonItems arrayByAddingObject:_pageButton];
+    [self updateTextPageMenu];
+}
+
+- (void)updateTextPageMenu
+{
+    if (!_textPages.count) return;
+    self.navigationItem.prompt = [NSString stringWithFormat:@"Page %lu/%lu · Find in page%@", (unsigned long)_pageIndex+1, (unsigned long)_textPages.count, _truncated ? @" · Preview" : @""];
+    __weak typeof(self) weakSelf = self;
+    UIAction *prev = [UIAction actionWithTitle:@"Previous Page" image:[UIImage systemImageNamed:@"chevron.left"] identifier:nil handler:^(UIAction *__unused action) {
+        WQFileViewController *s = weakSelf; if (s && s->_pageIndex) [s changeTextPage:s->_pageIndex-1];
+    }];
+    if (!_pageIndex) prev.attributes = UIMenuElementAttributesDisabled;
+    UIAction *next = [UIAction actionWithTitle:@"Next Page" image:[UIImage systemImageNamed:@"chevron.right"] identifier:nil handler:^(UIAction *__unused action) {
+        WQFileViewController *s = weakSelf; if (s) [s changeTextPage:s->_pageIndex+1];
+    }];
+    if (_pageIndex+1 >= _textPages.count) next.attributes = UIMenuElementAttributesDisabled;
+    UIAction *jump = [UIAction actionWithTitle:@"Go to Page…" image:[UIImage systemImageNamed:@"number"] identifier:nil handler:^(UIAction *__unused action) {
+        WQFileViewController *s = weakSelf;
+        if (!s || [s blockWhileSaving]) return;
+        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Go to Page" message:[NSString stringWithFormat:@"1–%lu", (unsigned long)s->_textPages.count] preferredStyle:UIAlertControllerStyleAlert];
+        [a addTextFieldWithConfigurationHandler:^(UITextField *field) { field.keyboardType = UIKeyboardTypeNumberPad; }];
+        [a addAction:wq_alert_action(@"Cancel", UIAlertActionStyleCancel, nil)];
+        [a addAction:wq_alert_action(@"OK", UIAlertActionStyleDefault, ^(UIAlertAction *__unused ok) {
+            NSInteger page = a.textFields.firstObject.text.integerValue;
+            if (page > 0 && (NSUInteger)page <= s->_textPages.count) [s changeTextPage:(NSUInteger)page-1];
+        })];
+        [s presentViewController:a animated:YES completion:nil];
+    }];
+    _pageButton.menu = [UIMenu menuWithTitle:@"Pages" children:@[prev,next,jump]];
+}
+
+- (void)changeTextPage:(NSUInteger)page
+{
+    if ([self blockWhileSaving] || page >= _textPages.count || page == _pageIndex) return;
+    if (_textView.markedTextRange) return;
+    if (_textView.editable) _textPages[_pageIndex] = _textView.text ?: @"";
+    [_textView.findInteraction dismissFindNavigator];
+    _pageIndex = page;
+    _textView.text = _textPages[page];
+    _textView.selectedRange = NSMakeRange(0,0);
+    [self updateTextPageMenu];
+}
+
+- (NSString *)completeText
+{
+    if (!_textPages) return _textView.text;
+    _textPages[_pageIndex] = _textView.text ?: @"";
+    return [_textPages componentsJoinedByString:@""];
+}
+
 - (void)showDisplay:(WQFileDisplay *)display
 {
     _findButton.enabled = display.image == nil || display.plistText != nil;
@@ -651,9 +724,7 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
     if (display.plistText) {
         _kind = WQViewPlist;
         _plistFormat = display.plistFormat;
-        _textView.text = display.plistText;
-        _syntaxLanguage = @"xml";
-        [self highlightAfter:0];
+        [self installText:display.plistText language:@"xml"];
         if (!WQPlistFormatIsWritable(display.plistFormat)) {
             _readOnly = YES;
             NSString *prompt = self.navigationItem.prompt;
@@ -672,9 +743,7 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
     }
     if (display.text) {
         _kind = WQViewText;
-        _textView.text = display.text;
-        _syntaxLanguage = _truncated ? nil : wq_syntax_language(_path.lastPathComponent, display.text);
-        [self highlightAfter:0];
+        [self installText:display.text language:_truncated ? nil : wq_syntax_language(_path.lastPathComponent, display.text)];
         if (!_truncated && !_readOnly) [self enableEditing];
         return;
     }
@@ -693,6 +762,7 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
     _editButton.style = _textView.editable ? wq_primary_button_style() : UIBarButtonItemStylePlain;
     _editButton.enabled = !_editState.saving;
     _findButton.enabled = !_editState.saving && !_textView.hidden;
+    _pageButton.enabled = !_editState.saving;
     if (_editState.saving) {
         if (@available(iOS 16.0, *)) [_textView.findInteraction dismissFindNavigator];
     }
@@ -768,7 +838,7 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
     }
     NSData *newData = nil;
     if (_kind == WQViewPlist) {
-        NSData *xml = [_textView.text dataUsingEncoding:NSUTF8StringEncoding];
+        NSData *xml = [[self completeText] dataUsingEncoding:NSUTF8StringEncoding];
         NSError *error = nil;
         id plist = xml ? [NSPropertyListSerialization propertyListWithData:xml options:0 format:NULL error:&error] : nil;
         if (!plist) {
@@ -781,7 +851,7 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
             return;
         }
     } else {
-        newData = [_textView.text dataUsingEncoding:NSUTF8StringEncoding];
+        newData = [[self completeText] dataUsingEncoding:NSUTF8StringEncoding];
     }
     if (!newData) {
         wq_alert(self, @"Cannot encode", @"The text could not be encoded as UTF-8.");

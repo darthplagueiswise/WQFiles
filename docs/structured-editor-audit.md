@@ -3,7 +3,7 @@ The WQFiles editor opens formats from byte evidence rather than assuming the ext
 
 | Item | Implementation | Limits |
 |---|---|---|
-| 1 JSON large | 64 MiB / 500,000 nodes, large field pages | Physical device rendering not exercised by CI |
+| 1 JSON large | 64 MiB / 500,000 nodes, large field and raw text pages | Physical device rendering not exercised by CI |
 | 2 Detection | Header and footer checks before media suffixes; explicit Open As | Unknown proprietary files remain raw |
 | 3 Lazy / search | Deferred wrapped strings, background cancellable row search, 300-row increments | Initial tree is still in memory, not mmap |
 | 4 MessagePack | Ordered maps, duplicate keys, non-string keys, arrays, ext, sequential objects; raw no-op preservation | Ambiguous sequences need explicit Open As |

@@ -46,7 +46,8 @@
 @implementation WQBase64Document
 + (instancetype)binaryDocumentWithString:(NSString *)value {
     if(value.length<8 || [value rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"=+/-_"]].location==NSNotFound)return nil;
-    NSData *bytes=WQPDecodeBase64(value,NULL,NULL);
+    BOOL url=NO, unpadded=NO;
+    NSData *bytes=WQPDecodeBase64(value,&url,&unpadded);
     if(!bytes.length || WQPReadableUTF8(bytes))return nil;
     return [self documentWithData:[value dataUsingEncoding:NSUTF8StringEncoding]];
 }
