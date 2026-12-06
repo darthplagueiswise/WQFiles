@@ -1,5 +1,6 @@
 #import "WQProtobuf.h"
 #import "WQMessagePack.h"
+#import "WQBase64Document.h"
 #import "WQFieldDocument.h"
 #import "WQTextRuns.h"
 #import <assert.h>
@@ -79,6 +80,16 @@ int main(void)
         assert(![WQMessagePack documentWithData:Bytes(0xc1)]);
         WQMessagePack *sequence = [WQMessagePack documentWithData:Bytes(0xc3,0x91,0x01)];
         assert(sequence.fields.count == 2 && !sequence.singleContainer);
+
+        NSData *b64 = [@"b2xk\r\nAP8=\n" dataUsingEncoding:NSUTF8StringEncoding];
+        WQBase64Document *records = [WQBase64Document documentWithData:b64];
+        assert(records.multipleRecords && [records.encodedData isEqual:b64]);
+        id<WQEditableField> rec = records.fields[0];
+        assert([rec setEditedText:@"longer"]);
+        assert([records.encodedData isEqual:[@"bG9uZ2Vy\r\nAP8=\n" dataUsingEncoding:NSUTF8StringEncoding]]);
+        id<WQEditableField> bin = records.fields[1];
+        assert([bin setEditedText:@"00ffff"]);
+        assert([records.encodedData isEqual:[@"bG9uZ2Vy\r\nAP//\n" dataUsingEncoding:NSUTF8StringEncoding]]);
 
         for (NSString *bad in @[@"[1,]", @"{\"a\":1", @"null more", @"[0,,1]"])
             assert(![WQJSONDocument documentWithData:[bad dataUsingEncoding:NSUTF8StringEncoding]]);

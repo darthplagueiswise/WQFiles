@@ -127,6 +127,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 @property (nonatomic, strong) id root;
 @property (nonatomic) NSPropertyListFormat format;
 @property (nonatomic) BOOL readOnly;
+@property (nonatomic) BOOL keyedArchive;
 @property (nonatomic, strong) WQEditState *edit;
 @property (nonatomic, strong) NSDictionary<NSString *, NSNumber *> *version;
 @end
@@ -403,6 +404,9 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
                 if (wq_permission_hint(path, YES)) self.doc.readOnly = YES;   // readable, but only the owner may write
                 if (!WQPlistFormatIsWritable(format)) self.doc.readOnly = YES; // OpenStep/unknown format
                 self.doc.root = root;
+                self.doc.keyedArchive = [root isKindOfClass:NSDictionary.class] &&
+                    [root[@"$archiver"] isEqual:@"NSKeyedArchiver"] &&
+                    [root[@"$objects"] isKindOfClass:NSArray.class];
                 self.doc.format = format;
                 self.container = root;
                 self.status = nil;
@@ -490,13 +494,13 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         UIBarButtonItem *add = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd
                                                                               target:self action:@selector(add)];
         add.enabled = !self.doc.edit.saving;
-        if (!_scalarRoot) [items addObject:add];
+        if (!_scalarRoot && !self.doc.keyedArchive) [items addObject:add];
     }
     [items addObject:[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch
         target:self action:@selector(showSearch)]];
     NSMutableArray *menu = [NSMutableArray array];
     __weak typeof(self) weakSelf = self;
-    if (!_scalarRoot && self.isArray && !self.doc.readOnly && !self.doc.edit.saving && self.container && !self.searchQuery.length) {
+    if (!_scalarRoot && self.isArray && !self.doc.keyedArchive && !self.doc.readOnly && !self.doc.edit.saving && self.container && !self.searchQuery.length) {
         [menu addObject:[UIAction actionWithTitle:WQLocalizedNullable(self.tableView.editing ? @"Done Reordering" : @"Reorder Items")
                                             image:[UIImage systemImageNamed:@"arrow.up.arrow.down"] identifier:nil
                                           handler:^(UIAction *__unused a) {
@@ -731,7 +735,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         : WQLocalizedFormat(@"%@ · %@", wqp_type_name(t), wqp_summary(value));
     c.secondaryTextProperties.numberOfLines = 3;
     c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
-    if (payload || t == WQPTypeDictionary || t == WQPTypeArray) {
+    if (payload || t == WQPTypeDictionary || t == WQPTypeArray || (t == WQPTypeUID && self.doc.keyedArchive)) {
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else if (t == WQPTypeBoolean) {
         UISwitch *sw = [UISwitch new];
@@ -774,7 +778,16 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         return;
     }
     if (t == WQPTypeUID) {
-        wqp_alert(self, @"Reference value", @"Keyed-archive references are read-only in this editor. Edit the archived data through its owning key instead.");
+        NSNumber *uid = WQPlistArchiveUIDIndex(value);
+        NSArray *objects = self.doc.keyedArchive ? self.doc.root[@"$objects"] : nil;
+        if (uid && uid.unsignedLongLongValue < objects.count) {
+            id target = objects[uid.unsignedIntegerValue];
+            NSString *title = [NSString stringWithFormat:@"$objects[%@]", uid];
+            if ([target isKindOfClass:NSDictionary.class] || [target isKindOfClass:NSArray.class]) {
+                WQPlistEditorViewController *child = [[WQPlistEditorViewController alloc] initWithDocument:self.doc container:target title:title];
+                [self.navigationController pushViewController:child animated:YES];
+            } else wqp_alert(self, title, wqp_summary(target));
+        } else wqp_alert(self, @"Reference value", @"Unable to resolve this keyed-archive reference safely.");
         return;
     }
     NSDictionary *payload = WQPDecodedPayload(value);
@@ -962,7 +975,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
     trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    if (_scalarRoot || self.doc.readOnly || self.doc.edit.saving) return nil;
+    if (_scalarRoot || self.doc.keyedArchive || self.doc.readOnly || self.doc.edit.saving) return nil;
     NSInteger row = [self modelRow:indexPath.row];
     UIContextualAction *del = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:WQLocalizedNullable(@"Delete")
         handler:^(UIContextualAction *__unused action, UIView *__unused view, void (^completion)(BOOL)) {
@@ -992,7 +1005,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 
 - (BOOL)tableView:(UITableView *)tableView canMoveRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    return !_scalarRoot && self.isArray && !self.doc.readOnly && !self.doc.edit.saving && !self.searchQuery.length;
+    return !_scalarRoot && self.isArray && !self.doc.keyedArchive && !self.doc.readOnly && !self.doc.edit.saving && !self.searchQuery.length;
 }
 
 - (UITableViewCellEditingStyle)tableView:(UITableView *)tableView editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath
@@ -1007,7 +1020,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 
 - (void)tableView:(UITableView *)tableView moveRowAtIndexPath:(NSIndexPath *)from toIndexPath:(NSIndexPath *)to
 {
-    if (self.doc.readOnly || self.doc.edit.saving || self.searchQuery.length) return;
+    if (self.doc.keyedArchive || self.doc.readOnly || self.doc.edit.saving || self.searchQuery.length) return;
     id v = self.container[(NSUInteger)from.row];
     [self.container removeObjectAtIndex:(NSUInteger)from.row];
     [self.container insertObject:v atIndex:(NSUInteger)to.row];

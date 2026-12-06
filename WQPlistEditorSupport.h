@@ -79,6 +79,20 @@ static inline BOOL WQPlistIsKeyedArchiveUID(id value)
 }
 
 // Immutable, serializable copy of the editor's mutable document. Keyed-archive
+// A UID is an opaque Foundation value; only parse the explicit value
+// label, and leave the reference unresolved on unfamiliar representations.
+static inline NSNumber *_Nullable WQPlistArchiveUIDIndex(id value)
+{
+    if (!WQPlistIsKeyedArchiveUID(value)) return nil;
+    NSString *s = [value description];
+    NSRange marker = [s rangeOfString:@"value ="];
+    if (marker.location == NSNotFound) return nil;
+    NSScanner *scanner = [NSScanner scannerWithString:[s substringFromIndex:NSMaxRange(marker)]];
+    unsigned long long index = 0;
+    if (![scanner scanUnsignedLongLong:&index] || index > NSUIntegerMax) return nil;
+    return @(index);
+}
+
 // UID leaves are immutable and are passed through unchanged; unsupported
 // objects fail the copy instead of reaching NSPropertyListSerialization.
 static inline id _Nullable WQPlistImmutableCopy(id value, NSString *_Nullable *_Nullable errorOut)

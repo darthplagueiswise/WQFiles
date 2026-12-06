@@ -41,6 +41,7 @@
 #import "WQTheme.h"
 #import "WQSyntax.h"
 #import "WQMessagePack.h"
+#import "WQBase64Document.h"
 #import "WQMediaStream.h"
 #import "WQInspector.h"
 #import <AVKit/AVKit.h>
@@ -362,7 +363,7 @@ static void wq_folder_size_forget(NSString *path)
 
 #pragma mark - File viewer
 
-typedef NS_ENUM(NSInteger, WQOpenMode) { WQOpenAuto, WQOpenPlist, WQOpenText, WQOpenHex, WQOpenSQLite, WQOpenMedia, WQOpenJSON, WQOpenProtobuf, WQOpenMessagePack };
+typedef NS_ENUM(NSInteger, WQOpenMode) { WQOpenAuto, WQOpenPlist, WQOpenText, WQOpenHex, WQOpenSQLite, WQOpenMedia, WQOpenJSON, WQOpenProtobuf, WQOpenMessagePack, WQOpenBase64 };
 // Opens a file in the fitting viewer (Auto: chosen from its first bytes).
 static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readOnly, WQOpenMode mode);
 static void wq_add_recent(NSString *rawPath, NSString *title, BOOL directory, BOOL readOnly);
@@ -516,6 +517,8 @@ static UIColor *wq_syntax_color(WQSyntaxKind kind)
                           handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenProtobuf]; }],
         [UIAction actionWithTitle:@"MessagePack" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
                           handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenMessagePack]; }],
+        [UIAction actionWithTitle:@"Base64 records" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
+                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenBase64]; }],
         [UIAction actionWithTitle:WQLocalizedNullable(@"Hex Viewer") image:[UIImage systemImageNamed:@"number"] identifier:nil
                           handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenHex]; }],
         [UIAction actionWithTitle:WQLocalizedNullable(@"SQLite Viewer") image:[UIImage systemImageNamed:@"tablecells"] identifier:nil
@@ -1017,8 +1020,8 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
             editor.openAsText = ^{ wq_open_file(weakNav, path, readOnly, WQOpenText); };
             editor.openAsHex = ^{ wq_open_file(weakNav, path, readOnly, WQOpenHex); };
             vc = editor;
-        } else if (m == WQOpenJSON || m == WQOpenProtobuf || m == WQOpenMessagePack) {
-            WQStructuredFormat format = m == WQOpenProtobuf ? WQStructuredProtobuf : m == WQOpenMessagePack ? WQStructuredMessagePack : WQStructuredJSON;
+        } else if (m == WQOpenJSON || m == WQOpenProtobuf || m == WQOpenMessagePack || m == WQOpenBase64) {
+            WQStructuredFormat format = m == WQOpenProtobuf ? WQStructuredProtobuf : m == WQOpenMessagePack ? WQStructuredMessagePack : m == WQOpenBase64 ? WQStructuredBase64 : WQStructuredJSON;
             vc = [[WQFieldsController alloc] initWithPath:path format:format readOnly:readOnly];
         } else if (m == WQOpenHex) {
             vc = [[WQHexViewController alloc] initWithPath:path readOnly:readOnly];
@@ -1072,6 +1075,7 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
                 BOOL mpContainer = (firstByte >= 0x80 && firstByte <= 0x9f) || (firstByte >= 0xdc && firstByte <= 0xdf);
                 if (json && [WQJSONDocument documentWithData:data]) m = WQOpenJSON;
                 else if (mpContainer && [WQMessagePack documentWithData:data].singleContainer) m = WQOpenMessagePack;
+                else if (m == WQOpenText && [@[@"properties", @"base64", @"b64"] containsObject:ext] && [WQBase64Document documentWithData:data].multipleRecords) m = WQOpenBase64;
                 else {
                     BOOL control = NO;
                     for (NSUInteger j = 0; j < MIN(data.length, (NSUInteger)4096); j++) {

@@ -2,6 +2,7 @@
 #import "WQEditorFile.h"
 #import "WQProtobuf.h"
 #import "WQMessagePack.h"
+#import "WQBase64Document.h"
 #import "WQPlistEditorSupport.h"
 #import "WQAccess.h"
 #import "WQUI.h"
@@ -177,13 +178,14 @@
     WQStructuredFormat format = _format;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSDictionary *version = wq_file_version(path);
-        NSUInteger limit = format == WQStructuredProtobuf ? 4 * 1024 * 1024 : format == WQStructuredMessagePack ? 16 * 1024 * 1024 : WQJSONMaxBytes;
+        NSUInteger limit = (format == WQStructuredProtobuf || format == WQStructuredBase64) ? 4 * 1024 * 1024 : format == WQStructuredMessagePack ? 16 * 1024 * 1024 : WQJSONMaxBytes;
         NSData *data = WQEditorReadFile(path, limit + 1, NULL);
         BOOL stable = version && [version isEqual:wq_file_version(path)];
         id<WQFieldDocument> doc = nil;
         if (stable && data) {
             if (format == WQStructuredProtobuf) doc = [WQProtobuf documentWithData:data];
             else if (format == WQStructuredMessagePack) doc = [WQMessagePack documentWithData:data];
+            else if (format == WQStructuredBase64) doc = [WQBase64Document documentWithData:data];
             else doc = [WQJSONDocument documentWithData:data];
         }
         dispatch_async(dispatch_get_main_queue(), ^{
