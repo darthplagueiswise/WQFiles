@@ -39,13 +39,13 @@ jobs:
         run: |
           bash tests/run_plist_tests.sh
           bash tests/run_hex_helpers_tests.sh
-          xcrun --sdk macosx clang -fobjc-arc -fmodules -I. -Wall -Wextra -Werror -framework Foundation WQProtobuf.m WQMessagePack.m WQBase64Document.m WQBinaryInspector.m WQJSONDocument.m tests/WQStructuredEditorTests.m -o "$RUNNER_TEMP/editors"
+          xcrun --sdk macosx clang -fobjc-arc -fmodules -I. -Wall -Wextra -Werror -framework Foundation WQProtobuf.m WQMessagePack.m WQBase64Document.m WQEmbeddedPlist.m WQBinaryInspector.m WQRowCursor.m WQIndexedJSON.m WQJSONDocument.m tests/WQStructuredEditorTests.m -o "$RUNNER_TEMP/editors"
           "$RUNNER_TEMP/editors"
           cc -std=c11 -Wall -Wextra -Werror tests/text_runs.c -o "$RUNNER_TEMP/text-runs"
           "$RUNNER_TEMP/text-runs"
       - name: Check editor integration for iOS
         run: |
-          xcrun --sdk iphoneos clang -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" -arch arm64 -miphoneos-version-min=26.0 -fobjc-arc -fmodules -Wall -Wextra -Werror -fsyntax-only main.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQFieldsController.m WQProtobuf.m WQMessagePack.m WQBase64Document.m WQBinaryInspector.m WQJSONDocument.m
+          xcrun --sdk iphoneos clang -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" -arch arm64 -miphoneos-version-min=26.0 -fobjc-arc -fmodules -Wall -Wextra -Werror -fsyntax-only main.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQFieldsController.m WQProtobuf.m WQMessagePack.m WQBase64Document.m WQEmbeddedPlist.m WQBinaryInspector.m WQRowCursor.m WQIndexedJSON.m WQJSONDocument.m
   build:
     name: Build and test on macOS
     runs-on: macos-26

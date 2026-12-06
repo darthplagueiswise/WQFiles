@@ -5,6 +5,7 @@
 #import "WQBase64Document.h"
 #import "WQBinaryInspector.h"
 #import "WQTextPages.h"
+#import "WQRowCursor.h"
 #import "WQPlistEditorSupport.h"
 #import "WQAccess.h"
 #import "WQUI.h"
@@ -111,11 +112,14 @@
     NSMutableArray<NSNumber *> *_levels;
     UIBarButtonItem *_save;
     NSString *_status;
-    NSUInteger _visibleCount;
+    WQRowCursor *_cursor;
+    BOOL _more;
     NSOperationQueue *_rowQueue;
     NSUInteger _rowGeneration;
     BOOL _refreshing;
 }
+
+- (void)dealloc { [_rowQueue cancelAllOperations]; }
 
 - (instancetype)initWithPath:(NSString *)path protobuf:(BOOL)protobuf readOnly:(BOOL)readOnly
 {
@@ -128,6 +132,12 @@
         self.title = path.lastPathComponent;
     }
     return self;
+}
+
+- (void)useDetectedDocument:(id<WQFieldDocument>)document version:(NSDictionary *)version
+{
+    _document = document;
+    _version = [version copy];
 }
 
 - (instancetype)initWithDocument:(id<WQFieldDocument>)document readOnly:(BOOL)readOnly apply:(BOOL (^)(NSData *))apply
@@ -146,7 +156,6 @@
     _expanded = [NSMutableSet set];
     _rowQueue = [NSOperationQueue new];
     _rowQueue.maxConcurrentOperationCount = 1;
-    _visibleCount = 300;
     self.tableView.estimatedRowHeight = 52;
     _search = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 48)];
     _search.placeholder = WQLocalized(@"Search");
@@ -185,7 +194,7 @@
         NSData *data = WQEditorReadFile(path, limit + 1, NULL);
         BOOL stable = version && [version isEqual:wq_file_version(path)];
         id<WQFieldDocument> doc = nil;
-        if (stable && data) {
+        if (stable && data.length <= limit && data) {
             if (format == WQStructuredProtobuf) doc = [WQProtobuf documentWithData:data];
             else if (format == WQStructuredMessagePack) doc = [WQMessagePack documentWithData:data];
             else if (format == WQStructuredBase64) doc = [WQBase64Document documentWithData:data];
@@ -214,50 +223,45 @@
     [_search becomeFirstResponder];
 }
 
-// Search off the main thread. Each request owns its result arrays and the UI
-// cannot edit the model until the newest search has finished.
-static BOOL WQCollectRows(id<WQEditableField> field, NSUInteger level, NSString *q, NSSet *expanded,
-                          NSMutableArray *rows, NSMutableArray *levels, NSOperation *op)
-{
-    if (op.cancelled) return NO;
-    NSUInteger index = rows.count;
-    [rows addObject:field]; [levels addObject:@(level)];
-    BOOL matches = !q.length || WQPTextMatches(field.title, q) || WQPTextMatches(field.text, q);
-    if (q.length || [expanded containsObject:field]) {
-        for (id<WQEditableField> child in field.children) {
-            if (op.cancelled) break;
-            if (WQCollectRows(child, level + 1, q, expanded, rows, levels, op)) matches = YES;
-        }
-    }
-    if (q.length && !matches) { [rows removeObjectAtIndex:index]; [levels removeObjectAtIndex:index]; }
-    return matches;
-}
 - (void)refresh
 {
     [_rowQueue cancelAllOperations];
-    NSUInteger generation = ++_rowGeneration;
+    ++_rowGeneration;
+    _cursor = [WQRowCursor new];
+    _cursor.query = [_search.text copy] ?: @"";
+    _cursor.expanded = [_expanded copy];
+    _cursor.stack = [NSMutableArray array];
+    // Build the first frame on the worker as document.fields may decode a root.
+    [self loadPage:YES];
+}
+- (void)loadPage:(BOOL)first
+{
+    NSUInteger generation = _rowGeneration;
     _refreshing = YES;
     _save.enabled = NO;
+    WQRowCursor *cursor = _cursor;
     id<WQFieldDocument> doc = _document;
-    NSString *query = [_search.text copy] ?: @"";
-    NSSet *expanded = [_expanded copy];
     __weak typeof(self) weakSelf = self;
     NSBlockOperation *op = [NSBlockOperation new];
     __weak NSBlockOperation *weakOp = op;
     [op addExecutionBlock:^{
         NSBlockOperation *running = weakOp;
         if (!running || running.cancelled) return;
-        NSMutableArray *rows = [NSMutableArray array], *levels = [NSMutableArray array];
-        for (id<WQEditableField> field in doc.fields) {
-            if (running.cancelled) return;
-            WQCollectRows(field, 0, query, expanded, rows, levels, running);
+        if (first) {
+            WQWalkFrame *root = [WQWalkFrame new];
+            root.items = doc.fields;
+            [cursor.stack addObject:root];
         }
+        NSMutableArray *rows = [NSMutableArray array], *levels = [NSMutableArray array];
+        [cursor readPage:rows levels:levels operation:running];
         if (running.cancelled) return;
+        BOOL more = cursor.stack.count > 0;
         dispatch_async(dispatch_get_main_queue(), ^{
             WQFieldsController *owner = weakSelf;
             if (!owner || generation != owner->_rowGeneration) return;
-            owner->_rows = rows; owner->_levels = levels;
-            owner->_visibleCount = 300;
+            if (first) { owner->_rows = rows; owner->_levels = levels; }
+            else { [owner->_rows addObjectsFromArray:rows]; [owner->_levels addObjectsFromArray:levels]; }
+            owner->_more = more;
             owner->_refreshing = NO;
             owner->_save.enabled = owner->_document && owner->_dirty && !owner->_saving && !owner->_readOnly;
             [owner.tableView reloadData];
@@ -267,8 +271,7 @@ static BOOL WQCollectRows(id<WQEditableField> field, NSUInteger level, NSString 
 }
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
 {
-    NSUInteger visible = MIN(_visibleCount, _rows.count);
-    return (NSInteger)(visible + (visible < _rows.count ? 1 : 0));
+    return (NSInteger)_rows.count + (_more ? 1 : 0);
 }
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section { return _status; }
 
@@ -276,9 +279,9 @@ static BOOL WQCollectRows(id<WQEditableField> field, NSUInteger level, NSString 
 {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"field"]
         ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"field"];
-    if ((NSUInteger)path.row >= _visibleCount) {
+    if ((NSUInteger)path.row >= _rows.count) {
         UIListContentConfiguration *more = [UIListContentConfiguration cellConfiguration];
-        more.text = [NSString stringWithFormat:@"Show more · %lu remaining", (unsigned long)(_rows.count - _visibleCount)];
+        more.text = @"Show more";
         cell.contentConfiguration = more; cell.indentationLevel = 0; cell.accessoryType = UITableViewCellAccessoryNone;
         return cell;
     }
@@ -299,7 +302,7 @@ static BOOL WQCollectRows(id<WQEditableField> field, NSUInteger level, NSString 
 {
     [tableView deselectRowAtIndexPath:path animated:YES];
     if (_saving || _refreshing) return;
-    if ((NSUInteger)path.row >= _visibleCount) { _visibleCount += 300; [self.tableView reloadData]; return; }
+    if ((NSUInteger)path.row >= _rows.count) { [self loadPage:NO]; return; }
     [_search resignFirstResponder];
     id<WQEditableField> field = _rows[(NSUInteger)path.row];
     if (field.children) {

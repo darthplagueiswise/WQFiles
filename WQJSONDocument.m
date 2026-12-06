@@ -1,6 +1,6 @@
 // Keep source spans, including duplicate keys and number lexemes. Editing one
 // leaf splices its token into each enclosing JSON string/Base64 layer.
-#import "WQFieldDocument.h"
+#import "WQIndexedJSON.h"
 #import "WQPlistEditorSupport.h"
 #import "WQBase64Document.h"
 
@@ -19,7 +19,7 @@ static id parseToken(NSString *s)
 @class WQJSONNode;
 static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name);
 
-@interface WQJSONNode : NSObject <WQEditableField>
+@interface WQJSONNode : NSObject <WQJSONToken>
 @property (nonatomic, copy) NSString *title, *kind, *text, *source, *originalText, *replacement;
 @property (nonatomic) NSRange span;
 @property (nonatomic, copy) NSArray<WQJSONNode *> *children;
@@ -231,6 +231,25 @@ static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name)
     return reader.pos == reader.s.length ? root : nil;
 }
 
+NSString *WQJSONStringFromToken(NSString *token) { return parseToken(token); }
+
+id<WQJSONToken> WQJSONScalarFromToken(NSString *token, NSString *name)
+{
+    // The index validated the token. Preserve number lexemes of any precision.
+    WQJSONNode *field = [WQJSONNode new];
+    field.title = name;
+    field.source = token;
+    field.span = NSMakeRange(0, token.length);
+    field.deferredString = [token hasPrefix:@"\""];
+    if (!field.deferredString) {
+        field.text = token;
+        field.originalText = token;
+        field.kind = [token isEqual:@"null"] ? @"Null" :
+                     ([token isEqual:@"true"] || [token isEqual:@"false"]) ? @"Boolean" : @"Number";
+    }
+    return field;
+}
+
 @implementation WQJSONDocument {
     WQJSONNode *_root;
     BOOL _bom;
@@ -238,6 +257,12 @@ static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name)
 + (instancetype)documentWithData:(NSData *)data
 {
     if (!data || data.length > WQJSONMaxBytes) return nil;
+    if (data.length >= 256 * 1024) {
+        const uint8_t *bytes = data.bytes;
+        NSUInteger i = !memcmp(bytes, "\xef\xbb\xbf", 3) ? 3 : 0;
+        while (i < data.length && (bytes[i] == ' ' || bytes[i] == '\t' || bytes[i] == '\n' || bytes[i] == '\r')) i++;
+        if (i < data.length && (bytes[i] == '{' || bytes[i] == '[')) return (id)[WQIndexedJSON documentWithData:data];
+    }
     BOOL bom = data.length >= 3 && !memcmp(data.bytes, "\xef\xbb\xbf", 3);
     if (bom) data = [data subdataWithRange:NSMakeRange(3, data.length - 3)];
     WQJSONReader *reader = [WQJSONReader new];

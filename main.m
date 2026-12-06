@@ -30,6 +30,7 @@
 #import "WQPlistEditorSupport.h"
 #import "WQHexViewer.h"
 #import "WQFieldsController.h"
+#import "WQStructuredProbe.h"
 #import "WQEditorFile.h"
 #import "WQProtobuf.h"
 #import "WQSQLiteViewer.h"
@@ -365,7 +366,7 @@ static void wq_folder_size_forget(NSString *path)
 
 #pragma mark - File viewer
 
-typedef NS_ENUM(NSInteger, WQOpenMode) { WQOpenAuto, WQOpenPlist, WQOpenText, WQOpenHex, WQOpenSQLite, WQOpenMedia, WQOpenJSON, WQOpenProtobuf, WQOpenMessagePack, WQOpenBase64, WQOpenInspect };
+
 // Opens a file in the fitting viewer (Auto: chosen from its first bytes).
 static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readOnly, WQOpenMode mode);
 static void wq_add_recent(NSString *rawPath, NSString *title, BOOL directory, BOOL readOnly);
@@ -1080,6 +1081,8 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
     // also prevents a late push.
     NSUInteger request = ++wq_open_generation;
     UIViewController *origin = nav.topViewController;
+    __block id<WQFieldDocument> detectedDocument = nil;
+    __block NSDictionary *detectedVersion = nil;
     void (^push)(WQOpenMode) = ^(WQOpenMode m) {
         if (request != wq_open_generation || nav.topViewController != origin) return;
         if (m == WQOpenMedia) {
@@ -1097,6 +1100,7 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
             WQStructuredFormat format = m == WQOpenProtobuf ? WQStructuredProtobuf : m == WQOpenMessagePack ? WQStructuredMessagePack : m == WQOpenBase64 ? WQStructuredBase64 : m == WQOpenInspect ? WQStructuredInspector : WQStructuredJSON;
             WQFieldsController *fields = [[WQFieldsController alloc] initWithPath:path format:format readOnly:readOnly];
             __weak UINavigationController *weakNav = nav;
+            if (detectedDocument) [fields useDetectedDocument:detectedDocument version:detectedVersion];
             fields.openAsText = ^{ UINavigationController *n = weakNav; [n popViewControllerAnimated:NO]; wq_open_file(n, path, readOnly, WQOpenText); };
             fields.openAsHex = ^{ UINavigationController *n = weakNav; [n popViewControllerAnimated:NO]; wq_open_file(n, path, readOnly, WQOpenHex); };
             vc = fields;
@@ -1129,7 +1133,7 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
                 dispatch_async(dispatch_get_main_queue(), ^{ push(WQOpenInspect); });
                 return;
             }
-            struct stat tableStat;
+            struct stat tableStat = {0};
             if (wq_stat(path, &tableStat) && tableStat.st_size >= 48 &&
                 WQLevelDBTableFooter(wq_read_range(path, (unsigned long long)tableStat.st_size - 8, 8, NULL))) {
                 dispatch_async(dispatch_get_main_queue(), ^{ push(WQOpenInspect); });
@@ -1150,42 +1154,17 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
                 dispatch_async(dispatch_get_main_queue(), ^{ push(WQOpenText); });
                 return;
             }
-            NSUInteger first = 0;
-            if (head.length >= 3 && !memcmp(prefix, "\xef\xbb\xbf", 3)) first = 3;
-            while (first < head.length && (prefix[first] == ' ' || prefix[first] == '\t' || prefix[first] == '\r' || prefix[first] == '\n')) first++;
-            BOOL jsonPrefix = first < head.length && (prefix[first] == '{' || prefix[first] == '[');
-            if (jsonPrefix || (m == WQOpenText && [ext isEqual:@"json"])) {
-                // Do not build the document twice. The editor parses it once on its worker queue.
-                m = WQOpenJSON;
-            } else if ([@[@"msgpack", @"mpack"] containsObject:ext]) {
-                m = WQOpenMessagePack;
-            } else if ([@[@"b64", @"base64"] containsObject:ext]) {
-                m = WQOpenBase64;
-            } else if (wq_is_media_name(path)) {
+            if (prefixLength >= 12 && !memcmp(prefix+4, "ftyp", 4)) {
                 m = WQOpenMedia;
             } else {
-            NSData *data = WQEditorReadFile(path, kViewLimit + 1, NULL);
-            if (data.length && data.length <= kViewLimit) {
-                const uint8_t *bytes = data.bytes;
-                NSUInteger i = 0;
-                if (data.length >= 3 && !memcmp(bytes, "\xef\xbb\xbf", 3)) i = 3;
-                while (i < data.length && (bytes[i] == ' ' || bytes[i] == '\t' || bytes[i] == '\r' || bytes[i] == '\n')) i++;
-                BOOL json = i < data.length && (bytes[i] == '{' || bytes[i] == '[' || [ext isEqual:@"json"]);
-                BOOL pbName = [@[@"pb", @"protobuf", @"pbf"] containsObject:ext];
-                uint8_t firstByte = bytes[0];
-                BOOL mpContainer = (firstByte >= 0x80 && firstByte <= 0x9f) || (firstByte >= 0xdc && firstByte <= 0xdf);
-                if (json && [WQJSONDocument documentWithData:data]) m = WQOpenJSON;
-                else if (mpContainer && [WQMessagePack documentWithData:data].singleContainer) m = WQOpenMessagePack;
-                else if (m == WQOpenText && [@[@"properties", @"base64", @"b64"] containsObject:ext] && [WQBase64Document documentWithData:data].multipleRecords) m = WQOpenBase64;
-                else {
-                    BOOL control = NO;
-                    for (NSUInteger j = 0; j < MIN(data.length, (NSUInteger)4096); j++) {
-                        uint8_t b = bytes[j];
-                        if ((b < 32 && b != '\t' && b != '\n' && b != '\r') || b == 127) { control = YES; break; }
-                    }
-                    if ((pbName || m == WQOpenHex || control) && [WQProtobuf documentWithData:data]) m = WQOpenProtobuf;
+                NSDictionary *version = wq_file_version(path);
+                id<WQFieldDocument> doc = nil;
+                m = WQProbeStructured(head, tableStat.st_size, ext, m, wq_is_media_name(path),
+                    ^NSData *(NSUInteger limit) { return WQEditorReadFile(path, limit, NULL); }, &doc);
+                if (doc && version && [version isEqual:wq_file_version(path)]) {
+                    detectedDocument = doc;
+                    detectedVersion = version;
                 }
-            }
             }
         }
         dispatch_async(dispatch_get_main_queue(), ^{ push(m); });

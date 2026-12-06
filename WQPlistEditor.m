@@ -737,9 +737,11 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         ? [NSString stringWithFormat:@"%@ · %@ · %@", wqp_type_name(t), WQPPayloadKind(payload),
                                     WQPBoundedStringPreview(payload[@"text"])]
         : WQLocalizedFormat(@"%@ · %@", wqp_type_name(t), wqp_summary(value));
+    BOOL base64Plist = t == WQPTypeString && [value hasPrefix:@"YnBsaXN0"];
+    if (base64Plist && !payload) c.secondaryText = @"Base64 · binary plist candidate";
     c.secondaryTextProperties.numberOfLines = 3;
     c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
-    if (payload || t == WQPTypeDictionary || t == WQPTypeArray || (t == WQPTypeUID && self.doc.keyedArchive)) {
+    if (base64Plist || payload || t == WQPTypeDictionary || t == WQPTypeArray || (t == WQPTypeUID && self.doc.keyedArchive)) {
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else if (t == WQPTypeBoolean) {
         UISwitch *sw = [UISwitch new];
@@ -798,7 +800,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     if (payload && [payload[@"json"] boolValue]) {
         NSString *source = payload[@"text"];
         WQJSONDocument *nested = [WQJSONDocument documentWithData:[source dataUsingEncoding:NSUTF8StringEncoding]];
-        if (nested.containsWrappedValues) {
+        if (nested && (source.length >= 256 * 1024 || nested.containsWrappedValues)) {
             __weak typeof(self) weakSelf = self;
             WQFieldsController *fields = [[WQFieldsController alloc] initWithDocument:nested readOnly:self.doc.readOnly apply:^BOOL(NSData *data) {
                 WQPlistEditorViewController *owner = weakSelf;

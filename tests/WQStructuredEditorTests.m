@@ -2,6 +2,8 @@
 #import "WQMessagePack.h"
 #import "WQBase64Document.h"
 #import "WQBinaryInspector.h"
+#import "WQStructuredProbe.h"
+#import "WQRowCursor.h"
 #import "WQFieldDocument.h"
 #import "WQTextRuns.h"
 #import "WQTextPages.h"
@@ -20,9 +22,54 @@ static NSUInteger addBlock(NSMutableData *file,NSData *payload,uint8_t compressi
     crc=~crc;[file appendData:body];addLE(file,((crc>>15)|(crc<<17))+0xa282ead8u,4);
     return pos;
 }
+static WQOpenMode detect(NSData *data, NSString *extension, BOOL media, WQOpenMode fallback) {
+    NSData *head = [data subdataWithRange:NSMakeRange(0, MIN(4096, data.length))];
+    id<WQFieldDocument> doc = nil;
+    return WQProbeStructured(head, data.length, extension, fallback, media,
+        ^NSData *(NSUInteger limit) { assert(limit > data.length); return data; }, &doc);
+}
+static void testContentRoutingAndWrappers(void) {
+    // Fold the canonical encoding at a non-record boundary, including a tab.
+    NSString *wrapped = [@"eyJhIjp0cnVlfQ==" stringByReplacingOccurrencesOfString:@"Ijp" withString:@"Ij\r\n\tp"];
+    NSData *data = [wrapped dataUsingEncoding:NSUTF8StringEncoding];
+    assert(detect(data, @"mp4", YES, WQOpenText) == WQOpenBase64);
+    WQBase64Document *doc = [WQBase64Document documentWithData:data];
+    id<WQEditableField> record = doc.fields.firstObject;
+    id<WQEditableField> inner = record.children.firstObject;
+    assert([doc.encodedData isEqual:data] && [inner setEditedText:@"false"]);
+    NSString *encoded = [[NSString alloc] initWithData:doc.encodedData encoding:NSUTF8StringEncoding];
+    assert([encoded containsString:@"\r\n\t"]);
+    assert([[[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters]
+        isEqual:[@"{\"a\":false}" dataUsingEncoding:NSUTF8StringEncoding]]);
+    assert(detect([@"hello world" dataUsingEncoding:NSUTF8StringEncoding], @"mp4", YES, WQOpenText) == WQOpenMedia);
+    NSData *pb = Bytes(8,1,16,2);
+    assert(detect(pb, @"mp4", YES, WQOpenHex) == WQOpenProtobuf);
+    WQBase64Document *wire = [WQBase64Document documentWithData:[pb base64EncodedDataWithOptions:0]];
+    id<WQEditableField> wireRecord = wire.fields.firstObject;
+    id<WQEditableField> varint = wireRecord.children.firstObject;
+    assert([varint setEditedText:@"3"]);
+    assert([wire.encodedData isEqual:[Bytes(8,3,16,2) base64EncodedDataWithOptions:0]]);
+    NSDictionary *plist = @{@"enabled":@YES, @"tag":@"untouched"};
+    NSData *raw = [NSPropertyListSerialization dataWithPropertyList:plist format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL];
+    NSData *carrier = [raw base64EncodedDataWithOptions:0];
+    WQBase64Document *plistDoc = [WQBase64Document documentWithData:carrier];
+    id<WQEditableField> plistRecord = plistDoc.fields.firstObject;
+    id<WQEditableField> enabled = plistRecord.children.firstObject;
+    assert([plistDoc.encodedData isEqual:carrier] && [enabled.title isEqual:@"enabled"] && [enabled setEditedText:@"false"]);
+    NSData *changed = [[NSData alloc] initWithBase64EncodedData:plistDoc.encodedData options:0];
+    NSDictionary *reopened = [NSPropertyListSerialization propertyListWithData:changed options:0 format:NULL error:NULL];
+    assert([reopened[@"enabled"] isEqual:@NO] && [reopened[@"tag"] isEqual:@"untouched"]);
+    assert([enabled setEditedText:@"true"] && [plistDoc.encodedData isEqual:carrier]);
+
+    // A single extensionless MessagePack container above the 4 MiB text preview limit.
+    NSMutableData *largeMP = [Bytes(0x91,0xc6,0,0x40,0,1) mutableCopy];
+    [largeMP increaseLengthBy:4*1024*1024+1];
+    assert(detect(largeMP, @"mp3", YES, WQOpenHex) == WQOpenMessagePack);
+}
 int main(void)
 {
     @autoreleasepool {
+        testContentRoutingAndWrappers();
         NSData *input = Bytes(0x08,0x81,0x00, 0x12,0x05,0x0a,0x03,'o','l','d', 0x1b,0x08,0x01,0x1c);
         WQProtobuf *pb = [WQProtobuf documentWithData:input];
         assert([pb.encodedData isEqual:input]);
@@ -72,10 +119,37 @@ int main(void)
         NSData *big = [large dataUsingEncoding:NSUTF8StringEncoding];
         WQJSONDocument *bigDoc = [WQJSONDocument documentWithData:big];
         assert(big.length > 20 * 1024 * 1024 && bigDoc.fields.count == 150683);
+        WQWalkFrame *frame = [WQWalkFrame new];
+        frame.items = bigDoc.fields;
+        WQRowCursor *cursor = [WQRowCursor new];
+        cursor.stack = [NSMutableArray arrayWithObject:frame];
+        cursor.query = @"1234567890123456789";
+        NSMutableArray *hits = [NSMutableArray array], *levels = [NSMutableArray array];
+        NSOperation *operation = [NSOperation new];
+        [cursor readPage:hits levels:levels operation:operation];
+        assert(frame.next == 300 && hits.count == 300);
+        [hits removeAllObjects]; [levels removeAllObjects];
+        [cursor readPage:hits levels:levels operation:operation];
+        id<WQEditableField> nextPage = hits.firstObject;
+        assert(frame.next == 600 && [nextPage.title isEqual:@"[300]"]);
+        [operation cancel];
+        [hits removeAllObjects]; [levels removeAllObjects];
+        [cursor readPage:hits levels:levels operation:operation];
+        assert(frame.next == 600 && hits.count == 0);
         assert([bigDoc.encodedData isEqual:big]);
         id<WQEditableField> first = bigDoc.fields.firstObject;
         assert([first setEditedText:@"7"]);
         assert([WQJSONDocument documentWithData:bigDoc.encodedData]);
+        NSMutableString *spaced = [NSMutableString stringWithString:s];
+        [spaced appendString:[@"" stringByPaddingToLength:300000 withString:@" " startingAtIndex:0]];
+        WQJSONDocument *indexed = [WQJSONDocument documentWithData:[spaced dataUsingEncoding:NSUTF8StringEncoding]];
+        @autoreleasepool {
+            id<WQEditableField> outer = indexed.fields[2];
+            id<WQEditableField> nested = outer.children[0];
+            assert([nested setEditedText:@"false"]);
+        }
+        NSString *patched = [spaced stringByReplacingOccurrencesOfString:@"eyJhIjp0cnVlfQ==" withString:@"eyJhIjpmYWxzZX0="];
+        assert([indexed.encodedData isEqual:[patched dataUsingEncoding:NSUTF8StringEncoding]]);
 
         // Ordered map with duplicate key and non-string key, nested array,
         // bin8 and signed integer. Preserve all untouched encodings.

@@ -357,6 +357,37 @@ static inline NSString *WQPDisplayPayload(NSDictionary *payload)
     return out;
 }
 
+static inline NSString *WQPEncodeBase64Layer(NSData *bytes, NSDictionary *layer)
+{
+    NSString *encoded = [bytes base64EncodedStringWithOptions:0];
+    if ([layer[@"url"] boolValue])
+        encoded = [[encoded stringByReplacingOccurrencesOfString:@"+" withString:@"-"]
+                            stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
+    if ([layer[@"unpadded"] boolValue])
+        encoded = [encoded stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"="]];
+    // Keep separators from a line-wrapped Base64 string at their original columns.
+    NSString *old = layer[@"original"];
+    NSCharacterSet *spaces = [NSCharacterSet characterSetWithCharactersInString:@" \t\r\n"];
+    NSMutableString *wrapped = [NSMutableString string];
+    NSUInteger i = 0, j = 0;
+    while (i < old.length) {
+        NSRange gap = [old rangeOfCharacterFromSet:spaces options:0 range:NSMakeRange(i, old.length - i)];
+        if (gap.location == NSNotFound) break;
+        NSUInteger n = MIN(gap.location - i, encoded.length - j);
+        [wrapped appendString:[encoded substringWithRange:NSMakeRange(j, n)]];
+        j += n;
+        i = gap.location;
+        while (i < old.length && [spaces characterIsMember:[old characterAtIndex:i]]) i++;
+        if (i == old.length) {
+            [wrapped appendString:[encoded substringFromIndex:j]];
+            j = encoded.length;
+        }
+        [wrapped appendString:[old substringWithRange:NSMakeRange(gap.location, i - gap.location)]];
+    }
+    [wrapped appendString:[encoded substringFromIndex:j]];
+    return wrapped;
+}
+
 // Encode on every valid edit. A no-op returns the original bytes/string exactly.
 static inline id _Nullable WQPEncodePayload(NSDictionary *payload, id original,
                                             NSString *initialText, NSString *text)
@@ -368,33 +399,7 @@ static inline id _Nullable WQPEncodePayload(NSDictionary *payload, id original,
     if ([payload[@"json"] boolValue] && !WQPIsJSONPayload(bytes)) return nil;
     NSString *result = text;
     for (NSDictionary *layer in [payload[@"layers"] reverseObjectEnumerator]) {
-        NSString *encoded = [bytes base64EncodedStringWithOptions:0];
-        if ([layer[@"url"] boolValue])
-            encoded = [[encoded stringByReplacingOccurrencesOfString:@"+" withString:@"-"]
-                                stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
-        if ([layer[@"unpadded"] boolValue])
-            encoded = [encoded stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"="]];
-        // Keep separators from a line-wrapped Base64 string at their original columns.
-        NSString *old = layer[@"original"];
-        NSCharacterSet *spaces = [NSCharacterSet characterSetWithCharactersInString:@" \t\r\n"];
-        NSMutableString *wrapped = [NSMutableString string];
-        NSUInteger i = 0, j = 0;
-        while (i < old.length) {
-            NSRange gap = [old rangeOfCharacterFromSet:spaces options:0 range:NSMakeRange(i, old.length - i)];
-            if (gap.location == NSNotFound) break;
-            NSUInteger n = MIN(gap.location - i, encoded.length - j);
-            [wrapped appendString:[encoded substringWithRange:NSMakeRange(j, n)]];
-            j += n;
-            i = gap.location;
-            while (i < old.length && [spaces characterIsMember:[old characterAtIndex:i]]) i++;
-            if (i == old.length) {
-                [wrapped appendString:[encoded substringFromIndex:j]];
-                j = encoded.length;
-            }
-            [wrapped appendString:[old substringWithRange:NSMakeRange(gap.location, i - gap.location)]];
-        }
-        [wrapped appendString:[encoded substringFromIndex:j]];
-        result = wrapped;
+        result = WQPEncodeBase64Layer(bytes, layer);
         bytes = [result dataUsingEncoding:NSUTF8StringEncoding];
         if (bytes.length > WQPMaxDecodedPayloadBytes * 2) return nil;
     }
