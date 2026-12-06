@@ -127,6 +127,14 @@ int main(void)
         ((uint8_t *)table.mutableBytes)[3]^=1;
         assert(![WQBinaryInspector documentWithData:table]);
 
+        NSData *binaryJSON=[@"{\"v\":\"AAECA/8=\",\"plain\":\"true\"}" dataUsingEncoding:NSUTF8StringEncoding];
+        WQJSONDocument *binaryDoc=[WQJSONDocument documentWithData:binaryJSON];
+        assert(binaryDoc.containsWrappedValues && [binaryDoc.encodedData isEqual:binaryJSON]);
+        id<WQEditableField> binaryParent=binaryDoc.fields[0];
+        id<WQEditableField> binaryLeaf=binaryParent.children[0];
+        assert([binaryLeaf setEditedText:@"00010203ffff"]);
+        assert([binaryDoc.encodedData isEqual:[@"{\"v\":\"AAECA///\",\"plain\":\"true\"}" dataUsingEncoding:NSUTF8StringEncoding]]);
+
         for (NSString *bad in @[@"[1,]", @"{\"a\":1", @"null more", @"[0,,1]"])
             assert(![WQJSONDocument documentWithData:[bad dataUsingEncoding:NSUTF8StringEncoding]]);
     }

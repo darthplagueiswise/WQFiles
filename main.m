@@ -1025,7 +1025,11 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
             vc = editor;
         } else if (m == WQOpenJSON || m == WQOpenProtobuf || m == WQOpenMessagePack || m == WQOpenBase64 || m == WQOpenInspect) {
             WQStructuredFormat format = m == WQOpenProtobuf ? WQStructuredProtobuf : m == WQOpenMessagePack ? WQStructuredMessagePack : m == WQOpenBase64 ? WQStructuredBase64 : m == WQOpenInspect ? WQStructuredInspector : WQStructuredJSON;
-            vc = [[WQFieldsController alloc] initWithPath:path format:format readOnly:readOnly];
+            WQFieldsController *fields = [[WQFieldsController alloc] initWithPath:path format:format readOnly:readOnly];
+            __weak UINavigationController *weakNav = nav;
+            fields.openAsText = ^{ UINavigationController *n = weakNav; [n popViewControllerAnimated:NO]; wq_open_file(n, path, readOnly, WQOpenText); };
+            fields.openAsHex = ^{ UINavigationController *n = weakNav; [n popViewControllerAnimated:NO]; wq_open_file(n, path, readOnly, WQOpenHex); };
+            vc = fields;
         } else if (m == WQOpenHex) {
             vc = [[WQHexViewController alloc] initWithPath:path readOnly:readOnly];
         } else if (m == WQOpenSQLite) {
@@ -1064,6 +1068,18 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
             // Probe whole, ordinary documents only. A prefix can end halfway through a field.
             NSString *ext = path.pathExtension.lowercaseString;
             const uint8_t *prefix = head.bytes;
+            NSUInteger prefixLength = head.length;
+            BOOL imageSignature =
+                (prefixLength >= 8 && !memcmp(prefix, "\x89PNG\r\n\x1a\n", 8)) ||
+                (prefixLength >= 3 && prefix[0] == 0xff && prefix[1] == 0xd8 && prefix[2] == 0xff) ||
+                (prefixLength >= 4 && !memcmp(prefix, "GIF8", 4)) ||
+                (prefixLength >= 12 && !memcmp(prefix, "RIFF", 4) && !memcmp(prefix+8, "WEBP", 4)) ||
+                (prefixLength >= 12 && !memcmp(prefix+4,"ftyp",4) &&
+                 (!memcmp(prefix+8,"avif",4) || !memcmp(prefix+8,"avis",4) || !memcmp(prefix+8,"heic",4) || !memcmp(prefix+8,"heix",4) || !memcmp(prefix+8,"mif1",4)));
+            if (imageSignature) {
+                dispatch_async(dispatch_get_main_queue(), ^{ push(WQOpenText); });
+                return;
+            }
             NSUInteger first = 0;
             if (head.length >= 3 && !memcmp(prefix, "\xef\xbb\xbf", 3)) first = 3;
             while (first < head.length && (prefix[first] == ' ' || prefix[first] == '\t' || prefix[first] == '\r' || prefix[first] == '\n')) first++;
@@ -1073,6 +1089,8 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
                 m = WQOpenJSON;
             } else if ([@[@"msgpack", @"mpack"] containsObject:ext]) {
                 m = WQOpenMessagePack;
+            } else if ([@[@"b64", @"base64"] containsObject:ext]) {
+                m = WQOpenBase64;
             } else if (wq_is_media_name(path)) {
                 m = WQOpenMedia;
             } else {
@@ -3937,6 +3955,12 @@ static NSString *wq_sqlite_set_key(NSString *path)
                                   handler:^(UIAction *__unused a) { WQItem *item = currentItem(); if (item && weakSelf) wq_open_file(weakSelf.navigationController, item.path, ro, WQOpenJSON); }],
                 [UIAction actionWithTitle:@"Protobuf" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
                                   handler:^(UIAction *__unused a) { WQItem *item = currentItem(); if (item && weakSelf) wq_open_file(weakSelf.navigationController, item.path, ro, WQOpenProtobuf); }],
+                [UIAction actionWithTitle:@"MessagePack" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
+                                  handler:^(UIAction *__unused a) { WQItem *item = currentItem(); if (item && weakSelf) wq_open_file(weakSelf.navigationController, item.path, ro, WQOpenMessagePack); }],
+                [UIAction actionWithTitle:@"Base64 records" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
+                                  handler:^(UIAction *__unused a) { WQItem *item = currentItem(); if (item && weakSelf) wq_open_file(weakSelf.navigationController, item.path, ro, WQOpenBase64); }],
+                [UIAction actionWithTitle:@"Binary Structure (read only)" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
+                                  handler:^(UIAction *__unused a) { WQItem *item = currentItem(); if (item && weakSelf) wq_open_file(weakSelf.navigationController, item.path, ro, WQOpenInspect); }],
                 [UIAction actionWithTitle:WQLocalizedNullable(@"Hex Viewer") image:[UIImage systemImageNamed:@"number"] identifier:nil
                                   handler:^(UIAction *__unused a) { WQDirViewController *strongSelf = weakSelf; WQItem *latest = currentItem(); if (strongSelf && latest) wq_open_file(strongSelf.navigationController, latest.path, ro, WQOpenHex); }],
                 [UIAction actionWithTitle:WQLocalizedNullable(@"SQLite Viewer") image:[UIImage systemImageNamed:@"tablecells"] identifier:nil

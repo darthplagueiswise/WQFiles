@@ -7,6 +7,10 @@
 
 #import "WQPlistEditor.h"
 #import "WQFieldsController.h"
+#import "WQBase64Document.h"
+#import "WQMessagePack.h"
+#import "WQProtobuf.h"
+#import "WQBinaryInspector.h"
 #import "WQEditorFile.h"
 #import "WQAccess.h"
 #import "WQCore.h"
@@ -828,6 +832,39 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         };
         UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:controller];
         nav.modalPresentationStyle = UIModalPresentationFullScreen;
+        [self presentViewController:nav animated:YES completion:nil];
+        return;
+    }
+    id<WQFieldDocument> binary = nil;
+    BOOL stringPayload = NO, inspector = NO;
+    if (t == WQPTypeString) {
+        binary = [WQBase64Document binaryDocumentWithString:value];
+        stringPayload = binary != nil;
+    } else if (t == WQPTypeData && [value length] > 3) {
+        if (WQBinaryInspectorHeader(value) || WQLevelDBTableFooter(value)) {
+            binary = [WQBinaryInspector documentWithData:value];
+            inspector = binary != nil;
+        }
+        if (!binary) {
+            WQMessagePack *mp = [WQMessagePack documentWithData:value];
+            if (mp.singleContainer) binary = mp;
+            else {
+                WQProtobuf *pb = [WQProtobuf documentWithData:value];
+                if (pb.fields.count >= 2) binary = pb;
+            }
+        }
+    }
+    if (binary) {
+        __weak typeof(self) weakSelf = self;
+        WQFieldsController *fields = [[WQFieldsController alloc] initWithDocument:binary readOnly:self.doc.readOnly || inspector apply:^BOOL(NSData *data) {
+            WQPlistEditorViewController *owner = weakSelf;
+            id result = stringPayload ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : data;
+            if (!owner || !result || owner.doc.readOnly || owner.doc.edit.saving || ![[owner valueAt:row] isEqual:value]) return NO;
+            [owner setValue:result at:row]; [owner changed]; return YES;
+        }];
+        fields.title = name;
+        UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:fields];
+        nav.modalInPresentation = YES;
         [self presentViewController:nav animated:YES completion:nil];
         return;
     }

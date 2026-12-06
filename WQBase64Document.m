@@ -44,6 +44,12 @@
 }
 @end
 @implementation WQBase64Document
++ (instancetype)binaryDocumentWithString:(NSString *)value {
+    if(value.length<8 || [value rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"=+/-_"]].location==NSNotFound)return nil;
+    NSData *bytes=WQPDecodeBase64(value,NULL,NULL);
+    if(!bytes.length || WQPReadableUTF8(bytes))return nil;
+    return [self documentWithData:[value dataUsingEncoding:NSUTF8StringEncoding]];
+}
 + (instancetype)documentWithData:(NSData *)data {
     if(!data.length || data.length>4*1024*1024)return nil;
     NSString *source=[[NSString alloc]initWithData:data encoding:NSUTF8StringEncoding];

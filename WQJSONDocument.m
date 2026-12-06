@@ -2,6 +2,7 @@
 // leaf splices its token into each enclosing JSON string/Base64 layer.
 #import "WQFieldDocument.h"
 #import "WQPlistEditorSupport.h"
+#import "WQBase64Document.h"
 
 static NSString *quoteString(NSString *s)
 {
@@ -23,6 +24,7 @@ static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name);
 @property (nonatomic) NSRange span;
 @property (nonatomic, copy) NSArray<WQJSONNode *> *children;
 @property (nonatomic, strong) WQJSONNode *embedded;
+@property (nonatomic, strong) WQBase64Document *base64Document;
 @property (nonatomic, strong) NSDictionary *wrapper;
 @property (nonatomic, copy) NSString *storedString;
 @property (nonatomic) BOOL deferredString, resolvedString;
@@ -45,6 +47,9 @@ static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name);
         if ([self.wrapper[@"json"] boolValue]) {
             WQJSONNode *embedded = WQDeferredEmbedded(_text, self.title);
             if (embedded && embedded.children) { self.embedded = embedded; _children = embedded.children; }
+        } else if (!self.wrapper) {
+            self.base64Document = [WQBase64Document binaryDocumentWithString:self.storedString];
+            if (self.base64Document) { _kind = @"Base64 binary (candidate)"; _children = (id)self.base64Document.fields; }
         }
     }
 }
@@ -79,8 +84,14 @@ static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name);
 
 - (NSString *)token
 {
+    @synchronized (self) {
     if (self.replacement) return self.replacement;
-    if (self.embedded) {
+    if (self.base64Document) {
+        NSData *data = self.base64Document.encodedData;
+        NSString *value = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
+        if (!value) return nil;
+        if (![value isEqual:self.storedString]) return quoteString(value);
+    } else if (self.embedded) {
         NSString *inner = [self.embedded token];
         if (!inner) return nil;
         NSString *doc = [self.embedded.source stringByReplacingCharactersInRange:self.embedded.span withString:inner];
@@ -103,6 +114,7 @@ static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name);
         return s;
     }
     return [self.source substringWithRange:self.span];
+    }
 }
 @end
 
@@ -185,6 +197,9 @@ static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name);
                 n.embedded = embedded;
                 n.children = embedded.children;
             }
+        } else if (!n.wrapper) {
+            n.base64Document = [WQBase64Document binaryDocumentWithString:value];
+            if (n.base64Document) { n.kind = @"Base64 binary (candidate)"; n.children = (id)n.base64Document.fields; }
         }
     } else {
         while (self.pos < self.s.length && !strchr(",]} \t\n\r", (int)self.peek) && self.peek < 128) self.pos++;
@@ -241,7 +256,7 @@ static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name)
 static BOOL hasWrapper(WQJSONNode *n)
 {
     [n resolveString];
-    if (n.wrapper) return YES;
+    if (n.wrapper || n.base64Document) return YES;
     for (WQJSONNode *child in n.children) if (hasWrapper(child)) return YES;
     return NO;
 }

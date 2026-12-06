@@ -163,6 +163,14 @@
     UIBarButtonItem *find = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch target:self action:@selector(find)];
     _save = [[UIBarButtonItem alloc] initWithTitle:WQLocalized(_apply ? @"Set" : @"Save") style:wq_primary_button_style() target:self action:@selector(save)];
     self.navigationItem.rightBarButtonItems = _readOnly ? @[find] : @[_save, find];
+    if (self.openAsText || self.openAsHex) {
+        __weak typeof(self) weak = self;
+        NSMutableArray *actions = [NSMutableArray array];
+        if (self.openAsText) [actions addObject:[UIAction actionWithTitle:@"Open as Text" image:[UIImage systemImageNamed:@"doc.plaintext"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsText]; }]];
+        if (self.openAsHex) [actions addObject:[UIAction actionWithTitle:@"Open as Hex" image:[UIImage systemImageNamed:@"number"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsHex]; }]];
+        UIBarButtonItem *more = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"] menu:[UIMenu menuWithTitle:@"Open As" children:actions]];
+        self.navigationItem.rightBarButtonItems = [self.navigationItem.rightBarButtonItems arrayByAddingObject:more];
+    }
     __weak typeof(self) weakSelf = self;
     if (_apply) self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(close)];
     else self.navigationItem.backAction = [UIAction actionWithHandler:^(UIAction *__unused a) {
@@ -206,6 +214,7 @@
 
 - (void)find
 {
+    if (_saving) return;
     self.tableView.tableHeaderView = _search;
     [self.tableView setContentOffset:CGPointMake(0, -self.tableView.adjustedContentInset.top) animated:NO];
     [_search becomeFirstResponder];
@@ -329,35 +338,62 @@ static BOOL WQCollectRows(id<WQEditableField> field, NSUInteger level, NSString 
     [self presentViewController:a animated:YES completion:nil];
 }
 
+// A candidate must be readable by its own codec and round-trip byte for
+// byte before reaching the file mutation API. This checks the binary
+// representation, not application-specific semantic constraints.
+static BOOL WQValidateCandidate(id<WQFieldDocument> original, NSData *data)
+{
+    if (!data) return NO;
+    id<WQFieldDocument> parsed = nil;
+    if ([original isKindOfClass:WQJSONDocument.class]) parsed = [WQJSONDocument documentWithData:data];
+    else if ([original isKindOfClass:WQProtobuf.class]) parsed = [WQProtobuf documentWithData:data];
+    else if ([original isKindOfClass:WQMessagePack.class]) parsed = [WQMessagePack documentWithData:data];
+    else if ([original isKindOfClass:WQBase64Document.class]) parsed = [WQBase64Document documentWithData:data];
+    return parsed && [parsed.encodedData isEqual:data];
+}
+
+- (void)performSave
+{
+    if (_saving || _refreshing || !_dirty || _readOnly) return;
+    _saving = YES;
+    _save.enabled = NO;
+    _search.searchTextField.enabled = NO;
+    self.tableView.userInteractionEnabled = NO;
+    NSString *path = _path;
+    NSDictionary *version = _version;
+    id<WQFieldDocument> doc = _document;
+    BOOL embedded = _apply != nil;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSData *data = [doc encodedData];
+        BOOL valid = WQValidateCandidate(doc, data);
+        NSString *error = nil;
+        NSDictionary *saved = nil;
+        BOOL ok = valid;
+        if (valid && !embedded) {
+            int fd = open(path.fileSystemRepresentation, O_WRONLY | O_NOFOLLOW | O_NONBLOCK);
+            ok = fd >= 0 && wq_write_if_unchanged_get_version(path, data, version, &saved, &error);
+            if (fd >= 0) close(fd);
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self->_saving = NO;
+            self->_search.searchTextField.enabled = YES;
+            self.tableView.userInteractionEnabled = YES;
+            BOOL applied = embedded ? (valid && self->_apply(data)) : ok;
+            if (applied && embedded) { self->_dirty = NO; [self close]; return; }
+            if (applied) { self->_dirty = NO; self->_version = saved; }
+            self->_status = applied ? nil : !valid ? @"Cannot encode or validate candidate. Original preserved." : error ?: WQLocalized(@"Save failed");
+            [self refresh];
+        });
+    });
+}
+
 - (void)save
 {
     if (_readOnly || _saving || _refreshing || !_dirty) return;
-    NSData *data = [_document encodedData];
-    if (!data || (_apply && !_apply(data))) {
-        _status = WQLocalized(@"Cannot encode"); [self refresh]; return;
-    }
-    if (_apply) { [self close]; return; }
+    if (_apply) { [self performSave]; return; }
     UIAlertController *a = wq_alert_controller(@"Save changes?", WQVerbatim(_path), UIAlertControllerStyleAlert);
     [a addAction:wq_alert_action(@"Cancel", UIAlertActionStyleCancel, nil)];
-    [a addAction:wq_alert_action(@"Save", UIAlertActionStyleDefault, ^(UIAlertAction *__unused action) {
-        self->_saving = YES;
-        [self refresh];
-        NSString *path = self->_path;
-        NSDictionary *version = self->_version;
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            NSString *error = nil;
-            NSDictionary *saved = nil;
-            int fd = open(path.fileSystemRepresentation, O_WRONLY | O_NOFOLLOW | O_NONBLOCK);
-            BOOL ok = fd >= 0 && wq_write_if_unchanged_get_version(path, data, version, &saved, &error);
-            if (fd >= 0) close(fd);
-            dispatch_async(dispatch_get_main_queue(), ^{
-                self->_saving = NO;
-                if (ok) { self->_dirty = NO; self->_version = saved; }
-                self->_status = ok ? nil : error ?: WQLocalized(@"Save failed");
-                [self refresh];
-            });
-        });
-    })];
+    [a addAction:wq_alert_action(@"Save", UIAlertActionStyleDefault, ^(UIAlertAction *__unused action) { [self performSave]; })];
     [self presentViewController:a animated:YES completion:nil];
 }
 @end

@@ -206,7 +206,7 @@ static NSData *encodeFields(NSArray<WQProtoField *> *fields)
         uint32_t n = (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
         // Require a nonempty, complete wire message and a zero-filled tail.
         // A length prefix alone is not sufficient evidence of a framed file.
-        if (n && n < data.length - 4) {
+        if (n && n <= data.length - 4) {
             BOOL zero = YES;
             for (NSUInteger i = 4 + (NSUInteger)n; i < data.length; i++) if (b[i]) { zero = NO; break; }
             if (zero) {

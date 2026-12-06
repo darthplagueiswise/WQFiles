@@ -3,4 +3,6 @@
 @property (nonatomic, readonly) NSArray *fields;
 @property (nonatomic, readonly) BOOL multipleRecords;
 + (instancetype)documentWithData:(NSData *)data;
+// Conservative auto-detection for strings with explicit Base64 alphabet/padding evidence.
++ (instancetype)binaryDocumentWithString:(NSString *)value;
 @end
