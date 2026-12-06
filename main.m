@@ -29,6 +29,9 @@
 #import "WQPlistEditor.h"
 #import "WQPlistEditorSupport.h"
 #import "WQHexViewer.h"
+#import "WQFieldsController.h"
+#import "WQEditorFile.h"
+#import "WQProtobuf.h"
 #import "WQSQLiteViewer.h"
 #import "WQHealth.h"
 #import "WQSQLiteSave.h"
@@ -358,7 +361,7 @@ static void wq_folder_size_forget(NSString *path)
 
 #pragma mark - File viewer
 
-typedef NS_ENUM(NSInteger, WQOpenMode) { WQOpenAuto, WQOpenPlist, WQOpenText, WQOpenHex, WQOpenSQLite, WQOpenMedia };
+typedef NS_ENUM(NSInteger, WQOpenMode) { WQOpenAuto, WQOpenPlist, WQOpenText, WQOpenHex, WQOpenSQLite, WQOpenMedia, WQOpenJSON, WQOpenProtobuf };
 // Opens a file in the fitting viewer (Auto: chosen from its first bytes).
 static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readOnly, WQOpenMode mode);
 static void wq_add_recent(NSString *rawPath, NSString *title, BOOL directory, BOOL readOnly);
@@ -366,7 +369,6 @@ static void wq_add_recent(NSString *rawPath, NSString *title, BOOL directory, BO
 typedef NS_ENUM(NSInteger, WQViewKind) { WQViewText, WQViewPlist, WQViewImage, WQViewHex };
 
 static const NSUInteger kViewLimit = 4 * 1024 * 1024;
-static const NSUInteger kHexLimit = 64 * 1024;
 
 // Parsing and image creation happen on the I/O queue; the main thread only
 // installs the prepared display.
@@ -376,33 +378,9 @@ static const NSUInteger kHexLimit = 64 * 1024;
 @property (nonatomic) NSPropertyListFormat plistFormat;
 @property (nonatomic, strong) UIImage *image;
 @property (nonatomic, strong) NSString *text;
-@property (nonatomic, strong) NSString *hexText;
 @end
 @implementation WQFileDisplay
 @end
-
-static NSString *wq_file_hex_dump(NSData *data, BOOL truncated)
-{
-    NSUInteger len = MIN(data.length, kHexLimit);
-    const uint8_t *b = data.bytes;
-    NSMutableString *out = [NSMutableString stringWithCapacity:len * 4];
-    for (NSUInteger off = 0; off < len; off += 16) {
-        [out appendFormat:@"%08lx  ", (unsigned long)off];
-        NSMutableString *ascii = [NSMutableString new];
-        for (NSUInteger i = 0; i < 16; i++) {
-            if (off + i < len) {
-                uint8_t c = b[off + i];
-                [out appendFormat:@"%02x ", c];
-                [ascii appendFormat:@"%c", (c >= 0x20 && c < 0x7f) ? c : '.'];
-            } else {
-                [out appendString:@"   "];
-            }
-        }
-        [out appendFormat:@" %@\n", ascii];
-    }
-    if (data.length > len || truncated) [out appendString:@"\n… (only the beginning is shown)\n"];
-    return out;
-}
 
 @interface WQFileViewController : UIViewController <UITextViewDelegate, WQUnsavedEditing>
 @property (nonatomic) BOOL readOnly;
@@ -531,6 +509,10 @@ static UIColor *wq_syntax_color(WQSyntaxKind kind)
     UIMenu *openAs = [UIMenu menuWithTitle:WQLocalizedNullable(@"Open As") children:@[
         [UIAction actionWithTitle:WQLocalizedNullable(@"Plist Editor") image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
                           handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenPlist]; }],
+        [UIAction actionWithTitle:@"JSON" image:[UIImage systemImageNamed:@"curlybraces"] identifier:nil
+                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenJSON]; }],
+        [UIAction actionWithTitle:@"Protobuf" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
+                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenProtobuf]; }],
         [UIAction actionWithTitle:WQLocalizedNullable(@"Hex Viewer") image:[UIImage systemImageNamed:@"number"] identifier:nil
                           handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenHex]; }],
         [UIAction actionWithTitle:WQLocalizedNullable(@"SQLite Viewer") image:[UIImage systemImageNamed:@"tablecells"] identifier:nil
@@ -626,7 +608,6 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
                 if (!display.image) {
                     NSString *text = [[NSString alloc] initWithData:view encoding:NSUTF8StringEncoding];
                     if (text && ![text containsString:@"\0"]) display.text = text;
-                    else display.hexText = wq_file_hex_dump(view, display.truncated);
                 }
             }
         }
@@ -689,7 +670,12 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
         return;
     }
     _kind = WQViewHex;
-    _textView.text = display.hexText ?: @"";
+    UINavigationController *nav = self.navigationController;
+    if (nav.topViewController == self) {
+        NSMutableArray *stack = nav.viewControllers.mutableCopy;
+        stack[stack.count - 1] = [[WQHexViewController alloc] initWithPath:_path readOnly:_readOnly];
+        [nav setViewControllers:stack animated:NO];
+    }
 }
 
 - (void)updateEditButton
@@ -853,7 +839,8 @@ static WQOpenMode wq_sniff(NSData *head)
     for (NSUInteger cut = 0; cut < 4 && !text && cut < n; cut++)   // the sample may end mid-character
         text = [[NSString alloc] initWithBytes:b length:n - cut encoding:NSUTF8StringEncoding];
     if (!text) return WQOpenHex;
-    if ([text containsString:@"<plist"] || [text containsString:@"<!DOCTYPE plist"]) return WQOpenPlist;
+    NSString *trimmed = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if ([trimmed hasPrefix:@"<"] && ([text containsString:@"<plist"] || [text containsString:@"<!DOCTYPE plist"])) return WQOpenPlist;
     return WQOpenText;
 }
 
@@ -1027,6 +1014,8 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
             editor.openAsText = ^{ wq_open_file(weakNav, path, readOnly, WQOpenText); };
             editor.openAsHex = ^{ wq_open_file(weakNav, path, readOnly, WQOpenHex); };
             vc = editor;
+        } else if (m == WQOpenJSON || m == WQOpenProtobuf) {
+            vc = [[WQFieldsController alloc] initWithPath:path protobuf:m == WQOpenProtobuf readOnly:readOnly];
         } else if (m == WQOpenHex) {
             vc = [[WQHexViewController alloc] initWithPath:path readOnly:readOnly];
         } else if (m == WQOpenSQLite) {
@@ -1052,6 +1041,28 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSData *head = wq_permission_hint(path, NO) ? nil : wq_read_range(path, 0, 4096, NULL);
         WQOpenMode m = head ? wq_sniff(head) : WQOpenText;   // unreadable: the file viewer shows why
+        if (head && (m == WQOpenText || m == WQOpenHex)) {
+            // Probe whole, ordinary documents only. A prefix can end halfway through a field.
+            NSString *ext = path.pathExtension.lowercaseString;
+            NSData *data = WQEditorReadFile(path, kViewLimit + 1, NULL);
+            if (data.length && data.length <= kViewLimit) {
+                const uint8_t *bytes = data.bytes;
+                NSUInteger i = 0;
+                if (data.length >= 3 && !memcmp(bytes, "\xef\xbb\xbf", 3)) i = 3;
+                while (i < data.length && (bytes[i] == ' ' || bytes[i] == '\t' || bytes[i] == '\r' || bytes[i] == '\n')) i++;
+                BOOL json = i < data.length && (bytes[i] == '{' || bytes[i] == '[' || [ext isEqual:@"json"]);
+                BOOL pbName = [@[@"pb", @"protobuf", @"pbf"] containsObject:ext];
+                if (json && [WQJSONDocument documentWithData:data]) m = WQOpenJSON;
+                else {
+                    BOOL control = NO;
+                    for (NSUInteger j = 0; j < MIN(data.length, (NSUInteger)4096); j++) {
+                        uint8_t b = bytes[j];
+                        if ((b < 32 && b != '\t' && b != '\n' && b != '\r') || b == 127) { control = YES; break; }
+                    }
+                    if ((pbName || m == WQOpenHex || control) && [WQProtobuf documentWithData:data]) m = WQOpenProtobuf;
+                }
+            }
+        }
         dispatch_async(dispatch_get_main_queue(), ^{ push(m); });
     });
 }
@@ -3885,6 +3896,10 @@ static NSString *wq_sqlite_set_key(NSString *path)
                                   handler:^(UIAction *__unused a) { WQDirViewController *strongSelf = weakSelf; WQItem *latest = currentItem(); if (strongSelf && latest) wq_open_file(strongSelf.navigationController, latest.path, ro, WQOpenPlist); }],
                 [UIAction actionWithTitle:WQLocalizedNullable(@"Text / Image") image:[UIImage systemImageNamed:@"doc.plaintext"] identifier:nil
                                   handler:^(UIAction *__unused a) { WQDirViewController *strongSelf = weakSelf; WQItem *latest = currentItem(); if (strongSelf && latest) wq_open_file(strongSelf.navigationController, latest.path, ro, WQOpenText); }],
+                [UIAction actionWithTitle:@"JSON" image:[UIImage systemImageNamed:@"curlybraces"] identifier:nil
+                                  handler:^(UIAction *__unused a) { WQItem *item = currentItem(); if (item && weakSelf) wq_open_file(weakSelf.navigationController, item.path, ro, WQOpenJSON); }],
+                [UIAction actionWithTitle:@"Protobuf" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
+                                  handler:^(UIAction *__unused a) { WQItem *item = currentItem(); if (item && weakSelf) wq_open_file(weakSelf.navigationController, item.path, ro, WQOpenProtobuf); }],
                 [UIAction actionWithTitle:WQLocalizedNullable(@"Hex Viewer") image:[UIImage systemImageNamed:@"number"] identifier:nil
                                   handler:^(UIAction *__unused a) { WQDirViewController *strongSelf = weakSelf; WQItem *latest = currentItem(); if (strongSelf && latest) wq_open_file(strongSelf.navigationController, latest.path, ro, WQOpenHex); }],
                 [UIAction actionWithTitle:WQLocalizedNullable(@"SQLite Viewer") image:[UIImage systemImageNamed:@"tablecells"] identifier:nil
