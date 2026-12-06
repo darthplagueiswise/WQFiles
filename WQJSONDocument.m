@@ -22,13 +22,34 @@ static id parseToken(NSString *s)
 @property (nonatomic, strong) WQJSONNode *embedded;
 @property (nonatomic, strong) NSDictionary *wrapper;
 @property (nonatomic, copy) NSString *storedString;
+@property (nonatomic) BOOL deferredString, resolvedString;
+- (void)resolveString;
 - (NSString *)token;
 @end
 
 @implementation WQJSONNode
+@synthesize children = _children, text = _text, kind = _kind;
+- (void)resolveString
+{
+    @synchronized (self) {
+        if (!self.deferredString || self.resolvedString) return;
+        self.resolvedString = YES;
+        self.storedString = parseToken([self.source substringWithRange:self.span]);
+        self.wrapper = WQPDecodedPayload(self.storedString);
+        _text = self.wrapper[@"text"] ?: self.storedString;
+        _kind = self.wrapper ? WQPPayloadKind(self.wrapper) : @"String";
+        self.originalText = _text;
+        // Large documents defer wrapper inspection; retain the decoded JSON as an editable leaf.
+        // Its bytes are re-encoded by WQPEncodePayload on edit.
+    }
+}
+- (NSString *)text { [self resolveString]; return _text; }
+- (NSString *)kind { [self resolveString]; return _kind; }
+- (NSArray<WQJSONNode *> *)children { return _children; }
 - (BOOL)setEditedText:(NSString *)text
 {
-    if (self.children || text.length > 4 * 1024 * 1024) return NO;
+    [self resolveString];
+    if (self.children || text.length > WQJSONMaxBytes) return NO;
     NSString *token = nil;
     if ([text isEqualToString:self.originalText]) {
         self.replacement = nil;
@@ -70,7 +91,7 @@ static id parseToken(NSString *s)
             if (!child) return nil;
             [s appendString:[self.source substringWithRange:NSMakeRange(pos, n.span.location - pos)]];
             [s appendString:child];
-            if (s.length > 4 * 1024 * 1024) return nil;
+            if (s.length > WQJSONMaxBytes) return nil;
             pos = NSMaxRange(n.span);
         }
         [s appendString:[self.source substringWithRange:NSMakeRange(pos, NSMaxRange(self.span) - pos)]];
@@ -83,6 +104,7 @@ static id parseToken(NSString *s)
 @interface WQJSONReader : NSObject
 @property (nonatomic, copy) NSString *s;
 @property (nonatomic) NSUInteger pos;
+@property (nonatomic) BOOL deferStrings;
 @end
 
 @implementation WQJSONReader
@@ -139,6 +161,12 @@ static id parseToken(NSString *s)
     } else if (c == '"') {
         NSString *value = [self string];
         if (!value) return nil;
+        if (self.deferStrings) {
+            n.deferredString = YES;
+            n.kind = @"String";
+            n.span = NSMakeRange(start, self.pos - start);
+            return n;
+        }
         n.storedString = value;
         n.wrapper = WQPDecodedPayload(value);
         n.text = n.wrapper[@"text"] ?: value;
@@ -176,13 +204,14 @@ static id parseToken(NSString *s)
 }
 + (instancetype)documentWithData:(NSData *)data
 {
-    if (!data || data.length > 4 * 1024 * 1024) return nil;
+    if (!data || data.length > WQJSONMaxBytes) return nil;
     BOOL bom = data.length >= 3 && !memcmp(data.bytes, "\xef\xbb\xbf", 3);
     if (bom) data = [data subdataWithRange:NSMakeRange(3, data.length - 3)];
     WQJSONReader *reader = [WQJSONReader new];
     reader.s = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
     if (!reader.s) return nil;
-    NSUInteger budget = 65536;
+    reader.deferStrings = data.length >= 256 * 1024;
+    NSUInteger budget = WQJSONMaxNodes;
     WQJSONNode *root = [reader node:@"JSON" depth:0 budget:&budget];
     [reader skip];
     if (!root || reader.pos != reader.s.length) return nil;
@@ -193,6 +222,7 @@ static id parseToken(NSString *s)
 }
 static BOOL hasWrapper(WQJSONNode *n)
 {
+    [n resolveString];
     if (n.wrapper) return YES;
     for (WQJSONNode *child in n.children) if (hasWrapper(child)) return YES;
     return NO;
@@ -207,6 +237,6 @@ static BOOL hasWrapper(WQJSONNode *n)
     NSMutableData *d = [NSMutableData data];
     if (_bom) [d appendBytes:"\xef\xbb\xbf" length:3];
     [d appendData:[s dataUsingEncoding:NSUTF8StringEncoding]];
-    return d.length <= 4 * 1024 * 1024 ? d : nil;
+    return d.length <= WQJSONMaxBytes ? d : nil;
 }
 @end

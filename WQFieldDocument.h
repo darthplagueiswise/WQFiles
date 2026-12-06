@@ -13,6 +13,8 @@
 - (NSData *)encodedData;
 @end
 
+enum { WQJSONMaxBytes = 64 * 1024 * 1024, WQJSONMaxNodes = 500000 };
+
 @interface WQJSONDocument : NSObject <WQFieldDocument>
 @property (nonatomic, readonly) BOOL containsWrappedValues;
 + (instancetype)documentWithData:(NSData *)data;

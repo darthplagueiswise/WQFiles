@@ -40,6 +40,28 @@ int main(void)
         NSString *expected = [[s stringByReplacingOccurrencesOfString:@"eyJhIjp0cnVlfQ==" withString:@"eyJhIjpmYWxzZX0="]
             stringByReplacingOccurrencesOfString:@"x\\\":1" withString:@"x\\\":2"];
         assert([doc.encodedData isEqual:[expected dataUsingEncoding:NSUTF8StringEncoding]]);
+        NSMutableData *framed = [NSMutableData dataWithData:Bytes(5,0,0,0,0x0a,3,'o','l','d')];
+        [framed setLength:32768];
+        WQProtobuf *frame = [WQProtobuf documentWithData:framed];
+        assert(frame && [frame.encodedData isEqual:framed]);
+        assert([frame.fields[0] setEditedText:@"longer"]);
+        NSData *updated = frame.encodedData;
+        assert(updated.length == framed.length && ((const uint8_t *)updated.bytes)[0] == 8);
+        assert([[[WQProtobuf documentWithData:updated].fields[0] text] isEqual:@"longer"]);
+
+        NSMutableString *large = [NSMutableString stringWithString:@"["];
+        for (NSUInteger i = 0; i < 150682; i++) [large appendString:i ? @",1234567890123456789" : @"1234567890123456789"];
+        [large appendString:@",\""];
+        [large appendString:[@"" stringByPaddingToLength:20 * 1024 * 1024 withString:@"a" startingAtIndex:0]];
+        [large appendString:@"\"]"];
+        NSData *big = [large dataUsingEncoding:NSUTF8StringEncoding];
+        WQJSONDocument *bigDoc = [WQJSONDocument documentWithData:big];
+        assert(big.length > 20 * 1024 * 1024 && bigDoc.fields.count == 150683);
+        assert([bigDoc.encodedData isEqual:big]);
+        id<WQEditableField> first = bigDoc.fields.firstObject;
+        assert([first setEditedText:@"7"]);
+        assert([WQJSONDocument documentWithData:bigDoc.encodedData]);
+
         for (NSString *bad in @[@"[1,]", @"{\"a\":1", @"null more", @"[0,,1]"])
             assert(![WQJSONDocument documentWithData:[bad dataUsingEncoding:NSUTF8StringEncoding]]);
     }

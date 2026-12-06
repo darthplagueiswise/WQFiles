@@ -1036,7 +1036,6 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
                                 : @"Only regular files can be viewed.");
         return;
     }
-    if (mode == WQOpenAuto && wq_is_media_name(path)) mode = WQOpenMedia;
     if (mode != WQOpenAuto) { push(mode); return; }
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSData *head = wq_permission_hint(path, NO) ? nil : wq_read_range(path, 0, 4096, NULL);
@@ -1044,6 +1043,17 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
         if (head && (m == WQOpenText || m == WQOpenHex)) {
             // Probe whole, ordinary documents only. A prefix can end halfway through a field.
             NSString *ext = path.pathExtension.lowercaseString;
+            const uint8_t *prefix = head.bytes;
+            NSUInteger first = 0;
+            if (head.length >= 3 && !memcmp(prefix, "\xef\xbb\xbf", 3)) first = 3;
+            while (first < head.length && (prefix[first] == ' ' || prefix[first] == '\t' || prefix[first] == '\r' || prefix[first] == '\n')) first++;
+            BOOL jsonPrefix = first < head.length && (prefix[first] == '{' || prefix[first] == '[');
+            if (jsonPrefix || (m == WQOpenText && [ext isEqual:@"json"])) {
+                // Do not build the document twice. The editor parses it once on its worker queue.
+                m = WQOpenJSON;
+            } else if (wq_is_media_name(path)) {
+                m = WQOpenMedia;
+            } else {
             NSData *data = WQEditorReadFile(path, kViewLimit + 1, NULL);
             if (data.length && data.length <= kViewLimit) {
                 const uint8_t *bytes = data.bytes;
@@ -1061,6 +1071,7 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
                     }
                     if ((pbName || m == WQOpenHex || control) && [WQProtobuf documentWithData:data]) m = WQOpenProtobuf;
                 }
+            }
             }
         }
         dispatch_async(dispatch_get_main_queue(), ^{ push(m); });

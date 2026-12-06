@@ -122,7 +122,10 @@ static NSArray *parseFields(NSData *data, NSUInteger *pos, uint32_t group, NSDat
             NSString *text = f.decoded[@"text"];
             if (length && (!text || [text characterAtIndex:0] < 32) && depth < WQProtoDepth) {
                 NSUInteger childPos = 0;
-                f.children = parseFields(f.payload, &childPos, 0, NULL, depth + 1, budget);
+                NSUInteger trialBudget = *budget;
+                f.children = parseFields(f.payload, &childPos, 0, NULL, depth + 1, &trialBudget);
+                if (f.children && childPos == f.payload.length) *budget = trialBudget;
+                else f.children = nil;
             }
             if (!f.children && [f.decoded[@"json"] boolValue] &&
                 ([text containsString:@"{"] || [text containsString:@"["])) {
@@ -189,16 +192,48 @@ static NSData *encodeFields(NSArray<WQProtoField *> *fields)
     return data;
 }
 
-@implementation WQProtobuf
+@implementation WQProtobuf {
+    NSUInteger _framedCapacity;
+}
 + (instancetype)documentWithData:(NSData *)data
 {
     if (!data || data.length > WQProtoBytes) return nil;
     NSUInteger pos = 0, budget = WQProtoFields;
     NSArray *fields = parseFields(data, &pos, 0, NULL, 0, &budget);
+    NSUInteger capacity = 0;
+    if (!fields && data.length > 4) {
+        const uint8_t *b = data.bytes;
+        uint32_t n = (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
+        // Require a nonempty, complete wire message and a zero-filled tail.
+        // A length prefix alone is not sufficient evidence of a framed file.
+        if (n && n < data.length - 4) {
+            BOOL zero = YES;
+            for (NSUInteger i = 4 + (NSUInteger)n; i < data.length; i++) if (b[i]) { zero = NO; break; }
+            if (zero) {
+                NSData *payload = [data subdataWithRange:NSMakeRange(4, n)];
+                pos = 0; budget = WQProtoFields;
+                fields = parseFields(payload, &pos, 0, NULL, 0, &budget);
+                if (fields.count && pos == n) capacity = data.length;
+                else fields = nil;
+            }
+        }
+    }
     if (!fields) return nil;
     WQProtobuf *doc = [self new];
     doc->_fields = fields;
+    doc->_framedCapacity = capacity;
     return doc;
 }
-- (NSData *)encodedData { return encodeFields(self.fields); }
+- (NSData *)encodedData
+{
+    NSData *payload = encodeFields(self.fields);
+    if (!_framedCapacity || !payload) return payload;
+    if (payload.length > _framedCapacity - 4) return nil;
+    uint32_t n = (uint32_t)payload.length;
+    uint8_t prefix[4] = { (uint8_t)n, (uint8_t)(n >> 8), (uint8_t)(n >> 16), (uint8_t)(n >> 24) };
+    NSMutableData *result = [NSMutableData dataWithBytes:prefix length:4];
+    [result appendData:payload];
+    [result setLength:_framedCapacity];
+    return result;
+}
 @end
