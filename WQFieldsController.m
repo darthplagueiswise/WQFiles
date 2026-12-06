@@ -1,6 +1,7 @@
 #import "WQFieldsController.h"
 #import "WQEditorFile.h"
 #import "WQProtobuf.h"
+#import "WQMessagePack.h"
 #import "WQPlistEditorSupport.h"
 #import "WQAccess.h"
 #import "WQUI.h"
@@ -104,7 +105,8 @@
 @implementation WQFieldsController {
     id<WQFieldDocument> _document;
     NSString *_path;
-    BOOL _protobuf, _readOnly, _dirty, _saving;
+    WQStructuredFormat _format;
+    BOOL _readOnly, _dirty, _saving;
     NSDictionary *_version;
     BOOL (^_apply)(NSData *);
     UISearchBar *_search;
@@ -121,8 +123,12 @@
 
 - (instancetype)initWithPath:(NSString *)path protobuf:(BOOL)protobuf readOnly:(BOOL)readOnly
 {
+    return [self initWithPath:path format:protobuf ? WQStructuredProtobuf : WQStructuredJSON readOnly:readOnly];
+}
+- (instancetype)initWithPath:(NSString *)path format:(WQStructuredFormat)format readOnly:(BOOL)readOnly
+{
     if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
-        _path = [path copy]; _protobuf = protobuf; _readOnly = readOnly;
+        _path = [path copy]; _format = format; _readOnly = readOnly;
         self.title = path.lastPathComponent;
     }
     return self;
@@ -168,21 +174,25 @@
 {
     _status = WQLocalized(@"Loading…");
     NSString *path = _path;
-    BOOL protobuf = _protobuf;
+    WQStructuredFormat format = _format;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSDictionary *version = wq_file_version(path);
-        NSUInteger limit = protobuf ? 4 * 1024 * 1024 : WQJSONMaxBytes;
+        NSUInteger limit = format == WQStructuredProtobuf ? 4 * 1024 * 1024 : format == WQStructuredMessagePack ? 16 * 1024 * 1024 : WQJSONMaxBytes;
         NSData *data = WQEditorReadFile(path, limit + 1, NULL);
         BOOL stable = version && [version isEqual:wq_file_version(path)];
         id<WQFieldDocument> doc = nil;
-        if (stable && data) doc = protobuf ? (id)[WQProtobuf documentWithData:data] : [WQJSONDocument documentWithData:data];
+        if (stable && data) {
+            if (format == WQStructuredProtobuf) doc = [WQProtobuf documentWithData:data];
+            else if (format == WQStructuredMessagePack) doc = [WQMessagePack documentWithData:data];
+            else doc = [WQJSONDocument documentWithData:data];
+        }
         dispatch_async(dispatch_get_main_queue(), ^{
             self->_document = doc;
             self->_version = version;
             if (!stable) self->_status = WQLocalized(@"The file changed while it was being read. Open it again.");
             else if (!data) self->_status = WQLocalized(@"Cannot open this file.");
             else if (data.length > limit) self->_status = [NSString stringWithFormat:@"Document exceeds the %lu MiB editor limit.", (unsigned long)(limit / (1024 * 1024))];
-            else self->_status = doc ? nil : (protobuf ? @"Invalid or unsupported Protobuf message." : @"Invalid or unsupported JSON document.");
+            else self->_status = doc ? nil : @"Invalid or unsupported structured document. Use Open As Hex/Text to inspect the original.";
             [self refresh];
         });
     });

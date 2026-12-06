@@ -15,6 +15,9 @@ static id parseToken(NSString *s)
         options:NSJSONReadingFragmentsAllowed error:NULL];
 }
 
+@class WQJSONNode;
+static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name);
+
 @interface WQJSONNode : NSObject <WQEditableField>
 @property (nonatomic, copy) NSString *title, *kind, *text, *source, *originalText, *replacement;
 @property (nonatomic) NSRange span;
@@ -39,13 +42,15 @@ static id parseToken(NSString *s)
         _text = self.wrapper[@"text"] ?: self.storedString;
         _kind = self.wrapper ? WQPPayloadKind(self.wrapper) : @"String";
         self.originalText = _text;
-        // Large documents defer wrapper inspection; retain the decoded JSON as an editable leaf.
-        // Its bytes are re-encoded by WQPEncodePayload on edit.
+        if ([self.wrapper[@"json"] boolValue]) {
+            WQJSONNode *embedded = WQDeferredEmbedded(_text, self.title);
+            if (embedded && embedded.children) { self.embedded = embedded; _children = embedded.children; }
+        }
     }
 }
 - (NSString *)text { [self resolveString]; return _text; }
 - (NSString *)kind { [self resolveString]; return _kind; }
-- (NSArray<WQJSONNode *> *)children { return _children; }
+- (NSArray<WQJSONNode *> *)children { [self resolveString]; return _children; }
 - (BOOL)setEditedText:(NSString *)text
 {
     [self resolveString];
@@ -83,10 +88,10 @@ static id parseToken(NSString *s)
             NSString *stored = WQPEncodePayload(self.wrapper, self.storedString, self.wrapper[@"text"], doc);
             return stored ? quoteString(stored) : nil;
         }
-    } else if (self.children.count) {
+    } else if (_children.count) {
         NSMutableString *s = [NSMutableString string];
         NSUInteger pos = self.span.location;
-        for (WQJSONNode *n in self.children) {
+        for (WQJSONNode *n in _children) {
             NSString *child = [n token];
             if (!child) return nil;
             [s appendString:[self.source substringWithRange:NSMakeRange(pos, n.span.location - pos)]];
@@ -197,6 +202,19 @@ static id parseToken(NSString *s)
     return n;
 }
 @end
+
+static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name)
+{
+    if (!source.length || source.length > WQPMaxDecodedPayloadBytes) return nil;
+    WQJSONReader *reader = [WQJSONReader new];
+    reader.s = source;
+    // Embedded trees retain the existing depth and node budget; do not create
+    // another unbounded lazy recursion across wrapper layers.
+    NSUInteger budget = 65536;
+    WQJSONNode *root = [reader node:name depth:1 budget:&budget];
+    [reader skip];
+    return reader.pos == reader.s.length ? root : nil;
+}
 
 @implementation WQJSONDocument {
     WQJSONNode *_root;

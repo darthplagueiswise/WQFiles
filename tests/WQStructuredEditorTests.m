@@ -1,4 +1,5 @@
 #import "WQProtobuf.h"
+#import "WQMessagePack.h"
 #import "WQFieldDocument.h"
 #import "WQTextRuns.h"
 #import <assert.h>
@@ -61,6 +62,23 @@ int main(void)
         id<WQEditableField> first = bigDoc.fields.firstObject;
         assert([first setEditedText:@"7"]);
         assert([WQJSONDocument documentWithData:bigDoc.encodedData]);
+
+        // Ordered map with duplicate key and non-string key, nested array,
+        // bin8 and signed integer. Preserve all untouched encodings.
+        NSData *mp = Bytes(0x83,0xa1,'a',0xc3,0xa1,'a',0xc4,0x02,0,255,0x01,0x92,0xd0,0xff,0xa3,'o','l','d');
+        WQMessagePack *mpDoc = [WQMessagePack documentWithData:mp];
+        assert(mpDoc.singleContainer && [mpDoc.encodedData isEqual:mp]);
+        id<WQEditableField> mpRoot = mpDoc.fields[0];
+        id<WQEditableField> mpArray = mpRoot.children[5];
+        id<WQEditableField> mpLeaf = mpArray.children[1];
+        assert([mpLeaf setEditedText:@"longer"]);
+        NSData *mpEdited = Bytes(0x83,0xa1,'a',0xc3,0xa1,'a',0xc4,0x02,0,255,0x01,0x92,0xd0,0xff,0xa6,'l','o','n','g','e','r');
+        assert([mpDoc.encodedData isEqual:mpEdited]);
+        assert([[WQMessagePack documentWithData:mpEdited].encodedData isEqual:mpEdited]);
+        assert(![WQMessagePack documentWithData:Bytes(0x82,0xa1,'a',0xc3)]);
+        assert(![WQMessagePack documentWithData:Bytes(0xc1)]);
+        WQMessagePack *sequence = [WQMessagePack documentWithData:Bytes(0xc3,0x91,0x01)];
+        assert(sequence.fields.count == 2 && !sequence.singleContainer);
 
         for (NSString *bad in @[@"[1,]", @"{\"a\":1", @"null more", @"[0,,1]"])
             assert(![WQJSONDocument documentWithData:[bad dataUsingEncoding:NSUTF8StringEncoding]]);
