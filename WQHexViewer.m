@@ -7,15 +7,17 @@
 
 #import "WQHexViewer.h"
 #import "WQHexViewerHelpers.h"
+#import "WQTextRuns.h"
 #import "WQAccess.h"
 #import "WQCore.h"
 #import "WQUI.h"
 #import <sys/stat.h>
 #import <errno.h>
+#import <fcntl.h>
 #import <string.h>
 #import <unistd.h>
 
-static const NSUInteger kPageSize = 64 * 1024;
+static const NSUInteger kPageSize = 4 * 1024;
 static const NSUInteger kSearchChunk = 1024 * 1024;
 
 static BOOL wqh_is_visible(UIViewController *host)
@@ -49,7 +51,7 @@ static NSString *wqh_errno_text(int err)
 static int wqh_open_snapshot(NSString *path, NSDictionary<NSString *, NSNumber *> *version, BOOL *changed, NSString **error)
 {
     if (changed) *changed = NO;
-    int fd = wq_open_for_reading(path);
+    int fd = open(path.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) { if (error) *error = wqh_errno_text(errno); return -1; }
     struct stat st;
     if (fstat(fd, &st) != 0 || !wqh_stat_matches(&st, version)) {
@@ -99,10 +101,11 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
     NSString *_path;
     BOOL _readOnly;
     unsigned long long _size;
-    NSUInteger _perRow;
-    int _offsetDigits;     // hex digits in the offset column
-    NSCache<NSNumber *, NSData *> *_pages;
-    NSMutableSet<NSNumber *> *_loading;
+    unsigned long long _pageStart;
+    NSData *_pageOriginal;
+    NSData *_pageDisplay;
+    NSArray<NSValue *> *_textRanges;
+    NSUInteger _pageRequest;
     NSMutableDictionary<NSNumber *, NSNumber *> *_edits;   // offset -> new byte
     WQEditState *_editState;
     NSDictionary<NSString *, NSNumber *> *_version;
@@ -118,14 +121,9 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
 
 - (instancetype)initWithPath:(NSString *)path readOnly:(BOOL)readOnly
 {
-    if ((self = [super initWithStyle:UITableViewStylePlain])) {
+    if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
         _path = [path copy];
         _readOnly = readOnly;
-        _perRow = 8;
-        _offsetDigits = 8;
-        _pages = [NSCache new];
-        _pages.countLimit = 64;   // 4 MB
-        _loading = [NSMutableSet new];
         _edits = [NSMutableDictionary new];
         _editState = [WQEditState new];
         _queue = dispatch_queue_create("wqfiles.hex", DISPATCH_QUEUE_SERIAL);
@@ -145,11 +143,8 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
 {
     [super viewDidLoad];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
-    // Offsets, hex and ASCII columns read left to right in every language
-    // (the rows are forced too, in cellForRow).
-    self.tableView.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
-    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
-    self.tableView.rowHeight = 20;
+    self.tableView.rowHeight = UITableViewAutomaticDimension;
+    self.tableView.estimatedRowHeight = 48;
     __weak typeof(self) weakSelf = self;
     self.navigationItem.backAction = [UIAction actionWithHandler:^(UIAction *__unused a) { [weakSelf leave]; }];
     NSString *path = _path;
@@ -170,14 +165,12 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
         dispatch_async(dispatch_get_main_queue(), ^{
             self->_version = version;
             self->_size = version ? version[@"size"].unsignedLongLongValue : 0;
-            [self->_pages removeAllObjects];
-            [self layoutColumns];
+
             if (!version || wq_permission_hint(path, YES)) self->_readOnly = YES;
             self->_status = version ? nil
                 : changed ? WQLocalized(@"The file changed while it was being read. Open it again.")
                           : WQLocalized(@"Cannot open this file.");
-            [self updateBar];
-            [self.tableView reloadData];
+            [self showPageAt:0];
         });
     });
     [self updateBar];
@@ -192,37 +185,6 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
     _lastSearchNeedle = nil;
     _matchLength = 0;
     _status = nil;
-}
-
-- (UIFont *)rowFont
-{
-    return [UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightRegular];
-}
-
-// As many bytes per row as fit (in steps of 4), and an offset column only as
-// wide as the file needs.
-- (void)layoutColumns
-{
-    int digits = 4;
-    for (unsigned long long last = _size ? _size - 1 : 0; digits < 16 && (last >> (4 * digits)); digits++) {}
-    CGFloat charWidth = [@"0" sizeWithAttributes:@{ NSFontAttributeName: self.rowFont }].width;
-    CGFloat avail = self.tableView.bounds.size.width - 16;   // 8 pt margins on each side
-    if (charWidth <= 0 || avail <= 0) return;
-    NSInteger chars = (NSInteger)floor(avail / charWidth);
-    // A row is: offset, 2 spaces, "xx " per byte, 1 space, 1 character per byte.
-    NSInteger fit = (chars - digits - 3) / 4;
-    NSUInteger per = (NSUInteger)MAX(4, MIN(32, fit - fit % 4));
-    if (per != _perRow || digits != _offsetDigits) {
-        _perRow = per;
-        _offsetDigits = digits;
-        [self.tableView reloadData];
-    }
-}
-
-- (void)viewWillLayoutSubviews
-{
-    [super viewWillLayoutSubviews];
-    [self layoutColumns];
 }
 
 - (void)updateBar
@@ -243,120 +205,115 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
     UIAction *discard = [UIAction actionWithTitle:WQLocalizedNullable(@"Discard Changes") image:[UIImage systemImageNamed:@"arrow.uturn.backward"] identifier:nil
                                       handler:^(UIAction *__unused a) { [weakSelf discard]; }];
     if (_editState.saving) discard.attributes = UIMenuElementAttributesDisabled;
-    UIMenu *menu = [UIMenu menuWithChildren:@[
-        [UIAction actionWithTitle:WQLocalizedNullable(@"Go to Offset…") image:[UIImage systemImageNamed:@"arrow.right.to.line"] identifier:nil
-                          handler:^(UIAction *__unused a) { [weakSelf goToOffset]; }],
-        [UIAction actionWithTitle:WQLocalizedNullable(@"Find Hex Bytes…") image:[UIImage systemImageNamed:@"magnifyingglass"] identifier:nil
-                          handler:^(UIAction *__unused a) { [weakSelf promptFindHex:YES]; }],
-        [UIAction actionWithTitle:WQLocalizedNullable(@"Find Text…") image:[UIImage systemImageNamed:@"text.magnifyingglass"] identifier:nil
-                          handler:^(UIAction *__unused a) { [weakSelf promptFindHex:NO]; }],
-        discard,
-    ]];
-    [items addObject:[[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"] menu:menu]];
+    UIBarButtonItem *find = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch
+        target:self action:@selector(promptFind)];
+    find.enabled = _size != 0;
+    [items addObject:find];
+    [items addObject:[[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"]
+        menu:[UIMenu menuWithChildren:@[discard]]]];
+    if (_size > kPageSize) {
+        UISegmentedControl *pages = [[UISegmentedControl alloc] initWithItems:@[
+            [UIImage systemImageNamed:@"chevron.backward"], [UIImage systemImageNamed:@"chevron.forward"]]];
+        pages.momentary = YES;
+        [pages setEnabled:_pageStart > 0 forSegmentAtIndex:0];
+        [pages setEnabled:_pageStart + kPageSize < _size forSegmentAtIndex:1];
+        [pages addTarget:self action:@selector(turnPage:) forControlEvents:UIControlEventValueChanged];
+        self.navigationItem.titleView = pages;
+    }
     self.navigationItem.rightBarButtonItems = items;
 }
 
-#pragma mark Data
-
-// The file byte at `offset` (an edit if there is one), or -1 while its page
-// is still being read.
-- (int)byteAt:(unsigned long long)offset
+- (void)turnPage:(UISegmentedControl *)control
 {
-    NSNumber *edit = _edits[@(offset)];
-    if (edit) return edit.intValue;
-    return [self originalByteAt:offset];
+    unsigned long long next = control.selectedSegmentIndex == 0 ? _pageStart - kPageSize : _pageStart + kPageSize;
+    [self showPageAt:next];
 }
 
-- (int)originalByteAt:(unsigned long long)offset
+- (void)showPageAt:(unsigned long long)offset
 {
-    NSNumber *page = @(offset / kPageSize);
-    NSData *data = [_pages objectForKey:page];
-    if (!data) { [self loadPage:page]; return -1; }
-    NSUInteger i = (NSUInteger)(offset % kPageSize);
-    return i < data.length ? ((const uint8_t *)data.bytes)[i] : -1;
-}
-
-- (void)loadPage:(NSNumber *)page
-{
-    if ([_loading containsObject:page]) return;
-    [_loading addObject:page];
-    NSString *path = _path;
+    _pageStart = offset / kPageSize * kPageSize;
+    NSUInteger request = ++_pageRequest;
+    unsigned long long start = _pageStart;
+    _pageOriginal = nil;
+    _textRanges = nil;
+    [self.tableView reloadData];
+    [self updateBar];
+    if (!_version || !_size) return;
     NSDictionary *version = _version;
+    NSString *path = _path;
     dispatch_async(_queue, ^{
         NSString *error = nil;
-        BOOL changed = NO;
-        NSData *data = nil;
-        int fd = wqh_open_snapshot(path, version, &changed, &error);
-        if (fd >= 0) {
-            data = wqh_pread(fd, page.unsignedLongLongValue * kPageSize, kPageSize, &error);
-            close(fd);
-        }
+        int fd = wqh_open_snapshot(path, version, NULL, &error);
+        NSData *data = fd >= 0 ? wqh_pread(fd, start, kPageSize + 3, &error) : nil;
+        if (fd >= 0) close(fd);
         dispatch_async(dispatch_get_main_queue(), ^{
-            [self->_loading removeObject:page];
-            // A page read for an older snapshot (before a save) is dropped;
-            // the reload after the save requests it again.
-            if (version != self->_version && ![version isEqual:self->_version]) return;
-            if (!data) {
-                self->_status = changed ? error
-                    : wq_permission_hint(path, NO) ? WQLocalized(@"Only the owner may read this file.") : WQLocalizedFormat(@"Read failed: %@", error);
-                [self updateBar];
-                return;
+            if (request != self->_pageRequest) return;
+            self->_pageOriginal = data;
+            if (!data) self->_status = error;
+            [self rebuildPage];
+            NSUInteger local = (NSUInteger)(offset - start);
+            for (NSUInteger i = 0; i < self->_textRanges.count; i++) {
+                if (NSMaxRange(self->_textRanges[i].rangeValue) > local) {
+                    [self.tableView scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:(NSInteger)i inSection:0]
+                                          atScrollPosition:UITableViewScrollPositionTop animated:NO];
+                    break;
+                }
             }
-            [self->_pages setObject:data forKey:page];
-            [self.tableView reloadRowsAtIndexPaths:self.tableView.indexPathsForVisibleRows
-                                  withRowAnimation:UITableViewRowAnimationNone];
         });
     });
 }
 
-#pragma mark Table
+- (void)rebuildPage
+{
+    NSMutableData *data = [_pageOriginal mutableCopy];
+    uint8_t *bytes = data.mutableBytes;
+    for (NSUInteger i = 0; i < data.length; i++) {
+        NSNumber *change = _edits[@(_pageStart + i)];
+        if (change) bytes[i] = change.unsignedCharValue;
+    }
+    _pageDisplay = data;
+    NSMutableArray *ranges = [NSMutableArray array];
+    NSUInteger end = MIN(data.length, kPageSize);
+    for (size_t cursor = 0; cursor < end;) {
+        size_t n = WQNextTextRun(bytes, data.length, end, &cursor, 256);
+        if (!n) break;
+        [ranges addObject:[NSValue valueWithRange:NSMakeRange(cursor, n)]];
+        cursor += n;
+    }
+    _textRanges = ranges;
+    [self.tableView reloadData];
+    [self updateBar];
+}
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
 {
-    return (NSInteger)((_size + _perRow - 1) / _perRow);
+    return (NSInteger)_textRanges.count;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
+{
+    if (!_version) return _status;
+    if (!_size || (_pageOriginal && !_textRanges.count)) return NSLocalizedString(@"No readable text on this page.", nil);
+    return nil;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"h"]
-        ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"h"];
-    cell.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
-    cell.contentView.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
-    UIFont *font = self.rowFont;
-    unsigned long long start = (unsigned long long)indexPath.row * _perRow;
-    NSMutableAttributedString *line = [[NSMutableAttributedString alloc]
-        initWithString:[NSString stringWithFormat:@"%0*llx  ", _offsetDigits, start]
-            attributes:@{ NSFontAttributeName: font, NSForegroundColorAttributeName: UIColor.secondaryLabelColor }];
-    NSMutableString *ascii = [NSMutableString new];
-    NSMutableArray<NSValue *> *asciiMarks = [NSMutableArray new];
-    for (NSUInteger i = 0; i < _perRow; i++) {
-        unsigned long long off = start + i;
-        if (off >= _size) { [line appendAttributedString:[[NSAttributedString alloc] initWithString:@"   " attributes:@{ NSFontAttributeName: font }]]; continue; }
-        int b = [self byteAt:off];
-        UIColor *color = UIColor.labelColor;
-        BOOL edited = _edits[@(off)] != nil;
-        BOOL match = _matchLength && off >= _matchOffset && off < _matchOffset + _matchLength;
-        if (edited) color = UIColor.systemOrangeColor;
-        NSMutableDictionary *attrs = [@{ NSFontAttributeName: font, NSForegroundColorAttributeName: color } mutableCopy];
-        if (match) attrs[NSBackgroundColorAttributeName] = [UIColor.systemYellowColor colorWithAlphaComponent:0.45];
-        NSString *hex = b < 0 ? @"·· " : [NSString stringWithFormat:@"%02x ", b];
-        [line appendAttributedString:[[NSAttributedString alloc] initWithString:hex attributes:attrs]];
-        if (edited || match) [asciiMarks addObject:[NSValue valueWithRange:NSMakeRange(ascii.length, 1)]];
-        [ascii appendFormat:@"%c", (b >= 0x20 && b < 0x7f) ? b : '.'];
-    }
-    NSMutableAttributedString *asc = [[NSMutableAttributedString alloc] initWithString:[@" " stringByAppendingString:ascii]
-        attributes:@{ NSFontAttributeName: font, NSForegroundColorAttributeName: UIColor.secondaryLabelColor }];
-    for (NSValue *v in asciiMarks) {
-        NSRange r = v.rangeValue;
-        [asc addAttribute:NSForegroundColorAttributeName value:UIColor.systemOrangeColor range:NSMakeRange(r.location + 1, 1)];
-    }
-    [line appendAttributedString:asc];
-    UIListContentConfiguration *c = [UIListContentConfiguration cellConfiguration];
-    c.attributedText = line;
-    c.textProperties.numberOfLines = 1;
-    c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(0, 8, 0, 8);
-    cell.contentConfiguration = c;
-    cell.selectionStyle = _readOnly ? UITableViewCellSelectionStyleNone : UITableViewCellSelectionStyleDefault;
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"text"]
+        ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"text"];
+    NSRange range = _textRanges[(NSUInteger)indexPath.row].rangeValue;
+    NSData *slice = [_pageDisplay subdataWithRange:range];
+    UIListContentConfiguration *content = [UIListContentConfiguration cellConfiguration];
+    content.text = [[NSString alloc] initWithData:slice encoding:NSUTF8StringEncoding];
+    content.textProperties.numberOfLines = 0;
+    if (![slice isEqualToData:[_pageOriginal subdataWithRange:range]]) content.textProperties.color = UIColor.systemOrangeColor;
+    cell.contentConfiguration = content;
+    unsigned long long start = _pageStart + range.location;
+    BOOL match = _matchLength && start < _matchOffset + _matchLength && _matchOffset < start + range.length;
+    UIBackgroundConfiguration *background = [UIBackgroundConfiguration listCellConfiguration];
+    if (match) background.backgroundColor = [UIColor.systemYellowColor colorWithAlphaComponent:0.28];
+    cell.backgroundConfiguration = background;
+    cell.accessoryType = _readOnly ? UITableViewCellAccessoryNone : UITableViewCellAccessoryDisclosureIndicator;
     return cell;
 }
 
@@ -364,44 +321,43 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
 {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (_readOnly || _editState.saving) return;
-    unsigned long long start = (unsigned long long)indexPath.row * _perRow;
-    NSUInteger count = (NSUInteger)MIN((unsigned long long)_perRow, _size - start);
-    NSMutableString *current = [NSMutableString new];
-    for (NSUInteger i = 0; i < count; i++) {
-        int b = [self byteAt:start + i];
-        if (b < 0) return;   // page not loaded yet
-        [current appendFormat:i ? @" %02x" : @"%02x", b];
-    }
-    UIAlertController *a = wq_alert_controller(WQVerbatim(WQLocalizedFormat(@"Bytes at 0x%llx", start)), WQVerbatim(WQLocalizedFormat(@"Overwrite these %lu bytes (hex). The file size stays the same.", (unsigned long)count)), UIAlertControllerStyleAlert);
+    NSRange range = _textRanges[(NSUInteger)indexPath.row].rangeValue;
+    unsigned long long start = _pageStart + range.location;
+    NSData *original = [_pageOriginal subdataWithRange:range];
+    NSString *current = [[NSString alloc] initWithData:[_pageDisplay subdataWithRange:range] encoding:NSUTF8StringEncoding];
+    NSString *hint = [NSString stringWithFormat:NSLocalizedString(@"Use exactly %lu UTF-8 bytes.", nil), (unsigned long)range.length];
+    UIAlertController *a = wq_alert_controller(@"Edit", WQVerbatim(hint), UIAlertControllerStyleAlert);
     [a addTextFieldWithConfigurationHandler:^(UITextField *f) {
         f.text = current;
-        f.font = [UIFont monospacedSystemFontOfSize:14 weight:UIFontWeightRegular];
         f.autocapitalizationType = UITextAutocapitalizationTypeNone;
         f.autocorrectionType = UITextAutocorrectionTypeNo;
+        f.smartQuotesType = UITextSmartQuotesTypeNo;
+        f.smartDashesType = UITextSmartDashesTypeNo;
     }];
     [a addAction:wq_alert_action(@"Cancel", UIAlertActionStyleCancel, nil)];
-    __weak UIAlertController *weakAlert = a;   // the action belongs to the alert
-    [a addAction:wq_alert_action(@"Set", UIAlertActionStyleDefault, ^(UIAlertAction *__unused x) {
-        // Bounded: oversized text is refused before it is scanned, and the
-        // parse stops at the first byte past `count`.
-        NSData *bytes = WQParseHexExactly(weakAlert.textFields.firstObject.text ?: @"", count);
-        if (bytes.length != count) {
-            wqh_alert(self, @"Not changed", WQVerbatim(WQLocalizedFormat(@"Enter exactly %lu bytes in hex.", (unsigned long)count)));
-            return;
-        }
-        const uint8_t *nb = bytes.bytes;
-        for (NSUInteger i = 0; i < count; i++) {
-            unsigned long long off = start + i;
-            if ([self originalByteAt:off] == nb[i]) [self->_edits removeObjectForKey:@(off)];
-            else self->_edits[@(off)] = @(nb[i]);
+    __weak UIAlertController *weakAlert = a;
+    [a addAction:wq_alert_action(@"Set", UIAlertActionStyleDefault, ^(UIAlertAction *__unused action) {
+        NSData *replacement = [weakAlert.textFields.firstObject.text dataUsingEncoding:NSUTF8StringEncoding];
+        if (replacement.length != range.length) { wqh_alert(self, @"Not changed", WQVerbatim(hint)); return; }
+        const uint8_t *old = original.bytes, *next = replacement.bytes;
+        for (NSUInteger i = 0; i < range.length; i++) {
+            if (old[i] == next[i]) [self->_edits removeObjectForKey:@(start + i)];
+            else self->_edits[@(start + i)] = @(next[i]);
         }
         [self->_editState noteChange];
-        [self updateBar];
-        // Not the row's index path: the columns (and so the rows) may have
-        // changed while the alert was open (rotation, Split View).
-        [self.tableView reloadData];
+        [self resetSearch];
+        [self rebuildPage];
     })];
     [self presentViewController:a animated:YES completion:nil];
+}
+
+- (void)resetSearch
+{
+    [_searchCancel cancel];
+    _searchGeneration++;
+    _lastSearchNeedle = nil;
+    _matchLength = 0;
+    _status = nil;
 }
 
 #pragma mark Save, discard, leave
@@ -458,7 +414,9 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
         dispatch_async(self->_queue, ^{
             NSString *error = nil;
             NSDictionary *savedVersion = nil;
-            BOOL ok = wq_patch_if_unchanged_get_version(path, runs, expectedVersion, &savedVersion, &error);
+            int writable = open(path.fileSystemRepresentation, O_WRONLY | O_NOFOLLOW | O_NONBLOCK);
+            BOOL ok = writable >= 0 && wq_patch_if_unchanged_get_version(path, runs, expectedVersion, &savedVersion, &error);
+            if (writable >= 0) close(writable);
             dispatch_async(dispatch_get_main_queue(), ^{
                 [self->_editState finishSave:ok revision:savedRevision];
                 if (!ok) {
@@ -470,9 +428,8 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
                 self->_version = savedVersion;
                 self->_status = nil;
                 if (self->_editState.revision == savedRevision) [self->_edits removeAllObjects];
-                [self->_pages removeAllObjects];
-                [self updateBar];
-                [self.tableView reloadData];
+                [self resetSearch];
+                [self showPageAt:self->_pageStart];
             });
         });
     })];
@@ -484,8 +441,8 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
     if ([self blockWhileSaving]) return;
     [_edits removeAllObjects];
     [_editState discard];
-    [self updateBar];
-    [self.tableView reloadData];
+    [self resetSearch];
+    [self rebuildPage];
 }
 
 // Home button: ask before throwing away unsaved changes.
@@ -512,49 +469,12 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
 
 #pragma mark Navigation and search
 
-- (void)scrollToOffset:(unsigned long long)offset
+- (void)promptFind
 {
-    if (_size == 0) return;
-    if (offset >= _size) offset = _size - 1;
-    NSInteger row = (NSInteger)(offset / _perRow);
-    [self.tableView scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:0]
-                          atScrollPosition:UITableViewScrollPositionMiddle animated:YES];
-}
-
-- (void)goToOffset
-{
-    UIAlertController *a = wq_alert_controller(@"Go to Offset", @"Hex (0x1a2b) or decimal", UIAlertControllerStyleAlert);
+    UIAlertController *a = wq_alert_controller(@"Find Text", nil, UIAlertControllerStyleAlert);
     [a addTextFieldWithConfigurationHandler:^(UITextField *f) {
-        f.placeholder = @"0x0";
-        f.autocapitalizationType = UITextAutocapitalizationTypeNone;
-        f.autocorrectionType = UITextAutocorrectionTypeNo;
-    }];
-    [a addAction:wq_alert_action(@"Cancel", UIAlertActionStyleCancel, nil)];
-    [a addAction:wq_alert_action(@"Go", UIAlertActionStyleDefault, ^(UIAlertAction *__unused x) {
-        NSString *t = [a.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-        unsigned long long off = 0;
-        if (!WQHexParseOffset(t, &off)) {
-            wqh_alert(self, @"Invalid offset", @"Enter a complete non-negative decimal value or a 0x-prefixed hexadecimal value.");
-            return;
-        }
-        if (_size == 0) {
-            wqh_alert(self, @"Offset unavailable", @"The file is empty or its size is still loading.");
-            return;
-        }
-        if (off >= _size) {
-            wqh_alert(self, @"Offset out of range", WQVerbatim(WQLocalizedFormat(@"Enter an offset from 0x0 through 0x%llx.", self->_size - 1)));
-            return;
-        }
-        [self scrollToOffset:off];
-    })];
-    [self presentViewController:a animated:YES completion:nil];
-}
-
-- (void)promptFindHex:(BOOL)hex
-{
-    UIAlertController *a = wq_alert_controller(hex ? @"Find Hex Bytes" : @"Find Text", @"Searches the saved file forward from the top of the screen.", UIAlertControllerStyleAlert);
-    [a addTextFieldWithConfigurationHandler:^(UITextField *f) {
-        f.placeholder = hex ? @"de ad be ef" : WQLocalized(@"text");
+        f.placeholder = WQLocalized(@"Search");
+        if (self->_lastSearchNeedle) f.text = [[NSString alloc] initWithData:self->_lastSearchNeedle encoding:NSUTF8StringEncoding];
         f.autocapitalizationType = UITextAutocapitalizationTypeNone;
         f.autocorrectionType = UITextAutocorrectionTypeNo;
     }];
@@ -565,16 +485,10 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
             wqh_alert(self, @"Search too large", @"Use at most 1 MiB of UTF-8 search input.");
             return;
         }
-        NSData *needle = hex ? WQParseHex(t, NO) : [t dataUsingEncoding:NSUTF8StringEncoding];
-        if (needle.length == 0) { wqh_alert(self, @"Nothing to find", hex ? @"Enter hex bytes, e.g. de ad be ef." : @"Enter some text."); return; }
+        NSData *needle = [t dataUsingEncoding:NSUTF8StringEncoding];
+        if (needle.length == 0) { wqh_alert(self, @"Nothing to find", @"Enter some text."); return; }
         BOOL sameNeedle = self->_lastSearchNeedle && [self->_lastSearchNeedle isEqualToData:needle];
-        NSInteger topRow = NSIntegerMax;
-        for (NSIndexPath *indexPath in self.tableView.indexPathsForVisibleRows) {
-            if (indexPath.section == 0) topRow = MIN(topRow, indexPath.row);
-        }
-        if (topRow == NSIntegerMax) topRow = 0;
-        unsigned long long from = (sameNeedle && self->_matchLength && self->_matchOffset < ULLONG_MAX)
-            ? self->_matchOffset + 1 : (unsigned long long)topRow * self->_perRow;
+        unsigned long long from = sameNeedle && self->_matchLength ? self->_matchOffset + 1 : 0;
         if (!sameNeedle) self->_matchLength = 0;
         self->_lastSearchNeedle = [needle copy];
         [self search:needle from:from];
@@ -593,18 +507,32 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
     NSString *path = _path;
     NSDictionary *version = _version;
     unsigned long long size = _size;
+    NSDictionary *edits = [_edits copy];
+    NSArray<NSNumber *> *offsets = [edits.allKeys sortedArrayUsingSelector:@selector(compare:)];
     NSUInteger requestLength = kSearchChunk + needle.length - 1;
     dispatch_async(_searchQueue, ^{
         unsigned long long found = ULLONG_MAX;
         NSString *error = nil;
         int fd = -1;
         if (!cancel.cancelled && from < size) fd = wqh_open_snapshot(path, version, NULL, &error);
+        NSUInteger index = 0;
         for (unsigned long long pos = from; fd >= 0 && pos < size && found == ULLONG_MAX; ) {
             if (cancel.cancelled) break;
             @autoreleasepool {
                 NSUInteger length = (NSUInteger)MIN((unsigned long long)requestLength, size - pos);
                 NSData *chunk = wqh_pread(fd, pos, length, &error);
                 if (cancel.cancelled || !chunk || chunk.length < needle.length) break;
+                while (index < offsets.count && offsets[index].unsignedLongLongValue < pos) index++;
+                if (index < offsets.count && offsets[index].unsignedLongLongValue < pos + chunk.length) {
+                    NSMutableData *merged = [chunk mutableCopy];
+                    uint8_t *bytes = merged.mutableBytes;
+                    for (NSUInteger j = index; j < offsets.count; j++) {
+                        NSNumber *off = offsets[j];
+                        if (off.unsignedLongLongValue >= pos + chunk.length) break;
+                        bytes[off.unsignedLongLongValue - pos] = [edits[off] unsignedCharValue];
+                    }
+                    chunk = merged;
+                }
                 NSRange r = [chunk rangeOfData:needle options:0 range:NSMakeRange(0, chunk.length)];
                 if (r.location != NSNotFound) found = pos + r.location;
             }
@@ -627,7 +555,7 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
             self->_matchOffset = found;
             self->_matchLength = needle.length;
             [self.tableView reloadData];
-            [self scrollToOffset:found];
+            [self showPageAt:found];
         });
     });
 }

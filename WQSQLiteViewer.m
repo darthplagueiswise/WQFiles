@@ -179,6 +179,42 @@ static NSString *wq_sqlite_rowid_alias(sqlite3 *db, NSString *table)
     return nil;
 }
 
+// Use the table's existing indexes so a search never changes which database
+// row a subsequent edit targets. Repeated searches continue after the last hit.
+static void wqs_find(UITableViewController *host, NSString *scope, NSUInteger count, BOOL sections,
+                     NSString *(^textAt)(NSUInteger))
+{
+    UIAlertController *alert = wq_alert_controller(@"Search", scope, UIAlertControllerStyleAlert);
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = WQLocalized(@"Search");
+    }];
+    [alert addAction:wq_alert_action(@"Cancel", UIAlertActionStyleCancel, nil)];
+    __weak UIAlertController *weakAlert = alert;
+    [alert addAction:wq_alert_action(@"Find", UIAlertActionStyleDefault, ^(UIAlertAction *__unused action) {
+        NSString *query = weakAlert.textFields.firstObject.text;
+        if (!query.length) return;
+        NSIndexPath *selected = host.tableView.indexPathForSelectedRow;
+        NSUInteger start = selected ? (NSUInteger)(sections ? selected.section : selected.row) + 1 : 0;
+        for (NSUInteger i = 0; i < count; i++) {
+            NSUInteger row = (start + i) % count;
+            NSString *text = textAt(row);
+            if (!text || [text rangeOfString:query options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location == NSNotFound) continue;
+            NSIndexPath *path = [NSIndexPath indexPathForRow:sections ? 0 : (NSInteger)row inSection:sections ? (NSInteger)row : 0];
+            [host.tableView selectRowAtIndexPath:path animated:YES scrollPosition:UITableViewScrollPositionMiddle];
+            return;
+        }
+        host.navigationItem.prompt = WQLocalized(@"Not found");
+    })];
+    host.navigationItem.prompt = nil;
+    [host presentViewController:alert animated:YES completion:nil];
+}
+
+static UIBarButtonItem *wqs_find_button(id target)
+{
+    return [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch
+        target:target action:@selector(findInTable)];
+}
+
 #pragma mark - Row detail
 
 // Text typed for a field, bound the way the field held its value before:
@@ -239,6 +275,18 @@ static BOOL wq_sqlite_bind_typed(sqlite3_stmt *stmt, int index, NSString *text, 
         self.title = title;
     }
     return self;
+}
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.navigationItem.rightBarButtonItem = wqs_find_button(self);
+}
+- (void)findInTable
+{
+    wqs_find(self, nil, _columns.count, YES, ^NSString *(NSUInteger i) {
+        return i < self->_values.count ? [NSString stringWithFormat:@"%@ %@", self->_columns[i], self->_values[i]] : nil;
+    });
 }
 
 - (BOOL)editable { return _snapshot.editing && _table && _alias && !_updating; }
@@ -486,7 +534,16 @@ static BOOL wq_sqlite_bind_typed(sqlite3_stmt *stmt, int index, NSString *text, 
         self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:WQLocalizedNullable(@"CSV") style:UIBarButtonItemStylePlain
                                                                                  target:self action:@selector(exportCSV:)];
     }
+    NSArray *items = self.navigationItem.rightBarButtonItems ?: @[];
+    self.navigationItem.rightBarButtonItems = [items arrayByAddingObject:wqs_find_button(self)];
     [self loadMore];
+}
+
+- (void)findInTable
+{
+    wqs_find(self, @"Loaded rows", _rows.count, NO, ^NSString *(NSUInteger i) {
+        return i < self->_rows.count ? [self->_rows[i] componentsJoinedByString:@" "] : nil;
+    });
 }
 
 - (void)loadMore
@@ -763,9 +820,18 @@ static BOOL wq_sqlite_bind_typed(sqlite3_stmt *stmt, int index, NSString *text, 
         [_textView.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:8],
         [_textView.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-8],
     ]];
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:WQLocalizedNullable(@"Run") style:UIBarButtonItemStyleProminent
-                                                                             target:self action:@selector(run)];
+    _textView.findInteractionEnabled = YES;
+    UIBarButtonItem *find = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch
+        target:self action:@selector(findSQL)];
+    UIBarButtonItem *run = [[UIBarButtonItem alloc] initWithTitle:WQLocalizedNullable(@"Run")
+        style:UIBarButtonItemStyleProminent target:self action:@selector(run)];
+    self.navigationItem.rightBarButtonItems = @[run, find];
     [_textView becomeFirstResponder];
+}
+
+- (void)findSQL
+{
+    [_textView.findInteraction presentFindNavigatorShowingReplace:NO];
 }
 
 - (BOOL)wq_needsLeaveConfirmation { return _running; }
@@ -1022,7 +1088,15 @@ static int wq_sqlite_edit_authorizer(void *__unused context, int action, const c
         [items addObject:edit];
     }
     [items addObject:sql];
+    [items addObject:wqs_find_button(self)];
     self.navigationItem.rightBarButtonItems = items;
+}
+
+- (void)findInTable
+{
+    wqs_find(self, @"Tables and views", _tables.count, NO, ^NSString *(NSUInteger i) {
+        return i < self->_tables.count ? self->_tables[i][@"name"] : nil;
+    });
 }
 
 - (void)startEditing

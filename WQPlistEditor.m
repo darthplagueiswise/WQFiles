@@ -6,6 +6,8 @@
 //
 
 #import "WQPlistEditor.h"
+#import "WQFieldsController.h"
+#import "WQEditorFile.h"
 #import "WQAccess.h"
 #import "WQCore.h"
 #import "WQUI.h"
@@ -185,6 +187,12 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
             style:UIBarButtonItemStylePlain target:self action:@selector(findText)];
         self.navigationItem.rightBarButtonItems = self.readOnly ? @[find] : @[self.applyButton, find];
     }
+    if ([self.payload[@"json"] boolValue]) {
+        UIBarButtonItem *fields = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"list.bullet.indent"]
+            style:UIBarButtonItemStylePlain target:self action:@selector(openFields)];
+        fields.accessibilityLabel = WQLocalized(@"Plist Editor");
+        self.navigationItem.rightBarButtonItems = [self.navigationItem.rightBarButtonItems arrayByAddingObject:fields];
+    }
     self.textView.editable = !self.readOnly;
     self.textView.text = self.draft;
     self.textView.backgroundColor = UIColor.secondarySystemBackgroundColor;
@@ -203,6 +211,30 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         [stack.bottomAnchor constraintEqualToAnchor:self.view.keyboardLayoutGuide.topAnchor constant:-12]
     ]];
     [self updateStatus];
+}
+
+- (void)openFields
+{
+    NSString *source = [self.draft isEqualToString:self.initialText] ? self.payload[@"text"] : self.draft;
+    WQJSONDocument *doc = [WQJSONDocument documentWithData:[source dataUsingEncoding:NSUTF8StringEncoding]];
+    if (!doc) { wqp_alert(self, @"Not a valid value", @"JSON"); return; }
+    __weak typeof(self) weakSelf = self;
+    WQFieldsController *fields = [[WQFieldsController alloc] initWithDocument:doc readOnly:self.readOnly apply:^BOOL(NSData *data) {
+        WQDecodedPayloadController *owner = weakSelf;
+        NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+        id candidate = owner && text ? WQPEncodePayload(owner.payload, owner.original, owner.initialText, text) : nil;
+        if (!candidate) return NO;
+        owner.draft = text;
+        owner.candidate = candidate;
+        owner.mode.selectedSegmentIndex = 0;
+        [owner changeMode];
+        [owner updateStatus];
+        return YES;
+    }];
+    fields.title = self.title;
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:fields];
+    nav.modalInPresentation = YES;
+    [self presentViewController:nav animated:YES completion:nil];
 }
 
 - (void)findText
@@ -272,6 +304,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 @implementation WQPlistEditorViewController {
     NSArray *_sortedKeyCache;
     BOOL _keysDirty;
+    BOOL _scalarRoot;
 }
 
 - (instancetype)initWithPath:(NSString *)path readOnly:(BOOL)readOnly
@@ -309,7 +342,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     self.plistSearchBar.autocorrectionType = UITextAutocorrectionTypeNo;
     self.plistSearchBar.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.plistSearchBar.searchBarStyle = UISearchBarStyleMinimal;
-    self.tableView.tableHeaderView = self.plistSearchBar;
+    if (self.searchQuery.length) self.tableView.tableHeaderView = self.plistSearchBar;
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     __weak typeof(self) weakSelf = self;
     if (self.isRoot) {
@@ -338,7 +371,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         NSDictionary *__unused before = wq_file_version(path);
         // One byte over the limit: a larger file is refused, not read in
         // part (a valid XML prefix would parse and later overwrite it; DR-39).
-        NSData *data = wq_read(path, WQPMaxSerializedBytes + 1, &error);
+        NSData *data = WQEditorReadFile(path, WQPMaxSerializedBytes + 1, &error);
         if (data.length > WQPMaxSerializedBytes) {
             data = nil;
             error = WQLocalizedFormat(@"The property list is too large to edit (maximum %lu MiB).", (unsigned long)(WQPMaxSerializedBytes / (1024 * 1024)));
@@ -362,7 +395,8 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
                 // A plist whose root is a single value: wrap it for display only.
                 self.doc.format = format;
                 self.doc.root = root;
-                self.doc.readOnly = YES;
+                self->_scalarRoot = YES;
+                if (!WQPlistFormatIsWritable(format) || wq_permission_hint(path, YES)) self.doc.readOnly = YES;
                 self.container = [NSMutableArray arrayWithObject:root];
                 self.status = nil;
             } else {
@@ -428,6 +462,13 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     [self.tableView reloadData];
 }
 
+- (void)showSearch
+{
+    self.tableView.tableHeaderView = self.plistSearchBar;
+    [self.tableView setContentOffset:CGPointMake(0, -self.tableView.adjustedContentInset.top) animated:NO];
+    [self.plistSearchBar becomeFirstResponder];
+}
+
 - (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar
 {
     [searchBar resignFirstResponder];
@@ -449,11 +490,13 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         UIBarButtonItem *add = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd
                                                                               target:self action:@selector(add)];
         add.enabled = !self.doc.edit.saving;
-        [items addObject:add];
+        if (!_scalarRoot) [items addObject:add];
     }
+    [items addObject:[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch
+        target:self action:@selector(showSearch)]];
     NSMutableArray *menu = [NSMutableArray array];
     __weak typeof(self) weakSelf = self;
-    if (self.isArray && !self.doc.readOnly && !self.doc.edit.saving && self.container && !self.searchQuery.length) {
+    if (!_scalarRoot && self.isArray && !self.doc.readOnly && !self.doc.edit.saving && self.container && !self.searchQuery.length) {
         [menu addObject:[UIAction actionWithTitle:WQLocalizedNullable(self.tableView.editing ? @"Done Reordering" : @"Reorder Items")
                                             image:[UIImage systemImageNamed:@"arrow.up.arrow.down"] identifier:nil
                                           handler:^(UIAction *__unused a) {
@@ -582,7 +625,10 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
                 if (!check) {
                     writeError = validationError.localizedDescription ?: WQLocalized(@"The serialized property list could not be validated.");
                 } else {
-                    ok = wq_write_if_unchanged_get_version(path, data, expectedVersion, &savedVersion, &writeError);
+                    int writable = open(path.fileSystemRepresentation, O_WRONLY | O_NOFOLLOW | O_NONBLOCK);
+                    ok = writable >= 0 && wq_write_if_unchanged_get_version(path, data, expectedVersion, &savedVersion, &writeError);
+                    if (writable >= 0) close(writable);
+                    else writeError = [NSString stringWithUTF8String:strerror(errno)];
                 }
             }
             dispatch_async(dispatch_get_main_queue(), ^{
@@ -661,6 +707,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 - (void)setValue:(id)value at:(NSInteger)row
 {
     if (self.doc.readOnly || self.doc.edit.saving) return;
+    if (_scalarRoot) self.doc.root = value;
     if (self.isArray) self.container[(NSUInteger)row] = value;
     else self.container[self.keys[(NSUInteger)row]] = value;
 }
@@ -722,7 +769,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     NSString *name = WQVerbatim(self.isArray ? WQLocalizedFormat(@"Item %ld", (long)row) : [self keyAt:row]);
     if (t == WQPTypeDictionary || t == WQPTypeArray) {
         WQPlistEditorViewController *child = [[WQPlistEditorViewController alloc] initWithDocument:self.doc container:value title:name];
-        child.searchQuery = self.searchQuery;
+        if (WQPValueMatchesSearch(value, self.searchQuery)) child.searchQuery = self.searchQuery;
         [self.navigationController pushViewController:child animated:YES];
         return;
     }
@@ -731,6 +778,27 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         return;
     }
     NSDictionary *payload = WQPDecodedPayload(value);
+    if (payload && [payload[@"json"] boolValue]) {
+        NSString *source = payload[@"text"];
+        WQJSONDocument *nested = [WQJSONDocument documentWithData:[source dataUsingEncoding:NSUTF8StringEncoding]];
+        if (nested.containsWrappedValues) {
+            __weak typeof(self) weakSelf = self;
+            WQFieldsController *fields = [[WQFieldsController alloc] initWithDocument:nested readOnly:self.doc.readOnly apply:^BOOL(NSData *data) {
+                WQPlistEditorViewController *owner = weakSelf;
+                NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+                id result = text ? WQPEncodePayload(payload, value, source, text) : nil;
+                if (!owner || !result || owner.doc.readOnly || owner.doc.edit.saving || ![[owner valueAt:row] isEqual:value]) return NO;
+                [owner setValue:result at:row];
+                [owner changed];
+                return YES;
+            }];
+            fields.title = name;
+            UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:fields];
+            nav.modalInPresentation = YES;
+            [self presentViewController:nav animated:YES completion:nil];
+            return;
+        }
+    }
     if (payload) {
         WQDecodedPayloadController *controller = [WQDecodedPayloadController new];
         controller.title = name;
@@ -894,7 +962,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
     trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    if (self.doc.readOnly || self.doc.edit.saving) return nil;
+    if (_scalarRoot || self.doc.readOnly || self.doc.edit.saving) return nil;
     NSInteger row = [self modelRow:indexPath.row];
     UIContextualAction *del = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:WQLocalizedNullable(@"Delete")
         handler:^(UIContextualAction *__unused action, UIView *__unused view, void (^completion)(BOOL)) {
@@ -924,7 +992,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 
 - (BOOL)tableView:(UITableView *)tableView canMoveRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    return self.isArray && !self.doc.readOnly && !self.doc.edit.saving && !self.searchQuery.length;
+    return !_scalarRoot && self.isArray && !self.doc.readOnly && !self.doc.edit.saving && !self.searchQuery.length;
 }
 
 - (UITableViewCellEditingStyle)tableView:(UITableView *)tableView editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath

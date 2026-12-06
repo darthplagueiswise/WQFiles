@@ -262,29 +262,31 @@ static inline NSDictionary *_Nullable WQPDecodedPayload(id value)
 {
     BOOL isData = [value isKindOfClass:NSData.class];
     if (!isData && ![value isKindOfClass:NSString.class]) return nil;
-    if (isData && [(NSData *)value length] <= WQPMaxDecodedPayloadBytes) {
-        NSString *text = WQPReadableUTF8(value);
-        if (text && WQPIsJSONPayload(value))
-            return @{@"text":text, @"json":@YES, @"base64":@NO, @"data":@YES};
+    NSString *text = isData ? WQPReadableUTF8(value) : value;
+    if (!text || text.length > WQPMaxDecodedPayloadBytes * 2) return nil;
+    NSMutableArray *layers = [NSMutableArray array];
+    BOOL json = NO;
+    while (text.length) {
+        NSData *bytes = [text dataUsingEncoding:NSUTF8StringEncoding];
+        json = WQPIsJSONPayload(bytes);
+        if (json || layers.count == 8) break;
+        BOOL url = NO, unpadded = NO;
+        NSData *decoded = WQPDecodeBase64(text, &url, &unpadded);
+        NSString *inner = decoded ? WQPReadableUTF8(decoded) : nil;
+        if (!inner) break;
+        [layers addObject:@{@"original":text, @"url":@(url), @"unpadded":@(unpadded)}];
+        text = inner;
     }
-    NSString *encoded = isData ? WQPReadableUTF8(value) : value;
-    if (!encoded) return nil;
-    BOOL url = NO, unpadded = NO;
-    NSData *decoded = WQPDecodeBase64(encoded, &url, &unpadded);
-    if (!decoded) return nil;
-    NSString *text = WQPReadableUTF8(decoded);
-    if (!text) return nil;
-    // Ordinary strings that happen to be Base64 are inherently ambiguous.
-    // Expose the raw representation in the UI and preserve untouched values.
-    return @{@"text":text, @"json":@(WQPIsJSONPayload(decoded)), @"base64":@YES,
-             @"data":@(isData), @"url":@(url), @"unpadded":@(unpadded)};
+    if (!layers.count && !json && !isData) return nil;
+    return @{@"text":text, @"json":@(json), @"base64":@(layers.count != 0),
+             @"data":@(isData), @"layers":layers};
 }
 
 static inline NSString *WQPPayloadKind(NSDictionary *payload)
 {
     if ([payload[@"base64"] boolValue])
         return [payload[@"json"] boolValue] ? @"Base64 JSON" : @"Base64 UTF-8";
-    return @"JSON / Data";
+    return [payload[@"json"] boolValue] ? @"JSON" : @"UTF-8";
 }
 
 // Indent JSON by changing whitespace outside strings only. Never parse and
@@ -350,14 +352,39 @@ static inline id _Nullable WQPEncodePayload(NSDictionary *payload, id original,
     NSData *bytes = [text dataUsingEncoding:NSUTF8StringEncoding];
     if (!bytes || bytes.length > WQPMaxDecodedPayloadBytes) return nil;
     if ([payload[@"json"] boolValue] && !WQPIsJSONPayload(bytes)) return nil;
-    if (![payload[@"base64"] boolValue]) return bytes;
-    NSString *encoded = [bytes base64EncodedStringWithOptions:0];
-    if ([payload[@"url"] boolValue])
-        encoded = [[encoded stringByReplacingOccurrencesOfString:@"+" withString:@"-"]
-                            stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
-    if ([payload[@"unpadded"] boolValue])
-        encoded = [encoded stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"="]];
-    return [payload[@"data"] boolValue] ? [encoded dataUsingEncoding:NSUTF8StringEncoding] : encoded;
+    NSString *result = text;
+    for (NSDictionary *layer in [payload[@"layers"] reverseObjectEnumerator]) {
+        NSString *encoded = [bytes base64EncodedStringWithOptions:0];
+        if ([layer[@"url"] boolValue])
+            encoded = [[encoded stringByReplacingOccurrencesOfString:@"+" withString:@"-"]
+                                stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
+        if ([layer[@"unpadded"] boolValue])
+            encoded = [encoded stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"="]];
+        // Keep separators from a line-wrapped Base64 string at their original columns.
+        NSString *old = layer[@"original"];
+        NSCharacterSet *spaces = [NSCharacterSet characterSetWithCharactersInString:@" \t\r\n"];
+        NSMutableString *wrapped = [NSMutableString string];
+        NSUInteger i = 0, j = 0;
+        while (i < old.length) {
+            NSRange gap = [old rangeOfCharacterFromSet:spaces options:0 range:NSMakeRange(i, old.length - i)];
+            if (gap.location == NSNotFound) break;
+            NSUInteger n = MIN(gap.location - i, encoded.length - j);
+            [wrapped appendString:[encoded substringWithRange:NSMakeRange(j, n)]];
+            j += n;
+            i = gap.location;
+            while (i < old.length && [spaces characterIsMember:[old characterAtIndex:i]]) i++;
+            if (i == old.length) {
+                [wrapped appendString:[encoded substringFromIndex:j]];
+                j = encoded.length;
+            }
+            [wrapped appendString:[old substringWithRange:NSMakeRange(gap.location, i - gap.location)]];
+        }
+        [wrapped appendString:[encoded substringFromIndex:j]];
+        result = wrapped;
+        bytes = [result dataUsingEncoding:NSUTF8StringEncoding];
+        if (bytes.length > WQPMaxDecodedPayloadBytes * 2) return nil;
+    }
+    return [payload[@"data"] boolValue] ? (id)bytes : result;
 }
 
 // Match full decoded values (not their truncated cell previews), dictionary

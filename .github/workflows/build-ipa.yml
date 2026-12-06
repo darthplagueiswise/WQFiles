@@ -2,6 +2,8 @@ name: Build WQFiles IPA
 run-name: WQFiles IPA build (${{ github.sha }})
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
   push:
     branches:
@@ -26,7 +28,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  editor-checks:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test editor codecs and UTF-8 byte ranges
+        run: |
+          bash tests/run_plist_tests.sh
+          bash tests/run_hex_helpers_tests.sh
+          xcrun --sdk macosx clang -fobjc-arc -fmodules -I. -Wall -Wextra -Werror -framework Foundation WQProtobuf.m WQJSONDocument.m tests/WQStructuredEditorTests.m -o "$RUNNER_TEMP/editors"
+          "$RUNNER_TEMP/editors"
+          cc -std=c11 -Wall -Wextra -Werror tests/text_runs.c -o "$RUNNER_TEMP/text-runs"
+          "$RUNNER_TEMP/text-runs"
+      - name: Check editor integration for iOS
+        run: |
+          xcrun --sdk iphoneos clang -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" -arch arm64 -miphoneos-version-min=26.0 -fobjc-arc -fmodules -Wall -Wextra -Werror -fsyntax-only main.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQFieldsController.m WQProtobuf.m WQJSONDocument.m
   build:
+    if: github.event_name != 'pull_request'
     name: Build and test on macOS
     runs-on: macos-26
     timeout-minutes: 60
