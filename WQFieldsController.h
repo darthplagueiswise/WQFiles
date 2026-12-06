@@ -2,7 +2,7 @@
 #import "WQFieldDocument.h"
 #import "WQEditing.h"
 
-typedef NS_ENUM(NSInteger, WQStructuredFormat) { WQStructuredJSON, WQStructuredProtobuf, WQStructuredMessagePack, WQStructuredBase64 };
+typedef NS_ENUM(NSInteger, WQStructuredFormat) { WQStructuredJSON, WQStructuredProtobuf, WQStructuredMessagePack, WQStructuredBase64, WQStructuredInspector };
 
 @interface WQFieldsController : UITableViewController <WQUnsavedEditing>
 // Open an ordinary document or edit a JSON payload owned by a parent editor.

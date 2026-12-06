@@ -3,6 +3,7 @@
 #import "WQProtobuf.h"
 #import "WQMessagePack.h"
 #import "WQBase64Document.h"
+#import "WQBinaryInspector.h"
 #import "WQPlistEditorSupport.h"
 #import "WQAccess.h"
 #import "WQUI.h"
@@ -129,7 +130,7 @@
 - (instancetype)initWithPath:(NSString *)path format:(WQStructuredFormat)format readOnly:(BOOL)readOnly
 {
     if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
-        _path = [path copy]; _format = format; _readOnly = readOnly;
+        _path = [path copy]; _format = format; _readOnly = readOnly || format == WQStructuredInspector;
         self.title = path.lastPathComponent;
     }
     return self;
@@ -186,6 +187,7 @@
             if (format == WQStructuredProtobuf) doc = [WQProtobuf documentWithData:data];
             else if (format == WQStructuredMessagePack) doc = [WQMessagePack documentWithData:data];
             else if (format == WQStructuredBase64) doc = [WQBase64Document documentWithData:data];
+            else if (format == WQStructuredInspector) doc = [WQBinaryInspector documentWithData:data];
             else doc = [WQJSONDocument documentWithData:data];
         }
         dispatch_async(dispatch_get_main_queue(), ^{

@@ -1,12 +1,24 @@
 #import "WQProtobuf.h"
 #import "WQMessagePack.h"
 #import "WQBase64Document.h"
+#import "WQBinaryInspector.h"
 #import "WQFieldDocument.h"
 #import "WQTextRuns.h"
 #import <assert.h>
 
 #define Bytes(...) [NSData dataWithBytes:(const uint8_t[]){__VA_ARGS__} length:sizeof((const uint8_t[]){__VA_ARGS__})]
 
+static void addLE(NSMutableData *d,uint64_t n,NSUInteger count) {
+    for(NSUInteger i=0;i<count;i++){uint8_t b=(uint8_t)(n>>(8*i));[d appendBytes:&b length:1];}
+}
+static NSUInteger addBlock(NSMutableData *file,NSData *payload,uint8_t compression) {
+    NSUInteger pos=file.length;
+    NSMutableData *body=[NSMutableData dataWithData:payload];[body appendBytes:&compression length:1];
+    const uint8_t *b=body.bytes;uint32_t crc=~0u;
+    for(NSUInteger i=0;i<body.length;i++){crc^=b[i];for(unsigned j=0;j<8;j++)crc=(crc>>1)^(0x82f63b78u&(0u-(crc&1u)));}
+    crc=~crc;[file appendData:body];addLE(file,((crc>>15)|(crc<<17))+0xa282ead8u,4);
+    return pos;
+}
 int main(void)
 {
     @autoreleasepool {
@@ -90,6 +102,30 @@ int main(void)
         id<WQEditableField> bin = records.fields[1];
         assert([bin setEditedText:@"00ffff"]);
         assert([records.encodedData isEqual:[@"bG9uZ2Vy\r\nAP//\n" dataUsingEncoding:NSUTF8StringEncoding]]);
+
+        NSData *flat=Bytes(16,0,0,0,'F','B','L','P',6,0,8,0,4,0,0,0,8,0,0,0,123,0,0,0);
+        assert(WQBinaryInspectorHeader(flat));
+        WQBinaryInspector *flatDoc=[WQBinaryInspector documentWithData:flat];
+        assert(flatDoc.fields.count==6 && !flatDoc.encodedData);
+        assert(![WQBinaryInspector documentWithData:Bytes('c','o','o','k',0,0,0,1)]);
+        NSMutableData *table=[NSMutableData data];
+        NSData *block=Bytes(0,9,1,'k',1,1,0,0,0,0,0,0,'v',0,0,0,0,1,0,0,0);
+        NSMutableData *compressed=[NSMutableData dataWithData:Bytes(21,80)];
+        [compressed appendData:block];
+        assert(addBlock(table,compressed,1)==0);
+        NSData *emptyBlock=Bytes(0,0,0,0,1,0,0,0);
+        NSUInteger metaOff=addBlock(table,emptyBlock,0);
+        NSData *indexBlock=Bytes(0,1,2,'z',0,23,0,0,0,0,1,0,0,0);
+        NSUInteger indexOff=addBlock(table,indexBlock,0),footer=table.length;
+        assert(metaOff<128&&indexOff<128);
+        uint8_t handles[]={(uint8_t)metaOff,8,(uint8_t)indexOff,(uint8_t)indexBlock.length};
+        [table appendBytes:handles length:4];[table setLength:footer+40];
+        [table appendData:Bytes(0x57,0xfb,0x80,0x8b,0x24,0x75,0x47,0xdb)];
+        assert(WQLevelDBTableFooter(table));
+        WQBinaryInspector *sst=[WQBinaryInspector documentWithData:table];
+        assert(sst.fields.count==4 && !sst.encodedData);
+        ((uint8_t *)table.mutableBytes)[3]^=1;
+        assert(![WQBinaryInspector documentWithData:table]);
 
         for (NSString *bad in @[@"[1,]", @"{\"a\":1", @"null more", @"[0,,1]"])
             assert(![WQJSONDocument documentWithData:[bad dataUsingEncoding:NSUTF8StringEncoding]]);

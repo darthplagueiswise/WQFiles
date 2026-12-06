@@ -42,6 +42,7 @@
 #import "WQSyntax.h"
 #import "WQMessagePack.h"
 #import "WQBase64Document.h"
+#import "WQBinaryInspector.h"
 #import "WQMediaStream.h"
 #import "WQInspector.h"
 #import <AVKit/AVKit.h>
@@ -363,7 +364,7 @@ static void wq_folder_size_forget(NSString *path)
 
 #pragma mark - File viewer
 
-typedef NS_ENUM(NSInteger, WQOpenMode) { WQOpenAuto, WQOpenPlist, WQOpenText, WQOpenHex, WQOpenSQLite, WQOpenMedia, WQOpenJSON, WQOpenProtobuf, WQOpenMessagePack, WQOpenBase64 };
+typedef NS_ENUM(NSInteger, WQOpenMode) { WQOpenAuto, WQOpenPlist, WQOpenText, WQOpenHex, WQOpenSQLite, WQOpenMedia, WQOpenJSON, WQOpenProtobuf, WQOpenMessagePack, WQOpenBase64, WQOpenInspect };
 // Opens a file in the fitting viewer (Auto: chosen from its first bytes).
 static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readOnly, WQOpenMode mode);
 static void wq_add_recent(NSString *rawPath, NSString *title, BOOL directory, BOOL readOnly);
@@ -519,6 +520,8 @@ static UIColor *wq_syntax_color(WQSyntaxKind kind)
                           handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenMessagePack]; }],
         [UIAction actionWithTitle:@"Base64 records" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
                           handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenBase64]; }],
+        [UIAction actionWithTitle:@"Binary Structure (read only)" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
+                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenInspect]; }],
         [UIAction actionWithTitle:WQLocalizedNullable(@"Hex Viewer") image:[UIImage systemImageNamed:@"number"] identifier:nil
                           handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenHex]; }],
         [UIAction actionWithTitle:WQLocalizedNullable(@"SQLite Viewer") image:[UIImage systemImageNamed:@"tablecells"] identifier:nil
@@ -1020,8 +1023,8 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
             editor.openAsText = ^{ wq_open_file(weakNav, path, readOnly, WQOpenText); };
             editor.openAsHex = ^{ wq_open_file(weakNav, path, readOnly, WQOpenHex); };
             vc = editor;
-        } else if (m == WQOpenJSON || m == WQOpenProtobuf || m == WQOpenMessagePack || m == WQOpenBase64) {
-            WQStructuredFormat format = m == WQOpenProtobuf ? WQStructuredProtobuf : m == WQOpenMessagePack ? WQStructuredMessagePack : m == WQOpenBase64 ? WQStructuredBase64 : WQStructuredJSON;
+        } else if (m == WQOpenJSON || m == WQOpenProtobuf || m == WQOpenMessagePack || m == WQOpenBase64 || m == WQOpenInspect) {
+            WQStructuredFormat format = m == WQOpenProtobuf ? WQStructuredProtobuf : m == WQOpenMessagePack ? WQStructuredMessagePack : m == WQOpenBase64 ? WQStructuredBase64 : m == WQOpenInspect ? WQStructuredInspector : WQStructuredJSON;
             vc = [[WQFieldsController alloc] initWithPath:path format:format readOnly:readOnly];
         } else if (m == WQOpenHex) {
             vc = [[WQHexViewController alloc] initWithPath:path readOnly:readOnly];
@@ -1048,6 +1051,16 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
         NSData *head = wq_permission_hint(path, NO) ? nil : wq_read_range(path, 0, 4096, NULL);
         WQOpenMode m = head ? wq_sniff(head) : WQOpenText;   // unreadable: the file viewer shows why
         if (head && (m == WQOpenText || m == WQOpenHex)) {
+            if (WQBinaryInspectorHeader(head)) {
+                dispatch_async(dispatch_get_main_queue(), ^{ push(WQOpenInspect); });
+                return;
+            }
+            struct stat tableStat;
+            if (wq_stat(path, &tableStat) && tableStat.st_size >= 48 &&
+                WQLevelDBTableFooter(wq_read_range(path, (unsigned long long)tableStat.st_size - 8, 8, NULL))) {
+                dispatch_async(dispatch_get_main_queue(), ^{ push(WQOpenInspect); });
+                return;
+            }
             // Probe whole, ordinary documents only. A prefix can end halfway through a field.
             NSString *ext = path.pathExtension.lowercaseString;
             const uint8_t *prefix = head.bytes;
