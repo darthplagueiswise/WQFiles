@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - main
+      - structured-editor-audit
     paths:
       - '**.m'
       - 'vendor/yyjson/**'
@@ -25,12 +26,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: wqfiles-ipa-${{ github.ref }}
+  group: wqfiles-ipa-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   editor-checks:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/structured-editor-audit'
     permissions:
       contents: read
     # Use the Intel host pool while still compiling for iOS arm64.
