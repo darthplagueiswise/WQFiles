@@ -16,6 +16,7 @@
 #import "WQCore.h"
 #import "WQUI.h"
 #import "WQPlistEditorSupport.h"
+#import "WQPlistRows.h"
 
 typedef NS_ENUM(NSInteger, WQPType) {
     WQPTypeString, WQPTypeInteger, WQPTypeReal, WQPTypeBoolean, WQPTypeDate, WQPTypeData,
@@ -727,32 +728,27 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     cell.accessoryView = nil;
     cell.accessoryType = UITableViewCellAccessoryNone;
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-    UIListContentConfiguration *c = [UIListContentConfiguration subtitleCellConfiguration];
     NSInteger row = [self modelRow:indexPath.row];
     id value = [self valueAt:row];
     WQPType t = wqp_type(value);
-    c.text = self.isArray ? WQLocalizedFormat(@"Item %ld", (long)row) : [self keyAt:row];
+    NSString *name = self.isArray ? WQLocalizedFormat(@"Item %ld", (long)row) : [self keyAt:row];
     NSDictionary *payload = WQPDecodedPayload(value);
-    c.secondaryText = payload
+    NSString *summary = payload
         ? [NSString stringWithFormat:@"%@ · %@ · %@", wqp_type_name(t), WQPPayloadKind(payload),
                                     WQPBoundedStringPreview(payload[@"text"])]
         : WQLocalizedFormat(@"%@ · %@", wqp_type_name(t), wqp_summary(value));
     BOOL base64Plist = t == WQPTypeString && [value hasPrefix:@"YnBsaXN0"];
-    if (base64Plist && !payload) c.secondaryText = @"Base64 · binary plist candidate";
-    c.secondaryTextProperties.numberOfLines = 3;
-    c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
+    if (base64Plist && !payload) summary = @"Base64 · binary plist candidate";
     if (base64Plist || payload || t == WQPTypeDictionary || t == WQPTypeArray || (t == WQPTypeUID && self.doc.keyedArchive)) {
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else if (t == WQPTypeBoolean) {
-        UISwitch *sw = [UISwitch new];
-        sw.on = [value boolValue];
-        sw.enabled = !self.doc.readOnly && !self.doc.edit.saving;
+        UISwitch *sw = WQPlistRowToggle(name, [value boolValue], !self.doc.readOnly && !self.doc.edit.saving);
         sw.tag = row;
         [sw addTarget:self action:@selector(boolChanged:) forControlEvents:UIControlEventValueChanged];
         cell.accessoryView = sw;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     }
-    cell.contentConfiguration = c;
+    cell.contentConfiguration = WQPlistRowContent(name, summary);
     return cell;
 }
 

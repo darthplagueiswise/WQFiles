@@ -12,5 +12,6 @@
 @property (nonatomic, strong) NSMutableArray<WQWalkFrame *> *stack;
 @property (nonatomic, copy) NSString *query;
 @property (nonatomic, copy) NSSet *expanded;
+@property (nonatomic) NSUInteger pageSize;
 - (void)readPage:(NSMutableArray *)rows levels:(NSMutableArray *)levels operation:(NSOperation *)op;
 @end

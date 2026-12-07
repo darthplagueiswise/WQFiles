@@ -11,6 +11,8 @@
 
 @interface WQProtobuf : NSObject <WQFieldDocument>
 @property (nonatomic, readonly) NSArray<WQProtoField *> *fields;
+// For a recognized Spotify GranularConfiguration, one row per property.
+@property (nonatomic, readonly) NSArray<id<WQEditableField>> *configurationFields;
 + (instancetype)documentWithData:(NSData *)data;
 // Apply a Blackbox Protobuf typedef or a decoder output JSON containing "typedef".
 - (BOOL)applyTypeDefinitionsFromJSON:(NSData *)json;

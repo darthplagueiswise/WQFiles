@@ -13,7 +13,7 @@
 - (NSString *)encodedLine;
 @end
 @implementation WQB64Record
-- (NSArray *)children { return self.nested.fields; }
+- (NSArray *)children { return self.protobufPayload.configurationFields ?: self.nested.fields; }
 - (WQProtobuf *)protobufPayload {
     return [self.nested isKindOfClass:WQProtobuf.class] ? (WQProtobuf *)self.nested : nil;
 }

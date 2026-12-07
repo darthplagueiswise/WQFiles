@@ -137,6 +137,76 @@ static void testProtobufAgainstOracle(const char *path)
     assert([base64.encodedData isEqualToData:[expected base64EncodedDataWithOptions:0]]);
 }
 
+static void appendProperty(NSMutableData *data, uint8_t tag, NSData *value)
+{
+    assert(value.length < 128);
+    uint8_t prefix[] = {tag, (uint8_t)value.length};
+    [data appendBytes:prefix length:sizeof(prefix)];
+    [data appendData:value];
+}
+
+static void appendConfiguration(NSMutableData *data, uint8_t type, NSData *value, NSString *component, NSString *name)
+{
+    NSMutableData *record = [NSMutableData data];
+    appendProperty(record, type, value);
+    appendProperty(record, 0x2a, [component dataUsingEncoding:NSUTF8StringEncoding]);
+    appendProperty(record, 0x32, [name dataUsingEncoding:NSUTF8StringEncoding]);
+    // Group ID and a field absent from the public schema.
+    [record appendData:Bytes(0x40,0x91,1,0x48,0x95,1)];
+    appendProperty(data, 0x0a, record);
+}
+
+static NSData *configurationFixture(BOOL toggled)
+{
+    NSMutableData *data = [NSMutableData data];
+    appendConfiguration(data, 0x0a, toggled ? Bytes(8,1) : NSData.data, @"core", @"visible");
+    appendConfiguration(data, 0x0a, toggled ? NSData.data : Bytes(8,1), @"server", @"visible");
+    appendConfiguration(data, 0x12, Bytes(8,0x3c), @"core", @"duration");
+    appendConfiguration(data, 0x1a, Bytes(0x0a,5,'W','h','i','t','e'), @"core", @"theme");
+    // Root timestamp, assignment identifier and an unknown root field.
+    [data appendData:Bytes(0x10,0x81,0x01,0x1a,1,'x',0x52,1,'v')];
+    return data;
+}
+
+static void testConfigurationPresentation(void)
+{
+    NSData *data = configurationFixture(NO);
+    assert(detect(data, @"txt", NO, WQOpenHex) == WQOpenProtobuf);
+    WQProtobuf *doc = [WQProtobuf documentWithData:data];
+    assert(doc.configurationFields.count == 4 && [doc.encodedData isEqual:data]);
+    NSArray<id<WQEditableField>> *fields = doc.configurationFields;
+    assert([fields[0].title isEqual:@"visible"] && [fields[0].kind isEqual:@"Boolean"]);
+    assert([fields[0].text isEqual:@"false"] && [fields[1].text isEqual:@"true"]);
+    assert(!fields[0].children && [fields[1] rowContext] && [[fields[0] rowContext] isEqual:@"core"]);
+    assert([fields[2].kind isEqual:@"Number"] && [fields[2].text isEqual:@"60"]);
+    assert([fields[3].kind isEqual:@"String"] && [fields[3].text isEqual:@"White"]);
+    assert(![fields[2] setEditedText:@"2147483648"] && ![fields[0] setEditedText:@"1"]);
+    assert([fields[0] setEditedText:@"true"] && [fields[1] setEditedText:@"false"]);
+    NSData *expected = configurationFixture(YES);
+    assert([doc.encodedData isEqual:expected]);
+    WQProtobuf *reopened = [WQProtobuf documentWithData:doc.encodedData];
+    assert([reopened.configurationFields[0].text isEqual:@"true"]);
+    assert([reopened.configurationFields[1].text isEqual:@"false"]);
+
+    WQRowCursor *cursor = [WQRowCursor new];
+    WQWalkFrame *frame = [WQWalkFrame new];
+    frame.items = fields;
+    cursor.stack = [NSMutableArray arrayWithObject:frame];
+    cursor.query = @"server";
+    NSMutableArray *matches = [NSMutableArray array], *levels = [NSMutableArray array];
+    [cursor readPage:matches levels:levels operation:[NSOperation new]];
+    assert([matches isEqual:@[fields[1]]] && [levels isEqual:@[@0]]);
+
+    assert([fields[0] setEditedText:@"false"] && [fields[1] setEditedText:@"true"]);
+    assert([doc.encodedData isEqual:data]);
+    assert([fields[2] setEditedText:@"-30"] && [fields[3] setEditedText:@"A longer value"]);
+    reopened = [WQProtobuf documentWithData:doc.encodedData];
+    assert([reopened.configurationFields[2].text isEqual:@"-30"]);
+    assert([reopened.configurationFields[3].text isEqual:@"A longer value"]);
+    assert([WQProtobuf documentWithData:Bytes(0x0a,0x07,'{','"','x','"',':','0','}',0x10,2)].configurationFields == nil);
+    assert([WQProtobuf documentWithData:Bytes(0x08,1)].configurationFields == nil);
+}
+
 static void testReadOnlyInspectors(void)
 {
     // Minimal cookie page, one record with four terminated strings.
@@ -221,6 +291,7 @@ int main(int argc, const char **argv)
         testContentRoutingAndWrappers();
         testLargeJSONTextEditing();
         testProtobufTypeDefinitions();
+        testConfigurationPresentation();
         testReadOnlyInspectors();
         if (argc > 1) testProtobufAgainstOracle(argv[1]);
         NSData *input = Bytes(0x08,0x81,0x00, 0x12,0x05,0x0a,0x03,'o','l','d', 0x1b,0x08,0x01,0x1c);

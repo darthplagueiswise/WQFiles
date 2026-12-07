@@ -241,13 +241,13 @@ static NSData *encodeFields(NSArray<WQProtoField *> *fields)
     NSMutableData *data = [NSMutableData data];
     for (WQProtoField *f in fields) {
         NSData *payload = f.replacement;
-        if (f.jsonDocument) {
+        if (!payload && f.jsonDocument) {
             NSData *json = f.jsonDocument.encodedData;
             NSString *text = json ? [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding] : nil;
             if (!text) return nil;
             payload = WQPEncodePayload(f.decoded, f.payload, f.decoded[@"text"], text);
             if (!payload) return nil;
-        } else if (f.children) {
+        } else if (!payload && f.children) {
             payload = encodeFields(f.children);
             if (!payload) return nil;
         }
@@ -290,6 +290,144 @@ static BOOL validDefinitions(id object, NSUInteger depth, NSUInteger *budget)
     return YES;
 }
 
+// The public GranularConfiguration schema declares the property value as a
+// oneof of three messages. The selected wrapper remains present at its
+// proto3 default even when its inner value is omitted.
+@interface WQConfigurationField : NSObject <WQEditableField>
+@property (nonatomic, copy) NSString *title, *kind, *text, *initialText, *component;
+@property (nonatomic, strong) WQProtoField *wrapper;
+@property (nonatomic) BOOL duplicateName;
+@end
+
+@implementation WQConfigurationField
+- (NSArray *)children { return nil; }
+- (NSString *)searchContext { return self.component; }
+- (NSString *)rowContext { return self.duplicateName ? self.component : nil; }
+
+- (BOOL)setEditedText:(NSString *)text
+{
+    if (!text || text.length > WQProtoBytes) return NO;
+    NSMutableData *payload = [NSMutableData data];
+    NSString *normalized = text;
+    if (self.wrapper.number == 3) {
+        NSData *value = [text dataUsingEncoding:NSUTF8StringEncoding];
+        if (!value || value.length > WQProtoBytes - 8) return NO;
+        if (value.length) {
+            appendVarint(payload, 10);
+            appendVarint(payload, value.length);
+            [payload appendData:value];
+        }
+    } else {
+        uint64_t bits;
+        if (!WQParseProtoNumber(text, self.wrapper.number == 1 ? @"bool" : @"int", &bits)) return NO;
+        if (self.wrapper.number == 2) {
+            int64_t number = (int64_t)bits;
+            if (number < INT32_MIN || number > INT32_MAX) return NO;
+            normalized = [NSString stringWithFormat:@"%d", (int32_t)number];
+        }
+        if (bits) {
+            appendVarint(payload, 8);
+            appendVarint(payload, bits);
+        }
+    }
+    self.wrapper.replacement = [normalized isEqual:self.initialText] ? nil : payload;
+    self.text = normalized;
+    return YES;
+}
+@end
+
+static NSString *configurationValue(WQProtoField *field)
+{
+    NSData *payload = field.payload;
+    if (!payload.length) return field.number == 1 ? @"false" : field.number == 2 ? @"0" : @"";
+    NSUInteger pos = 0;
+    uint64_t key, value;
+    if (!readVarint(payload, &pos, &key) || !readVarint(payload, &pos, &value)) return nil;
+    if (field.number == 3) {
+        if (key != 10 || value != payload.length - pos) return nil;
+        return [[NSString alloc] initWithBytes:(const uint8_t *)payload.bytes + pos
+                                       length:(NSUInteger)value encoding:NSUTF8StringEncoding];
+    }
+    if (key != 8 || pos != payload.length) return nil;
+    if (field.number == 1) return WQDisplayProtoNumber(value, @"bool");
+    if (value > UINT32_MAX && value < (uint64_t)(int64_t)INT32_MIN) return nil;
+    return [NSString stringWithFormat:@"%d", (int32_t)(uint32_t)value];
+}
+
+static WQConfigurationField *configurationField(NSArray<WQProtoField *> *members)
+{
+    WQProtoField *wrapper = nil;
+    NSString *name = nil, *component = nil;
+    for (WQProtoField *field in members) {
+        if (field.number <= 3) {
+            if (field.wire != 2 || wrapper) return nil;
+            wrapper = field;
+        } else if (field.number == 5 || field.number == 6) {
+            if (field.wire != 2 || (field.number == 5 ? component : name)) return nil;
+            NSString *label = WQPReadableUTF8(field.payload);
+            if (!label.length) return nil;
+            if (field.number == 5) component = label;
+            else name = label;
+        } else if (field.number == 8 && field.wire != 0) return nil;
+    }
+    if (!wrapper || !component || !name) return nil;
+    NSString *value = configurationValue(wrapper);
+    if (!value) return nil;
+    WQConfigurationField *field = [WQConfigurationField new];
+    field.wrapper = wrapper;
+    field.title = name;
+    field.component = component;
+    field.kind = wrapper.number == 1 ? @"Boolean" : wrapper.number == 2 ? @"Number" : @"String";
+    field.text = value;
+    field.initialText = value;
+    return field;
+}
+
+static NSArray<id<WQEditableField>> *configurationFields(NSArray<WQProtoField *> *fields)
+{
+    NSMutableArray<WQConfigurationField *> *properties = [NSMutableArray array];
+    NSCountedSet<NSString *> *names = [NSCountedSet new];
+    NSMutableArray<WQProtoField *> *changedRecords = [NSMutableArray array];
+    NSMutableArray<NSArray<WQProtoField *> *> *decodedMembers = [NSMutableArray array];
+    NSUInteger budget = WQProtoFields;
+    BOOL hasTimestamp = NO, hasAssignment = NO;
+    for (WQProtoField *field in fields) {
+        if (field.number == 2) {
+            if (field.wire != 0 || hasTimestamp) return nil;
+            hasTimestamp = YES;
+        } else if (field.number == 3) {
+            if (field.wire != 2 || hasAssignment || !WQPReadableUTF8(field.payload).length) return nil;
+            hasAssignment = YES;
+        } else if (field.number == 1) {
+            if (field.wire != 2 || !field.payload.length) return nil;
+            NSArray<WQProtoField *> *members = field.jsonDocument ? nil : field.children;
+            if (!members) {
+                NSUInteger pos = 0;
+                members = parseFields(field.payload, &pos, 0, NULL, 1, &budget, nil);
+                if (!members) return nil;
+                [changedRecords addObject:field];
+                [decodedMembers addObject:members];
+            }
+            WQConfigurationField *property = configurationField(members);
+            if (!property) return nil;
+            [properties addObject:property];
+            [names addObject:property.title];
+        }
+    }
+    if ((!hasTimestamp && !hasAssignment) || !properties.count) return nil;
+    for (NSUInteger i = 0; i < changedRecords.count; i++) {
+        WQProtoField *record = changedRecords[i];
+        record.children = decodedMembers[i];
+        record.jsonDocument = nil;
+        record.decoded = nil;
+        record.kind = @"Message";
+        record.text = nil;
+    }
+    for (WQConfigurationField *property in properties)
+        property.duplicateName = [names countForObject:property.title] > 1;
+    return properties;
+}
+
 @implementation WQProtobuf {
     NSUInteger _framedCapacity;
 }
@@ -319,6 +457,7 @@ static BOOL validDefinitions(id object, NSUInteger depth, NSUInteger *budget)
     if (!fields) return nil;
     WQProtobuf *doc = [self new];
     doc->_fields = fields;
+    doc->_configurationFields = [configurationFields(fields) copy];
     doc->_framedCapacity = capacity;
     return doc;
 }
@@ -337,6 +476,7 @@ static BOOL validDefinitions(id object, NSUInteger depth, NSUInteger *budget)
     NSArray *typed = parseFields(payload, &pos, 0, NULL, 0, &budget, definitions);
     if (!typed || ![encodeFields(typed) isEqualToData:payload]) return NO;
     _fields = typed;
+    _configurationFields = [configurationFields(typed) copy];
     return YES;
 }
 - (NSData *)encodedData

@@ -11,6 +11,8 @@
 @optional
 - (WQProtobuf *)protobufPayload;
 - (NSString *)unopenedPreview;
+- (NSString *)searchContext;
+- (NSString *)rowContext;
 @end
 
 @protocol WQFieldDocument <NSObject>

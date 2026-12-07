@@ -6,7 +6,8 @@
 
 @implementation WQRowCursor
 - (void)readPage:(NSMutableArray *)rows levels:(NSMutableArray *)levels operation:(NSOperation *)op {
-    while (self.stack.count && rows.count < 300 && !op.cancelled) {
+    NSUInteger limit = self.pageSize ?: 300;
+    while (self.stack.count && rows.count < limit && !op.cancelled) {
         @autoreleasepool {
             WQWalkFrame *frame = self.stack.lastObject;
             if (frame.next == frame.items.count) { [self.stack removeLastObject]; continue; }
@@ -14,6 +15,8 @@
             NSUInteger level = self.stack.count - 1;
             BOOL searching = self.query.length > 0;
             BOOL matched = !searching || WQPTextMatches(field.title, self.query) || WQPTextMatches(field.text, self.query);
+            if (searching && !matched && [field respondsToSelector:@selector(searchContext)])
+                matched = WQPTextMatches([field searchContext], self.query);
             if (matched) {
                 // Include each ancestor once, even across page boundaries.
                 for (NSUInteger i = 1; i <= level; i++) {

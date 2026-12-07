@@ -40,6 +40,12 @@ static NSArray *fieldList(NSUInteger count, id (^item)(NSUInteger)) {
 - (NSString *)unopenedPreview {
     return [self.field respondsToSelector:@selector(unopenedPreview)] ? [self.field unopenedPreview] : nil;
 }
+- (NSString *)searchContext {
+    return [self.field respondsToSelector:@selector(searchContext)] ? [self.field searchContext] : nil;
+}
+- (NSString *)rowContext {
+    return [self.field respondsToSelector:@selector(rowContext)] ? [self.field rowContext] : nil;
+}
 - (NSUInteger)hash { return self.field.hash; }
 - (BOOL)isEqual:(id)o { return [o isKindOfClass:WQTrackedField.class] && ((WQTrackedField *)o).field == self.field; }
 - (BOOL)setEditedText:(NSString *)text {

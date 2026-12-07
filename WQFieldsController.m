@@ -7,6 +7,7 @@
 #import "WQTextPages.h"
 #import "WQRowCursor.h"
 #import "WQPlistEditorSupport.h"
+#import "WQPlistRows.h"
 #import "WQAccess.h"
 #import "WQUI.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -113,13 +114,13 @@
     NSMutableSet *_expanded;
     NSMutableArray<id<WQEditableField>> *_rows;
     NSMutableArray<NSNumber *> *_levels;
-    UIBarButtonItem *_save;
+    UIBarButtonItem *_save, *_options;
     NSString *_status;
     WQRowCursor *_cursor;
     BOOL _more;
     NSOperationQueue *_rowQueue;
     NSUInteger _rowGeneration;
-    BOOL _refreshing, _selecting;
+    BOOL _refreshing, _selecting, _wireOnly;
     NSMutableArray<id<WQEditableField>> *_jsonScope;
     NSString *_rootFieldsTitle;
     WQProtobuf *_typeTarget;
@@ -174,16 +175,7 @@
     UIBarButtonItem *find = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch target:self action:@selector(find)];
     _save = [[UIBarButtonItem alloc] initWithTitle:WQLocalized(_apply ? @"Set" : @"Save") style:wq_primary_button_style() target:self action:@selector(save)];
     self.navigationItem.rightBarButtonItems = _readOnly ? @[find] : @[_save, find];
-    BOOL protobuf = (_path && _format == WQStructuredProtobuf) || [_document isKindOfClass:WQProtobuf.class];
-    if (self.openAsText || self.openAsHex || protobuf) {
-        __weak typeof(self) weak = self;
-        NSMutableArray *actions = [NSMutableArray array];
-        if (protobuf) [actions addObject:[self typeImportActionFor:nil]];
-        if (self.openAsText) [actions addObject:[UIAction actionWithTitle:@"Open as Text" image:[UIImage systemImageNamed:@"doc.plaintext"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsText]; }]];
-        if (self.openAsHex) [actions addObject:[UIAction actionWithTitle:@"Open as Hex" image:[UIImage systemImageNamed:@"number"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsHex]; }]];
-        UIBarButtonItem *more = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"] menu:[UIMenu menuWithTitle:protobuf ? @"Protobuf" : @"Open As" children:actions]];
-        self.navigationItem.rightBarButtonItems = [self.navigationItem.rightBarButtonItems arrayByAddingObject:more];
-    }
+    [self updateOptions];
     __weak typeof(self) weakSelf = self;
     if (_apply) [self updateJSONNavigation];
     else self.navigationItem.backAction = [UIAction actionWithHandler:^(UIAction *__unused a) {
@@ -215,6 +207,7 @@
         dispatch_async(dispatch_get_main_queue(), ^{
             self->_document = doc;
             self->_version = version;
+            [self updateOptions];
             if (!stable) self->_status = WQLocalized(@"The file changed while it was being read. Open it again.");
             else if (!data) self->_status = WQLocalized(@"Cannot open this file.");
             else if (data.length > limit) self->_status = [NSString stringWithFormat:@"Document exceeds the %lu MiB editor limit.", (unsigned long)(limit / (1024 * 1024))];
@@ -225,6 +218,61 @@
 }
 
 - (void)close { if (!_saving) [self dismissViewControllerAnimated:YES completion:nil]; }
+
+- (WQProtobuf *)protobufDocument
+{
+    return [_document isKindOfClass:WQProtobuf.class] ? (WQProtobuf *)_document : nil;
+}
+
+- (void)updateOptions
+{
+    if (_wireOnly) return;
+    WQProtobuf *protobuf = [self protobufDocument];
+    BOOL protobufEditor = protobuf || (_path && _format == WQStructuredProtobuf);
+    if (!self.openAsText && !self.openAsHex && !protobufEditor) return;
+    __weak typeof(self) weak = self;
+    NSMutableArray *actions = [NSMutableArray array];
+    if (protobuf.configurationFields) [actions addObject:[self showWireActionFor:protobuf]];
+    if (protobufEditor) [actions addObject:[self typeImportActionFor:nil]];
+    if (self.openAsText) [actions addObject:[UIAction actionWithTitle:@"Open as Text" image:[UIImage systemImageNamed:@"doc.plaintext"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsText]; }]];
+    if (self.openAsHex) [actions addObject:[UIAction actionWithTitle:@"Open as Hex" image:[UIImage systemImageNamed:@"number"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsHex]; }]];
+    UIMenu *menu = [UIMenu menuWithTitle:protobufEditor ? @"Protobuf" : @"Open As" children:actions];
+    if (_options) _options.menu = menu;
+    else {
+        _options = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"] menu:menu];
+        self.navigationItem.rightBarButtonItems = [self.navigationItem.rightBarButtonItems arrayByAddingObject:_options];
+    }
+}
+
+- (UIAction *)showWireActionFor:(WQProtobuf *)doc
+{
+    __weak typeof(self) weak = self;
+    return [UIAction actionWithTitle:@"Show Wire Fields" image:[UIImage systemImageNamed:@"list.bullet.indent"]
+                        identifier:nil handler:^(UIAction *__unused action) { [weak showWireFields:doc]; }];
+}
+
+- (void)showWireFields:(WQProtobuf *)doc
+{
+    if (_saving || _refreshing || _selecting || !doc) return;
+    _selecting = YES;
+    _save.enabled = NO;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        WQProtobuf *snapshot = [WQProtobuf documentWithData:doc.encodedData];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self->_selecting = NO;
+            self->_save.enabled = self->_dirty && !self->_readOnly && !self->_refreshing;
+            if (self.navigationController.topViewController != self) return;
+            if (!snapshot) {
+                wq_alert(self, @"Cannot open this file.", @"Could not build the Protobuf wire view.");
+                return;
+            }
+            WQFieldsController *reader = [[WQFieldsController alloc] initWithDocument:snapshot readOnly:YES apply:nil];
+            reader->_wireOnly = YES;
+            reader.title = @"Protobuf Wire Fields";
+            [self.navigationController pushViewController:reader animated:YES];
+        });
+    });
+}
 
 - (UIAction *)typeImportActionFor:(WQProtobuf *)target
 {
@@ -279,6 +327,7 @@
             } else {
                 self->_status = nil;
                 [self->_expanded removeAllObjects];
+                [self updateOptions];
             }
             [self refresh];
         });
@@ -295,9 +344,10 @@
     WQProtobuf *doc = [field respondsToSelector:@selector(protobufPayload)] ? field.protobufPayload : nil;
     if (!doc) return nil;
     UIAction *action = [self typeImportActionFor:doc];
+    NSArray *actions = doc.configurationFields ? @[[self showWireActionFor:doc], action] : @[action];
     return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil
         actionProvider:^UIMenu *(NSArray<UIMenuElement *> *__unused suggested) {
-            return [UIMenu menuWithChildren:@[action]];
+            return [UIMenu menuWithChildren:actions];
         }];
 }
 
@@ -328,6 +378,8 @@
     WQRowCursor *cursor = _cursor;
     id<WQFieldDocument> doc = _document;
     id<WQEditableField> scope = _jsonScope.lastObject;
+    NSArray *flatProperties = _wireOnly ? nil : self.protobufDocument.configurationFields;
+    if (flatProperties) cursor.pageSize = flatProperties.count;
     __weak typeof(self) weakSelf = self;
     NSBlockOperation *op = [NSBlockOperation new];
     __weak NSBlockOperation *weakOp = op;
@@ -336,7 +388,7 @@
         if (!running || running.cancelled) return;
         if (first) {
             WQWalkFrame *root = [WQWalkFrame new];
-            root.items = scope ? scope.children : doc.fields;
+            root.items = scope ? scope.children : (flatProperties ?: doc.fields);
             [cursor.stack addObject:root];
         }
         NSMutableArray *rows = [NSMutableArray array], *levels = [NSMutableArray array];
@@ -404,6 +456,32 @@
     [self refresh];
 }
 
+static BOOL WQFieldIsBoolean(id<WQEditableField> field)
+{
+    NSString *kind = field.kind;
+    return ([kind isEqual:@"Boolean"] || [kind isEqual:@"bool"]) &&
+        ([field.text isEqual:@"true"] || [field.text isEqual:@"false"]);
+}
+
+static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BOOL boolean, BOOL fullText)
+{
+    NSString *kind = boolean ? @"Boolean" : field.kind;
+    NSString *value;
+    if (children) {
+        NSString *countFormat = ([kind isEqual:@"Object"] || [kind isEqual:@"Dictionary"]) ? @"%lu keys" : @"%lu items";
+        if ([kind isEqual:@"Object"]) kind = @"Dictionary";
+        value = WQLocalizedFormat(countFormat, (unsigned long)children.count);
+    } else if (boolean) {
+        value = WQLocalized([field.text isEqual:@"true"] ? @"YES" : @"NO");
+    } else {
+        NSString *text = field.text;
+        value = text.length ? (fullText ? text : WQPBoundedStringPreview(text)) : WQLocalized(@"(empty)");
+    }
+    NSString *summary = WQLocalizedFormat(@"%@ · %@", WQLocalized(kind), value);
+    NSString *context = [field respondsToSelector:@selector(rowContext)] ? [field rowContext] : nil;
+    return context.length ? [summary stringByAppendingFormat:@" · %@", context] : summary;
+}
+
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path
 {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"field"]
@@ -417,34 +495,31 @@
         return cell;
     }
     id<WQEditableField> f = _rows[(NSUInteger)path.row];
-    UIListContentConfiguration *c = [UIListContentConfiguration subtitleCellConfiguration];
-    c.text = f.title;
     NSString *unopened = [f respondsToSelector:@selector(unopenedPreview)] ? [f unopenedPreview] : nil;
     NSArray *children = unopened ? nil : f.children;
-    NSString *kind = unopened ? nil : f.kind;
-    c.secondaryText = unopened ?: (children ? [NSString stringWithFormat:@"%@ · %lu", kind, (unsigned long)children.count]
-        : [NSString stringWithFormat:@"%@ · %@", kind, WQPBoundedStringPreview(f.text)]);
-    c.secondaryTextProperties.numberOfLines = 2;
-    cell.contentConfiguration = c;
+    BOOL boolean = !unopened && !children && WQFieldIsBoolean(f);
+    BOOL configuration = [f respondsToSelector:@selector(searchContext)] && [f searchContext].length > 0;
+    NSString *summary = unopened ?: WQFieldSummary(f, children, boolean, configuration);
+    UIListContentConfiguration *content = WQPlistRowContent(f.title, summary);
+    if (configuration) content.secondaryTextProperties.numberOfLines = 0;
+    cell.contentConfiguration = content;
     cell.indentationWidth = 12;
     cell.indentationLevel = MIN(6, _levels[(NSUInteger)path.row].integerValue);
-    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-    if (!children && [self isJSONEditor] && [kind isEqual:@"Boolean"]) {
-        UISwitch *toggle = [UISwitch new];
-        toggle.on = [f.text isEqual:@"true"];
-        toggle.enabled = !_readOnly && !_saving && !_refreshing;
+    cell.accessoryType = children ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
+    if (boolean) {
+        UISwitch *toggle = WQPlistRowToggle(f.title, [f.text isEqual:@"true"], !_readOnly && !_saving && !_refreshing);
         __weak typeof(self) weak = self;
+        __weak UITableViewCell *weakCell = cell;
         [toggle addAction:[UIAction actionWithHandler:^(UIAction *action) {
-            [weak changeJSONBoolean:(UISwitch *)action.sender field:f];
+            [weak changeBoolean:(UISwitch *)action.sender field:f cell:weakCell];
         }] forControlEvents:UIControlEventValueChanged];
         cell.accessoryView = toggle;
-        cell.accessoryType = UITableViewCellAccessoryNone;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     }
     return cell;
 }
 
-- (void)changeJSONBoolean:(UISwitch *)toggle field:(id<WQEditableField>)field
+- (void)changeBoolean:(UISwitch *)toggle field:(id<WQEditableField>)field cell:(UITableViewCell *)cell
 {
     if (_readOnly || _saving || _refreshing || _selecting || ![field setEditedText:toggle.on ? @"true" : @"false"]) {
         toggle.on = [field.text isEqual:@"true"];
@@ -452,6 +527,9 @@
     }
     _dirty = YES;
     _save.enabled = YES;
+    UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
+    content.secondaryText = WQFieldSummary(field, nil, YES, NO);
+    cell.contentConfiguration = content;
     if (_search.text.length) [self refresh];
 }
 
@@ -492,7 +570,7 @@
         [self refresh];
         return;
     }
-    if ([self isJSONEditor] && [field.kind isEqual:@"Boolean"]) return;
+    if (WQFieldIsBoolean(field)) return;
     WQFieldValueController *editor = [WQFieldValueController new];
     editor.field = field;
     editor.pages = pages;
@@ -526,7 +604,12 @@ static BOOL WQValidateCandidate(id<WQFieldDocument> original, NSData *data)
     if (!data) return NO;
     id<WQFieldDocument> parsed = nil;
     if ([original isKindOfClass:WQJSONDocument.class]) parsed = [WQJSONDocument documentWithData:data];
-    else if ([original isKindOfClass:WQProtobuf.class]) parsed = [WQProtobuf documentWithData:data];
+    else if ([original isKindOfClass:WQProtobuf.class]) {
+        WQProtobuf *source = (WQProtobuf *)original;
+        WQProtobuf *candidate = [WQProtobuf documentWithData:data];
+        if (source.configurationFields.count != candidate.configurationFields.count) return NO;
+        parsed = candidate;
+    }
     else if ([original isKindOfClass:WQMessagePack.class]) parsed = [WQMessagePack documentWithData:data];
     else if ([original isKindOfClass:WQBase64Document.class]) parsed = [WQBase64Document documentWithData:data];
     return parsed && [parsed.encodedData isEqual:data];
