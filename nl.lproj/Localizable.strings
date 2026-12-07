@@ -749,7 +749,6 @@
 "This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "Hiermee wordt %lu volledige back-up en alles daarin definitief verwijderd. Dit kan niet ongedaan worden gemaakt.";
 "This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "Hiermee worden %lu volledige back-ups en alles daarin definitief verwijderd. Dit kan niet ongedaan worden gemaakt.";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "Schakel Verwijderen toestaan in op het beginscherm van WQ Files om items te verwijderen, gegevens te wissen of op te schonen.";
-"WQ Files needs an App Group to reach other apps' folders, and the tool that signed it removed it. Without it nothing can be opened, and app lists stay empty or show \"NO TOKEN\".\n\nRe-install WQ Files with AltStore, SideStore or Impactor (they create the App Group; Sideloadly doesn't), or with a provisioning profile that contains one. Wildcard certificates (as used by many Feather/ESign setups) can't." = "WQ Files heeft een App-groep nodig om de mappen van andere apps te bereiken, maar het ondertekeningsprogramma heeft deze verwijderd. Zonder deze groep kan niets worden geopend en blijven applijsten leeg of tonen ze \"GEEN TOKEN\".\n\nInstalleer WQ Files opnieuw met AltStore, SideStore of Impactor (deze maken de App-groep aan; Sideloadly niet), of met een provisioningprofiel dat er een bevat. Wildcardcertificaten (zoals gebruikt door veel Feather-/ESign-configuraties) zijn hiervoor niet geschikt.";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
 " · offloaded" = " · verwijderd van apparaat";
@@ -1193,3 +1192,41 @@
 /* GPS-taalselectie */
 "Use GPS for Language" = "GPS gebruiken voor taalkeuze";
 "When on, WQ Files requests one location fix each time it opens, then uses the country to choose a supported language. Location is not tracked in the background." = "Als dit is ingeschakeld, vraagt WQ Files bij elke opening één locatiebepaling op en gebruikt het land om een ondersteunde taal te kiezen. De locatie wordt niet op de achtergrond gevolgd.";
+
+/* Upstream 0.9.40 strings awaiting translation */
+"The app kept changing its files while they were copied. Close it (swipe it away in the app switcher), wait a moment and try again" = "The app kept changing its files while they were copied. Close it (swipe it away in the app switcher), wait a moment and try again";
+"WQ Files Quit Unexpectedly" = "WQ Files Quit Unexpectedly";
+"The last run ended in a crash. The crash report is in the Log. Sharing it in a GitHub issue helps to get the cause fixed." = "The last run ended in a crash. The crash report is in the Log. Sharing it in a GitHub issue helps to get the cause fixed.";
+"Choose an App Group backup shared from WQ Files: its ZIP file, or the unpacked folder." = "Choose an App Group backup shared from WQ Files: its ZIP file, or the unpacked folder.";
+"It holds several App Group backups (%@). Pick one of these folders instead." = "It holds several App Group backups (%@). Pick one of these folders instead.";
+"No App Group backup made by WQ Files was found in it." = "No App Group backup made by WQ Files was found in it.";
+"Share a Backup… (%lu)" = "Share a Backup… (%lu)";
+"Share which backup?" = "Share which backup?";
+"This is a backup of an App Group, not of an app. Import it in the group instead: App Groups… → the group → Import as Backup…" = "This is a backup of an App Group, not of an app. Import it in the group instead: App Groups… → the group → Import as Backup…";
+"Backup and Current Data" = "Backup and Current Data";
+"Restore…" = "Restore…";
+"Nothing Differs" = "Nothing Differs";
+"The current data matches the backup from %@." = "The current data matches the backup from %@.";
+"Changed since the backup (%lu)" = "Changed since the backup (%lu)";
+"Deleted since the backup (%lu)" = "Deleted since the backup (%lu)";
+"New since the backup (%lu)" = "New since the backup (%lu)";
+"Could not be read (%lu)" = "Could not be read (%lu)";
+"A restore replaces these with the backup's version." = "A restore replaces these with the backup's version.";
+"A restore brings these back." = "A restore brings these back.";
+"A restore removes these." = "A restore removes these.";
+"These files have the same size as in the backup, but could not be read to compare them." = "These files have the same size as in the backup, but could not be read to compare them.";
+"The first %lu are shown; the Log lists all of them." = "The first %lu are shown; the Log lists all of them.";
+"Compare with Current Data…" = "Compare with Current Data…";
+"Comparing %@ with the backup…" = "Comparing %@ with the backup…";
+"Comparing %@: %lu of %lu…" = "Comparing %@: %lu of %lu…";
+"Not compared" = "Not compared";
+"The comparison failed." = "The comparison failed.";
+"WQ Files has no access to the current data right now. Try again." = "WQ Files has no access to the current data right now. Try again.";
+"This is not an App Group identifier. Group identifiers start with group., for example group.com.example.app." = "This is not an App Group identifier. Group identifiers start with group., for example group.com.example.app.";
+"No App Group with this identifier was found. Use Copy Identifier in Apps → App Groups… to get it." = "No App Group with this identifier was found. Use Copy Identifier in Apps → App Groups… to get it.";
+"This is not the folder of an app backup. List App Backups gives the folders that can be restored." = "This is not the folder of an app backup. List App Backups gives the folders that can be restored.";
+"This backup is unverified or was changed after it was made. Restore it in WQ Files, which shows what is different and asks first." = "This backup is unverified or was changed after it was made. Restore it in WQ Files, which shows what is different and asks first.";
+"Current Data Keeps Changing" = "Current Data Keeps Changing";
+"%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back.";
+"The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back.";
+" (taken while the app was writing)" = " (taken while the app was writing)";

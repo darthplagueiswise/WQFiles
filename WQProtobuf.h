@@ -12,5 +12,7 @@
 @interface WQProtobuf : NSObject <WQFieldDocument>
 @property (nonatomic, readonly) NSArray<WQProtoField *> *fields;
 + (instancetype)documentWithData:(NSData *)data;
+// Apply a Blackbox Protobuf typedef or a decoder output JSON containing "typedef".
+- (BOOL)applyTypeDefinitionsFromJSON:(NSData *)json;
 - (NSData *)encodedData;
 @end

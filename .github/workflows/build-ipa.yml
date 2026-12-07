@@ -43,6 +43,12 @@ jobs:
           "$RUNNER_TEMP/editors"
           cc -std=c11 -Wall -Wextra -Werror tests/text_runs.c -o "$RUNNER_TEMP/text-runs"
           "$RUNNER_TEMP/text-runs"
+      - name: Compare Protobuf bytes with Blackbox Protobuf and Construct
+        run: |
+          python3 -m venv "$RUNNER_TEMP/wq-codec-oracle"
+          "$RUNNER_TEMP/wq-codec-oracle/bin/python" -m pip install bbpb==1.4.2 construct==2.10.70
+          "$RUNNER_TEMP/wq-codec-oracle/bin/python" tests/protobuf_oracle.py "$RUNNER_TEMP/protobuf-oracle.json"
+          "$RUNNER_TEMP/editors" "$RUNNER_TEMP/protobuf-oracle.json"
       - name: Check editor integration for iOS
         run: |
           xcrun --sdk iphoneos clang -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" -arch arm64 -miphoneos-version-min=26.0 -fobjc-arc -fmodules -Wall -Wextra -Werror -fsyntax-only main.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQFieldsController.m WQProtobuf.m WQMessagePack.m WQBase64Document.m WQEmbeddedPlist.m WQBinaryInspector.m WQRowCursor.m WQIndexedJSON.m WQJSONDocument.m

@@ -14,6 +14,9 @@
 @end
 @implementation WQB64Record
 - (NSArray *)children { return self.nested.fields; }
+- (WQProtobuf *)protobufPayload {
+    return [self.nested isKindOfClass:WQProtobuf.class] ? (WQProtobuf *)self.nested : nil;
+}
 - (BOOL)setEditedText:(NSString *)text {
     if(self.nested || text.length > WQPMaxDecodedPayloadBytes*2)return NO;
     if([text isEqual:self.initial]){self.replacement=nil;self.text=self.initial;return YES;}

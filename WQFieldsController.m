@@ -9,6 +9,7 @@
 #import "WQPlistEditorSupport.h"
 #import "WQAccess.h"
 #import "WQUI.h"
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <fcntl.h>
 #import <unistd.h>
 
@@ -99,6 +100,9 @@
 }
 @end
 
+@interface WQFieldsController () <UIDocumentPickerDelegate>
+@end
+
 @implementation WQFieldsController {
     id<WQFieldDocument> _document;
     NSString *_path;
@@ -117,6 +121,7 @@
     NSOperationQueue *_rowQueue;
     NSUInteger _rowGeneration;
     BOOL _refreshing;
+    WQProtobuf *_typeTarget;
 }
 
 - (void)dealloc { [_rowQueue cancelAllOperations]; }
@@ -166,12 +171,14 @@
     UIBarButtonItem *find = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch target:self action:@selector(find)];
     _save = [[UIBarButtonItem alloc] initWithTitle:WQLocalized(_apply ? @"Set" : @"Save") style:wq_primary_button_style() target:self action:@selector(save)];
     self.navigationItem.rightBarButtonItems = _readOnly ? @[find] : @[_save, find];
-    if (self.openAsText || self.openAsHex) {
+    BOOL protobuf = (_path && _format == WQStructuredProtobuf) || [_document isKindOfClass:WQProtobuf.class];
+    if (self.openAsText || self.openAsHex || protobuf) {
         __weak typeof(self) weak = self;
         NSMutableArray *actions = [NSMutableArray array];
+        if (protobuf) [actions addObject:[self typeImportActionFor:nil]];
         if (self.openAsText) [actions addObject:[UIAction actionWithTitle:@"Open as Text" image:[UIImage systemImageNamed:@"doc.plaintext"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsText]; }]];
         if (self.openAsHex) [actions addObject:[UIAction actionWithTitle:@"Open as Hex" image:[UIImage systemImageNamed:@"number"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsHex]; }]];
-        UIBarButtonItem *more = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"] menu:[UIMenu menuWithTitle:@"Open As" children:actions]];
+        UIBarButtonItem *more = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"] menu:[UIMenu menuWithTitle:protobuf ? @"Protobuf" : @"Open As" children:actions]];
         self.navigationItem.rightBarButtonItems = [self.navigationItem.rightBarButtonItems arrayByAddingObject:more];
     }
     __weak typeof(self) weakSelf = self;
@@ -214,6 +221,81 @@
 }
 
 - (void)close { if (!_saving) [self dismissViewControllerAnimated:YES completion:nil]; }
+
+- (UIAction *)typeImportActionFor:(WQProtobuf *)target
+{
+    __weak typeof(self) weak = self;
+    return [UIAction actionWithTitle:@"Import Protobuf Type Definitions…" image:[UIImage systemImageNamed:@"doc.badge.plus"]
+        identifier:nil handler:^(UIAction *__unused action) {
+            WQFieldsController *owner = weak;
+            if (!owner) return;
+            WQProtobuf *doc = target;
+            if (!doc && [owner->_document isKindOfClass:WQProtobuf.class]) doc = (WQProtobuf *)owner->_document;
+            [owner importTypesInto:doc];
+        }];
+}
+
+- (void)importTypesInto:(WQProtobuf *)target
+{
+    if (!target || _saving || _refreshing || _typeTarget) return;
+    _typeTarget = target;
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeJSON] asCopy:YES];
+    picker.delegate = self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)picker
+{
+    (void)picker;
+    _typeTarget = nil;
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)picker didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls
+{
+    (void)picker;
+    WQProtobuf *target = _typeTarget;
+    _typeTarget = nil;
+    NSURL *url = urls.firstObject;
+    if (!url || !target || _saving || _refreshing) return;
+    _saving = YES;
+    _save.enabled = NO;
+    _search.searchTextField.enabled = NO;
+    self.tableView.userInteractionEnabled = NO;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL scoped = [url startAccessingSecurityScopedResource];
+        NSData *json = WQEditorReadFile(url.path, 1024 * 1024 + 1, NULL);
+        if (scoped) [url stopAccessingSecurityScopedResource];
+        BOOL applied = [target applyTypeDefinitionsFromJSON:json];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self->_saving = NO;
+            self->_search.searchTextField.enabled = YES;
+            self.tableView.userInteractionEnabled = YES;
+            if (!applied) {
+                self->_status = @"The type definitions are invalid or incompatible with this message.";
+            } else {
+                self->_status = nil;
+                [self->_expanded removeAllObjects];
+            }
+            [self refresh];
+        });
+    });
+}
+
+- (UIContextMenuConfiguration *)tableView:(UITableView *)tableView
+    contextMenuConfigurationForRowsAtIndexPaths:(NSArray<NSIndexPath *> *)paths point:(CGPoint)point
+{
+    (void)tableView;
+    (void)point;
+    if (_saving || _refreshing || paths.count != 1 || (NSUInteger)paths.firstObject.row >= _rows.count) return nil;
+    id<WQEditableField> field = _rows[(NSUInteger)paths.firstObject.row];
+    WQProtobuf *doc = [field respondsToSelector:@selector(protobufPayload)] ? field.protobufPayload : nil;
+    if (!doc) return nil;
+    UIAction *action = [self typeImportActionFor:doc];
+    return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil
+        actionProvider:^UIMenu *(NSArray<UIMenuElement *> *__unused suggested) {
+            return [UIMenu menuWithChildren:@[action]];
+        }];
+}
 
 - (void)find
 {

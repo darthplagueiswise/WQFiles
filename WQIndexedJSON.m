@@ -34,6 +34,9 @@ static NSArray *fieldList(NSUInteger count, id (^item)(NSUInteger)) {
 - (NSString *)title { return self.field.title; }
 - (NSString *)text { return self.field.text; }
 - (NSString *)kind { return self.field.kind; }
+- (WQProtobuf *)protobufPayload {
+    return [self.field respondsToSelector:@selector(protobufPayload)] ? self.field.protobufPayload : nil;
+}
 - (NSUInteger)hash { return self.field.hash; }
 - (BOOL)isEqual:(id)o { return [o isKindOfClass:WQTrackedField.class] && ((WQTrackedField *)o).field == self.field; }
 - (BOOL)setEditedText:(NSString *)text {

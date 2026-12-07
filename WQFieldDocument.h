@@ -1,11 +1,15 @@
 #import <Foundation/Foundation.h>
 
+@class WQProtobuf;
+
 @protocol WQEditableField <NSObject>
 @property (nonatomic, copy, readonly) NSString *title;
 @property (nonatomic, copy, readonly) NSString *kind;
 @property (nonatomic, copy, readonly) NSString *text;
 @property (nonatomic, copy, readonly) NSArray *children;
 - (BOOL)setEditedText:(NSString *)text;
+@optional
+- (WQProtobuf *)protobufPayload;
 @end
 
 @protocol WQFieldDocument <NSObject>

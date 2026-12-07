@@ -79,10 +79,118 @@ static void testContentRoutingAndWrappers(void) {
     [largeMP increaseLengthBy:4*1024*1024+1];
     assert(detect(largeMP, @"mp3", YES, WQOpenHex) == WQOpenMessagePack);
 }
-int main(void)
+static void testProtobufTypeDefinitions(void)
+{
+    NSData *input = Bytes(0x08,1,0x10,0x81,0x00,0x1a,2,0xff,0x00,0x20,7);
+    WQProtobuf *doc = [WQProtobuf documentWithData:input];
+    assert(doc);
+    NSData *defs = [@"{\"1\":{\"type\":\"bool\",\"name\":\"enabled\"},\"2\":{\"type\":\"sint\"},\"3\":{\"type\":\"bytes_hex\"}}"
+        dataUsingEncoding:NSUTF8StringEncoding];
+    assert([doc applyTypeDefinitionsFromJSON:defs]);
+    assert([doc.encodedData isEqualToData:input]);
+    assert([doc.fields[0].title isEqual:@"enabled (#1)"] && [doc.fields[0].text isEqual:@"true"]);
+    assert([doc.fields[1].text isEqual:@"-1"] && [doc.fields[2].text isEqual:@"ff00"]);
+    assert(![doc.fields[0] setEditedText:@"2"]);
+    assert(![doc.fields[2] setEditedText:@"x0"]);
+    assert([doc.fields[0] setEditedText:@"false"] && [doc.fields[2] setEditedText:@"11aaff"]);
+    NSData *expected = Bytes(8,0,0x10,0x81,0,0x1a,3,0x11,0xaa,0xff,0x20,7);
+    assert([doc.encodedData isEqualToData:expected]);
+    NSArray *fields = doc.fields;
+    NSData *incompatible = [@"{\"1\":{\"type\":\"string\"}}" dataUsingEncoding:NSUTF8StringEncoding];
+    assert(![doc applyTypeDefinitionsFromJSON:incompatible] && doc.fields == fields);
+    assert([doc applyTypeDefinitionsFromJSON:defs] && [doc.encodedData isEqualToData:expected]);
+    assert([doc.fields[0].text isEqual:@"false"] && [doc.fields[3].title isEqual:@"#4"]);
+
+    // An edited packed field can grow, while invalid and mismatched typedefs
+    // leave the original wire representation intact.
+    NSData *packed = Bytes(0x0a,2,1,4,0x15,0,0,0xc0,0x3f);
+    WQProtobuf *packedDoc = [WQProtobuf documentWithData:packed];
+    NSData *packedDefs = [@"{\"typedef\":{\"1\":{\"type\":\"packed_sint\"},\"2\":{\"type\":\"float\"}}}"
+        dataUsingEncoding:NSUTF8StringEncoding];
+    assert([packedDoc applyTypeDefinitionsFromJSON:packedDefs]);
+    assert([packedDoc.fields[0].text isEqual:@"-1, 2"] && [packedDoc.fields[1].text isEqual:@"1.5"]);
+    assert([packedDoc.fields[0] setEditedText:@"-2, 64"] && [packedDoc.fields[1] setEditedText:@"2.5"]);
+    assert([packedDoc.encodedData isEqualToData:Bytes(0x0a,3,3,0x80,1,0x15,0,0,0x20,0x40)]);
+}
+
+static void testProtobufAgainstOracle(const char *path)
+{
+    NSData *fixture = [NSData dataWithContentsOfFile:[NSString stringWithUTF8String:path]];
+    assert(fixture);
+    NSDictionary *test = [NSJSONSerialization JSONObjectWithData:fixture options:0 error:NULL];
+    NSData *frame = [[NSData alloc] initWithBase64EncodedString:test[@"initial"] options:0];
+    NSData *expected = [[NSData alloc] initWithBase64EncodedString:test[@"expected"] options:0];
+    WQProtobuf *doc = [WQProtobuf documentWithData:frame];
+    assert(doc && expected && [doc applyTypeDefinitionsFromJSON:fixture]);
+    assert([doc.encodedData isEqualToData:frame]);
+    assert([doc.fields[0].title isEqual:@"delta (#1)"]);
+    assert([doc.fields[0] setEditedText:@"-64"] && [doc.fields[1].children[0] setEditedText:@"longer"]);
+    assert([doc.fields[2] setEditedText:@"-2, 64"] && [doc.fields[3] setEditedText:@"2.5"]);
+    assert([doc.encodedData isEqualToData:expected]);
+
+    WQBase64Document *base64 = [WQBase64Document documentWithData:[frame base64EncodedDataWithOptions:0]];
+    id<WQEditableField> record = base64.fields.firstObject;
+    WQProtobuf *nested = record.protobufPayload;
+    assert([nested applyTypeDefinitionsFromJSON:fixture]);
+    assert([nested.fields[0] setEditedText:@"-64"] && [nested.fields[1].children[0] setEditedText:@"longer"]);
+    assert([nested.fields[2] setEditedText:@"-2, 64"] && [nested.fields[3] setEditedText:@"2.5"]);
+    assert([base64.encodedData isEqualToData:[expected base64EncodedDataWithOptions:0]]);
+}
+
+static void testReadOnlyInspectors(void)
+{
+    // Minimal cookie page, one record with four terminated strings.
+    NSMutableData *cookie = [Bytes('c','o','o','k', 0,0,0,1, 0,0,0,80,
+                                    0,0,1,0, 1,0,0,0, 16,0,0,0, 0,0,0,0) mutableCopy];
+    NSUInteger recordOffset = cookie.length;
+    [cookie increaseLengthBy:56];
+    uint8_t *bytes = cookie.mutableBytes;
+    bytes[recordOffset] = 64;
+    for (NSUInteger i = 0; i < 4; i++) bytes[recordOffset + 16 + 4*i] = (uint8_t)(56 + 2*i);
+    [cookie appendData:Bytes('d',0,'n',0,'/',0,'v',0)];
+    WQBinaryInspector *cookieDoc = [WQBinaryInspector documentWithData:cookie];
+    id<WQEditableField> pages = cookieDoc.fields.lastObject;
+    id<WQEditableField> page = pages.children.firstObject;
+    id<WQEditableField> record = page.children.firstObject;
+    id<WQEditableField> value = record.children.lastObject;
+    assert([value.text isEqual:@"v"] && !cookieDoc.encodedData);
+    ((uint8_t *)cookie.mutableBytes)[recordOffset + 16] = 64;
+    assert(![WQBinaryInspector documentWithData:cookie]);
+
+    // The LMDB view lists physical metadata and never attempts a rewrite.
+    NSMutableData *lmdb = [NSMutableData dataWithLength:1024];
+    bytes = lmdb.mutableBytes;
+    for (NSUInteger pageOffset = 0; pageOffset < 1024; pageOffset += 512) {
+        bytes[pageOffset] = (uint8_t)(pageOffset / 512);
+        memcpy(bytes + pageOffset + 16, "\xde\xc0\xef\xbe", 4);
+        bytes[pageOffset + 41] = 2;
+    }
+    WQBinaryInspector *lmdbDoc = [WQBinaryInspector documentWithData:lmdb];
+    assert(lmdbDoc.fields.count == 4 && !lmdbDoc.encodedData);
+    [lmdb setLength:600];
+    assert(![WQBinaryInspector documentWithData:lmdb]);
+
+    NSMutableData *hermes = [Bytes(0xc6,0x1f,0xbc,0x03,0xc1,0x03,0x19,0x1f, 96,0,0,0) mutableCopy];
+    [hermes setLength:60];
+    bytes = hermes.mutableBytes;
+    bytes[32] = 60;
+    bytes[40] = 1;
+    WQBinaryInspector *hermesDoc = [WQBinaryInspector documentWithData:hermes];
+    assert(hermesDoc.fields.count == 9 && !hermesDoc.encodedData);
+    [hermes setLength:59];
+    assert(![WQBinaryInspector documentWithData:hermes]);
+
+    NSData *program = Bytes(16,0,0,0,'E','T','1','2', 6,0,8,0,4,0,0,0,8,0,0,0,123,0,0,0);
+    WQBinaryInspector *programDoc = [WQBinaryInspector documentWithData:program];
+    assert(programDoc.fields.count == 6 && !programDoc.encodedData);
+}
+int main(int argc, const char **argv)
 {
     @autoreleasepool {
         testContentRoutingAndWrappers();
+        testProtobufTypeDefinitions();
+        testReadOnlyInspectors();
+        if (argc > 1) testProtobufAgainstOracle(argv[1]);
         NSData *input = Bytes(0x08,0x81,0x00, 0x12,0x05,0x0a,0x03,'o','l','d', 0x1b,0x08,0x01,0x1c);
         WQProtobuf *pb = [WQProtobuf documentWithData:input];
         assert([pb.encodedData isEqual:input]);
