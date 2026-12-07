@@ -7686,6 +7686,8 @@ static NSString *const kWQTroubleshootingFooter =
     vaultNav.tabBarItem = [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Backups")
         image:[UIImage systemImageNamed:@"clock.arrow.circlepath"] tag:3];
 
+    if (self.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPhone)
+        self.tabBar.itemPositioning = UITabBarItemPositioningFill;
     self.viewControllers = @[homeNav, appsNav, cleanNav, vaultNav];
     self.selectedIndex = 0;
     self.tabBar.tintColor = wq_theme_accent();

@@ -1,4 +1,5 @@
 #import "WQProtobuf.h"
+#import "WQProductMap.h"
 #import "WQProtobufTypes.h"
 
 enum { WQProtoDepth = 16, WQProtoFields = 65536, WQProtoBytes = 4 * 1024 * 1024 };
@@ -428,8 +429,137 @@ static NSArray<id<WQEditableField>> *configurationFields(NSArray<WQProtoField *>
     return properties;
 }
 
+@interface WQProductField : NSObject <WQEditableField>
+@property (nonatomic, copy) NSString *title, *kind, *text, *initialText;
+@property (nonatomic, strong) WQProtoField *record;
+@property (nonatomic) WQProductEntry entry;
+@end
+
+@implementation WQProductField
+- (NSArray *)children { return nil; }
+- (BOOL)setEditedText:(NSString *)text
+{
+    if (!self.record || !text || text.length > WQProtoBytes) return NO;
+    WQProductEntry e = self.entry;
+    NSMutableData *scalar = [NSMutableData data];
+    appendVarint(scalar, e.tag);
+    if (e.tag == 34) {
+        NSData *bytes = [text dataUsingEncoding:NSUTF8StringEncoding];
+        if (!bytes || bytes.length > WQProtoBytes) return NO;
+        appendVarint(scalar, bytes.length);
+        [scalar appendData:bytes];
+    } else {
+        uint64_t bits;
+        if (!WQParseProtoNumber(text, e.tag == 16 ? @"bool" : @"int", &bits)) return NO;
+        appendVarint(scalar, bits);
+        if (e.tag == 24) text = WQDisplayProtoNumber(bits, @"int");
+    }
+    NSMutableData *wrapper = [NSMutableData data];
+    appendVarint(wrapper, 18);
+    appendVarint(wrapper, scalar.length);
+    [wrapper appendData:scalar];
+    NSMutableData *payload = [self.record.payload mutableCopy];
+    [payload replaceBytesInRange:NSMakeRange(e.wrapper, e.end - e.wrapper) withBytes:wrapper.bytes length:wrapper.length];
+    if (payload.length > WQProtoBytes) return NO;
+    self.record.replacement = [text isEqual:self.initialText] ? nil : payload;
+    self.text = text;
+    return YES;
+}
+@end
+
+static WQProductField *productField(const uint8_t *b, NSUInteger n)
+{
+    WQProductEntry e = {0};
+    if (!WQMapEntry(b, n, &e)) return nil;
+    NSString *key = [[NSString alloc] initWithBytes:b + e.key length:e.keyLength encoding:NSUTF8StringEncoding];
+    if (!key.length || [key rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return nil;
+    NSString *value = e.tag == 34 ? [[NSString alloc] initWithBytes:b + e.text length:e.textLength encoding:NSUTF8StringEncoding] :
+        WQDisplayProtoNumber(e.number, e.tag == 16 ? @"bool" : @"int");
+    if (!value) return nil;
+    WQProductField *field = [WQProductField new];
+    field.entry = e;
+    field.title = key;
+    field.kind = e.tag == 34 ? @"String" : e.tag == 16 ? @"Boolean" : @"Number";
+    field.text = field.initialText = value;
+    return field;
+}
+
+static NSArray *productFields(NSArray<WQProtoField *> *fields)
+{
+    NSMutableArray *rows = [NSMutableArray array];
+    BOOL hasVersion = NO, hasOwner = NO;
+    for (WQProtoField *record in fields) {
+        if (record.number == 2 && record.wire == 2) hasVersion = YES;
+        if (record.number == 4 && record.wire == 2) hasOwner = YES;
+        if (record.number != 1) continue; // Envelope metadata remains in the wire view.
+        if (record.wire != 2) return nil;
+        WQProductField *row = productField(record.payload.bytes, record.payload.length);
+        if (!row) return nil;
+        row.record = record;
+        [rows addObject:row];
+    }
+    return rows.count && hasVersion && hasOwner ? [rows copy] : nil;
+}
+
+static WQProductField *rawProductSpan(NSData *data, NSUInteger start, NSUInteger end)
+{
+    WQProductField *row = [WQProductField new];
+    row.title = [NSString stringWithFormat:@"0x%lX · %lu bytes", (unsigned long)start, (unsigned long)(end - start)];
+    row.kind = @"Base64";
+    row.text = [[data subdataWithRange:NSMakeRange(start, end - start)] base64EncodedStringWithOptions:0];
+    return row;
+}
+
 @implementation WQProtobuf {
     NSUInteger _framedCapacity;
+}
+// Only inspect a damaged map with intact entries at its start and a complete
+// product-state trailer. Raw spans stay visible, and this preview has no encoder.
++ (instancetype)productMapPreviewWithData:(NSData *)data
+{
+    NSUInteger n = data.length;
+    const uint8_t *b = data.bytes;
+    if (n < 8 || n > WQProtoBytes || b[0] != 10) return nil;
+    NSMutableArray *rows = [NSMutableArray array];
+    NSUInteger p = 0, covered = 0, entries = 0, gap = 0, work = 0;
+    BOOL trailer = NO;
+    while (p < n && rows.count < WQProtoFields) {
+        NSUInteger start = p, cursor = p + 1, length;
+        if (b[p] == 18 && WQMapRange(b, n, &cursor, &length)) {
+            cursor += length;
+            if (cursor < n && b[cursor++] == 34 && WQMapRange(b, n, &cursor, &length) && length == n - cursor) {
+                trailer = YES;
+                break;
+            }
+        }
+        cursor = p + 1;
+        WQProductField *row = nil;
+        if (b[p] == 10 && WQMapRange(b, n, &cursor, &length) && length) {
+            work += length;
+            if (work > 8 * n) return nil;
+            NSUInteger end = cursor + length;
+            if (end < n && (b[end] == 10 || b[end] == 18))
+                row = productField(b + cursor, length);
+            if (row) p = end;
+        }
+        if (!row) {
+            if (!entries) return nil;
+            p = start + 1;
+            continue;
+        }
+        if (gap < start) [rows addObject:rawProductSpan(data, gap, start)];
+        [rows addObject:row];
+        covered += p - start;
+        gap = p;
+        entries++;
+    }
+    if (!trailer || entries < 3 || covered < n / 2) return nil;
+    if (gap < p) [rows addObject:rawProductSpan(data, gap, p)];
+    [rows addObject:rawProductSpan(data, p, n)];
+    WQProtobuf *doc = [self new];
+    doc->_configurationFields = [rows copy];
+    doc->_recoveredPreview = YES;
+    return doc;
 }
 + (instancetype)documentWithData:(NSData *)data
 {
@@ -457,13 +587,13 @@ static NSArray<id<WQEditableField>> *configurationFields(NSArray<WQProtoField *>
     if (!fields) return nil;
     WQProtobuf *doc = [self new];
     doc->_fields = fields;
-    doc->_configurationFields = [configurationFields(fields) copy];
+    doc->_configurationFields = [configurationFields(fields) copy] ?: productFields(fields);
     doc->_framedCapacity = capacity;
     return doc;
 }
 - (BOOL)applyTypeDefinitionsFromJSON:(NSData *)json
 {
-    if (!json.length || json.length > 1024 * 1024) return NO;
+    if (_recoveredPreview || !json.length || json.length > 1024 * 1024) return NO;
     id parsed = [NSJSONSerialization JSONObjectWithData:json options:0 error:NULL];
     if (![parsed isKindOfClass:NSDictionary.class]) return NO;
     NSDictionary *definitions = parsed[@"typedef"] ?: parsed;
@@ -476,11 +606,12 @@ static NSArray<id<WQEditableField>> *configurationFields(NSArray<WQProtoField *>
     NSArray *typed = parseFields(payload, &pos, 0, NULL, 0, &budget, definitions);
     if (!typed || ![encodeFields(typed) isEqualToData:payload]) return NO;
     _fields = typed;
-    _configurationFields = [configurationFields(typed) copy];
+    _configurationFields = [configurationFields(typed) copy] ?: productFields(typed);
     return YES;
 }
 - (NSData *)encodedData
 {
+    if (_recoveredPreview) return nil;
     NSData *payload = encodeFields(self.fields);
     if (!_framedCapacity || !payload) return payload;
     if (payload.length > _framedCapacity - 4) return nil;

@@ -145,6 +145,7 @@
 {
     _document = document;
     _version = [version copy];
+    if (self.protobufDocument.recoveredPreview) _readOnly = YES;
 }
 
 - (instancetype)initWithDocument:(id<WQFieldDocument>)document readOnly:(BOOL)readOnly apply:(BOOL (^)(NSData *))apply
@@ -198,7 +199,7 @@
         BOOL stable = version && [version isEqual:wq_file_version(path)];
         id<WQFieldDocument> doc = nil;
         if (stable && data.length <= limit && data) {
-            if (format == WQStructuredProtobuf) doc = [WQProtobuf documentWithData:data];
+            if (format == WQStructuredProtobuf) doc = [WQProtobuf documentWithData:data] ?: [WQProtobuf productMapPreviewWithData:data];
             else if (format == WQStructuredMessagePack) doc = [WQMessagePack documentWithData:data];
             else if (format == WQStructuredBase64) doc = [WQBase64Document documentWithData:data];
             else if (format == WQStructuredInspector) doc = [WQBinaryInspector documentWithData:data];
@@ -207,6 +208,7 @@
         dispatch_async(dispatch_get_main_queue(), ^{
             self->_document = doc;
             self->_version = version;
+            if (self.protobufDocument.recoveredPreview) self->_readOnly = YES;
             [self updateOptions];
             if (!stable) self->_status = WQLocalized(@"The file changed while it was being read. Open it again.");
             else if (!data) self->_status = WQLocalized(@"Cannot open this file.");
@@ -228,11 +230,11 @@
 {
     if (_wireOnly) return;
     WQProtobuf *protobuf = [self protobufDocument];
-    BOOL protobufEditor = protobuf || (_path && _format == WQStructuredProtobuf);
+    BOOL protobufEditor = !protobuf.recoveredPreview && (protobuf || (_path && _format == WQStructuredProtobuf));
     if (!self.openAsText && !self.openAsHex && !protobufEditor) return;
     __weak typeof(self) weak = self;
     NSMutableArray *actions = [NSMutableArray array];
-    if (protobuf.configurationFields) [actions addObject:[self showWireActionFor:protobuf]];
+    if (protobuf.configurationFields && !protobuf.recoveredPreview) [actions addObject:[self showWireActionFor:protobuf]];
     if (protobufEditor) [actions addObject:[self typeImportActionFor:nil]];
     if (self.openAsText) [actions addObject:[UIAction actionWithTitle:@"Open as Text" image:[UIImage systemImageNamed:@"doc.plaintext"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsText]; }]];
     if (self.openAsHex) [actions addObject:[UIAction actionWithTitle:@"Open as Hex" image:[UIImage systemImageNamed:@"number"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsHex]; }]];
@@ -379,7 +381,7 @@
     id<WQFieldDocument> doc = _document;
     id<WQEditableField> scope = _jsonScope.lastObject;
     NSArray *flatProperties = _wireOnly ? nil : self.protobufDocument.configurationFields;
-    if (flatProperties) cursor.pageSize = flatProperties.count;
+    if (flatProperties) cursor.pageSize = NSUIntegerMax;
     __weak typeof(self) weakSelf = self;
     NSBlockOperation *op = [NSBlockOperation new];
     __weak NSBlockOperation *weakOp = op;
@@ -425,6 +427,13 @@
     label.numberOfLines = 0;
     label.text = _status ?: (_search.text.length ? @"No matching fields" : @"No fields");
     self.tableView.backgroundView = label;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
+{
+    (void)tableView;
+    (void)section;
+    return self.protobufDocument.recoveredPreview ? WQLocalized(@"read only") : nil;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
@@ -498,7 +507,7 @@ static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BO
     NSString *unopened = [f respondsToSelector:@selector(unopenedPreview)] ? [f unopenedPreview] : nil;
     NSArray *children = unopened ? nil : f.children;
     BOOL boolean = !unopened && !children && WQFieldIsBoolean(f);
-    BOOL configuration = [f respondsToSelector:@selector(searchContext)] && [f searchContext].length > 0;
+    BOOL configuration = (!_wireOnly && self.protobufDocument.configurationFields != nil) || ([f respondsToSelector:@selector(searchContext)] && [f searchContext].length > 0);
     NSString *summary = unopened ?: WQFieldSummary(f, children, boolean, configuration);
     UIListContentConfiguration *content = WQPlistRowContent(f.title, summary);
     if (configuration) content.secondaryTextProperties.numberOfLines = 0;

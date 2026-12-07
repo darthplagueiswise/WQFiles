@@ -49,6 +49,7 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
                 if (doc && (doc.structuredPayload || b64Name)) { *result=doc; return WQOpenBase64; }
             }
             if (pb && size<=4*1024*1024 && (*result=[WQProtobuf documentWithData:data])) return WQOpenProtobuf;
+            if (pb && (*result = [WQProtobuf productMapPreviewWithData:data])) return WQOpenProtobuf;
             if (sequence) { *result=sequence; return WQOpenMessagePack; }
         }
     }

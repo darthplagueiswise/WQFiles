@@ -207,6 +207,44 @@ static void testConfigurationPresentation(void)
     assert([WQProtobuf documentWithData:Bytes(0x08,1)].configurationFields == nil);
 }
 
+static void appendMapEntry(NSMutableData *map, NSString *key, NSData *scalar)
+{
+    NSMutableData *entry = [NSMutableData data];
+    appendProperty(entry, 10, [key dataUsingEncoding:NSUTF8StringEncoding]);
+    appendProperty(entry, 18, scalar);
+    appendProperty(map, 10, entry);
+}
+
+static void testProductMap(void)
+{
+    NSMutableData *map = [NSMutableData data];
+    appendMapEntry(map, @"sample", Bytes(24,1));
+    appendMapEntry(map, @"toggled", Bytes(16,0));
+    appendMapEntry(map, @"label", Bytes(34,1,'A'));
+    NSData *metadata = Bytes(18,1,'v',34,1,'u');
+    [map appendData:metadata];
+    WQProtobuf *doc = [WQProtobuf documentWithData:map];
+    NSArray<id<WQEditableField>> *rows = doc.configurationFields;
+    assert(rows.count == 3 && [rows[0].kind isEqual:@"Number"] && [rows[0].text isEqual:@"1"]);
+    assert([rows[1].title isEqual:@"toggled"] && [rows[1].text isEqual:@"false"]);
+    assert([rows[2].text isEqual:@"A"] && [doc.encodedData isEqual:map]);
+    assert([rows[1] setEditedText:@"true"] && [rows[2] setEditedText:@"longer"]);
+    NSMutableData *expected = [NSMutableData data];
+    appendMapEntry(expected, @"sample", Bytes(24,1));
+    appendMapEntry(expected, @"toggled", Bytes(16,1));
+    appendMapEntry(expected, @"label", Bytes(34,6,'l','o','n','g','e','r'));
+    [expected appendData:metadata];
+    assert([expected isEqual:doc.encodedData]);
+
+    NSMutableData *damaged = [map mutableCopy];
+    NSUInteger trailer = damaged.length - metadata.length;
+    [damaged replaceBytesInRange:NSMakeRange(trailer, 0) withBytes:(uint8_t[]){10,255,0} length:3];
+    WQProtobuf *preview = [WQProtobuf productMapPreviewWithData:damaged];
+    assert(preview.recoveredPreview && preview.configurationFields.count == 5);
+    assert(!preview.encodedData && ![preview.configurationFields[0] setEditedText:@"0"]);
+    assert(detect(damaged, @"txt", NO, WQOpenHex) == WQOpenProtobuf);
+}
+
 static void testReadOnlyInspectors(void)
 {
     // Minimal cookie page, one record with four terminated strings.
@@ -292,6 +330,7 @@ int main(int argc, const char **argv)
         testLargeJSONTextEditing();
         testProtobufTypeDefinitions();
         testConfigurationPresentation();
+        testProductMap();
         testReadOnlyInspectors();
         if (argc > 1) testProtobufAgainstOracle(argv[1]);
         NSData *input = Bytes(0x08,0x81,0x00, 0x12,0x05,0x0a,0x03,'o','l','d', 0x1b,0x08,0x01,0x1c);
