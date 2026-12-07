@@ -588,7 +588,7 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
 - (void)load
 {
     NSString *path = _path;
-    BOOL explicitJSON = self.JSONText || [path.pathExtension.lowercaseString isEqual:@"json"];
+    BOOL explicitJSON = self.JSONText;
     dispatch_async(wq_io(), ^{
         NSString *error = nil;
         struct stat st;

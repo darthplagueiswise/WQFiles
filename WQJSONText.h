@@ -9,12 +9,12 @@ static inline BOOL WQJSONHasBOM(NSData *data)
     return data.length >= 3 && memcmp(data.bytes, "\xef\xbb\xbf", 3) == 0;
 }
 
-static inline BOOL WQJSONContainerPrefix(NSData *data)
+static inline BOOL WQJSONPrefixMayBeContainer(NSData *data)
 {
     const uint8_t *bytes = data.bytes;
     NSUInteger i = WQJSONHasBOM(data) ? 3 : 0;
     while (i < data.length && (bytes[i] == ' ' || bytes[i] == '\t' || bytes[i] == '\r' || bytes[i] == '\n')) i++;
-    return i < data.length && (bytes[i] == '[' || bytes[i] == '{');
+    return data.length && (i == data.length || bytes[i] == '[' || bytes[i] == '{');
 }
 
 // The parser estimates its token allocation before reading the input.

@@ -197,6 +197,8 @@ static void testLargeJSONTextEditing(void)
     NSString *reason = nil;
     assert(!WQJSONTextCandidate(@[@"{\"tag\":", @"}"], NO, &reason) && [reason containsString:@"byte"]);
     assert(detect([@"{\"tag\":}" dataUsingEncoding:NSUTF8StringEncoding], @"json", NO, WQOpenText) == WQOpenJSONText);
+    NSString *indented = [[@"" stringByPaddingToLength:5000 withString:@" " startingAtIndex:0] stringByAppendingString:@"[]"];
+    assert(detect([indented dataUsingEncoding:NSUTF8StringEncoding], @"data", NO, WQOpenText) == WQOpenJSON);
     NSUInteger page = 0, offset = 0;
     NSRange range = NSMakeRange(0, 0);
     assert(WQFindInTextPages(pages, @"18446744073709551616", 0, 0, &page, &range, nil));

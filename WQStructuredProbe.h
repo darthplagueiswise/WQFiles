@@ -17,7 +17,7 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
     BOOL pbName = [@[@"pb", @"protobuf", @"pbf"] containsObject:ext];
     BOOL b64Name = [@[@"b64", @"base64", @"properties"] containsObject:ext];
     BOOL jsonName = [ext isEqual:@"json"];
-    BOOL json = jsonName || WQJSONContainerPrefix(head);
+    BOOL json = jsonName || WQJSONPrefixMayBeContainer(head);
     BOOL mp = mpName || (b[0]>=0x80 && b[0]<=0x9f) || (b[0]>=0xdc && b[0]<=0xdf);
     BOOL possible64 = fallback == WQOpenText;
     BOOL control = NO;
