@@ -235,6 +235,17 @@ static void testProductMap(void)
     appendMapEntry(expected, @"label", Bytes(34,6,'l','o','n','g','e','r'));
     [expected appendData:metadata];
     assert([expected isEqual:doc.encodedData]);
+    WQProtobuf *reopened = [WQProtobuf documentWithData:doc.encodedData];
+    assert([reopened.configurationFields[1].text isEqual:@"true"]);
+    assert([reopened.configurationFields[2].text isEqual:@"longer"]);
+    assert([rows[1] setEditedText:@"false"] && [rows[2] setEditedText:@"A"]);
+    assert([doc.encodedData isEqual:map]);
+    assert(![rows[0] setEditedText:@"true"] && ![rows[1] setEditedText:@"1"]);
+    WQBase64Document *wrapped = [WQBase64Document documentWithData:[map base64EncodedDataWithOptions:0]];
+    id<WQEditableField> outer = wrapped.fields.firstObject;
+    assert([outer.children count] == 3 && [outer.children[1] setEditedText:@"true"]);
+    NSData *decoded = [[NSData alloc] initWithBase64EncodedData:wrapped.encodedData options:0];
+    assert([[WQProtobuf documentWithData:decoded].configurationFields[1].text isEqual:@"true"]);
 
     NSMutableData *damaged = [map mutableCopy];
     NSUInteger trailer = damaged.length - metadata.length;
