@@ -4,6 +4,7 @@
 #import "WQMessagePack.h"
 #import "WQProtobuf.h"
 #import "WQJSONText.h"
+#import "WQBinaryInspector.h"
 
 typedef NS_ENUM(NSInteger, WQOpenMode) { WQOpenAuto, WQOpenPlist, WQOpenText, WQOpenHex, WQOpenSQLite, WQOpenMedia, WQOpenJSON, WQOpenProtobuf, WQOpenMessagePack, WQOpenBase64, WQOpenInspect, WQOpenJSONText };
 
@@ -29,10 +30,12 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
               c=='+' || c=='/' || c=='_' || c=='-' || c=='=')) possible64=NO;
     }
     BOOL pb = pbName || control || fallback == WQOpenHex;
-    NSUInteger limit = json ? WQJSONMaxBytes : mp ? 16*1024*1024 : pb || possible64 ? 4*1024*1024 : 0;
+    BOOL cache = WQWebKitCachePrefix(head);
+    NSUInteger limit = cache ? WQInspectorMaxBytes : json ? WQJSONMaxBytes : mp ? 16*1024*1024 : pb || possible64 ? 4*1024*1024 : 0;
     if (limit && size && size<=limit) {
         NSData *data = readFile((NSUInteger)size+1);
         if (data.length == size) {
+            if (cache && (*result = [WQBinaryInspector documentWithData:data])) return WQOpenInspect;
             if (json) {
                 *result = [WQJSONDocument documentWithData:data];
                 if (*result) return WQOpenJSON;

@@ -1,5 +1,6 @@
 #import "WQBinaryInspector.h"
 #import "WQPlistEditorSupport.h"
+#import <CommonCrypto/CommonDigest.h>
 
 static uint64_t le(const uint8_t *b, NSUInteger w) {
     uint64_t v=0;for(NSUInteger i=0;i<w;i++)v|=(uint64_t)b[i]<<(8*i);return v;
@@ -269,6 +270,116 @@ static NSArray *sstable(NSData *d) {
         number(@"Internal records",total),group(@"Data blocks",@"CRC32C verified; Snappy supported",blocks)];
 }
 
+// WebKit NetworkCache v18. Persistence strings store a code-unit count
+// followed by a Latin-1/UTF-16 flag. The metadata checksum includes a salt
+// for each serialized type (WebKit WTF Persistence::Encoder).
+typedef struct {
+    const uint8_t *bytes;
+    NSUInteger pos, end;
+    CC_SHA1_CTX *checksum;
+} WQCacheReader;
+
+enum { WQCacheBool = 3, WQCacheU32 = 11, WQCacheU64 = 13, WQCacheDouble = 29, WQCacheBytes = 101 };
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations" // WebKit's on-disk checksum is SHA-1.
+static const uint8_t *cacheTake(WQCacheReader *reader, NSUInteger length, uint32_t salt)
+{
+    if (!rangeOK(reader->pos, length, reader->end)) return NULL;
+    const uint8_t *bytes = reader->bytes + reader->pos;
+    reader->pos += length;
+    if (reader->checksum) {
+        CC_SHA1_Update(reader->checksum, &salt, sizeof(salt));
+        if (length) CC_SHA1_Update(reader->checksum, bytes, (CC_LONG)length);
+    }
+    return bytes;
+}
+
+static NSString *cacheString(WQCacheReader *reader)
+{
+    const uint8_t *length = cacheTake(reader, 4, WQCacheU32);
+    if (!length) return nil;
+    uint64_t units = le(length, 4);
+    if (units == UINT32_MAX) return @"";
+    const uint8_t *latin = cacheTake(reader, 1, WQCacheBool);
+    if (!latin || *latin > 1) return nil;
+    uint64_t size = units * (*latin ? 1 : 2);
+    if (!rangeOK(reader->pos, size, reader->end)) return nil;
+    const uint8_t *bytes = cacheTake(reader, (NSUInteger)size, WQCacheBytes);
+    NSStringEncoding encoding = *latin ? NSISOLatin1StringEncoding : NSUTF16LittleEndianStringEncoding;
+    return size ? [[NSString alloc] initWithBytes:bytes length:(NSUInteger)size encoding:encoding] : @"";
+}
+
+BOOL WQWebKitCachePrefix(NSData *data)
+{
+    if (data.length < 4 || le(data.bytes, 4) != 18) return NO;
+    WQCacheReader reader = {data.bytes, 4, data.length, NULL};
+    return cacheString(&reader) != nil && [cacheString(&reader) isEqual:@"Resource"];
+}
+
+static NSArray *webKitCache(NSData *data)
+{
+    CC_SHA1_CTX checksum;
+    CC_SHA1_Init(&checksum);
+    WQCacheReader reader = {data.bytes, 0, data.length, &checksum};
+    if (!cacheTake(&reader, 4, WQCacheU32)) return nil;
+    NSString *domain = cacheString(&reader), *type = cacheString(&reader);
+    NSString *url = cacheString(&reader), *range = cacheString(&reader);
+    if (!domain || !type || !range || !([url hasPrefix:@"https://"] || [url hasPrefix:@"http://"])) return nil;
+    if (!cacheTake(&reader, 20, WQCacheBytes) || !cacheTake(&reader, 20, WQCacheBytes) ||
+        !cacheTake(&reader, 8, WQCacheDouble) || !cacheTake(&reader, 20, WQCacheBytes)) return nil;
+    const uint8_t *headerSize = cacheTake(&reader, 8, WQCacheU64);
+    if (!headerSize || !cacheTake(&reader, 20, WQCacheBytes)) return nil;
+    const uint8_t *bodySize = cacheTake(&reader, 8, WQCacheU64);
+    const uint8_t *inlineBody = cacheTake(&reader, 1, WQCacheBool);
+    if (!bodySize || !inlineBody || *inlineBody > 1) return nil;
+    unsigned char expected[CC_SHA1_DIGEST_LENGTH];
+    CC_SHA1_Final(expected, &checksum);
+    reader.checksum = NULL;
+    const uint8_t *actual = cacheTake(&reader, sizeof(expected), WQCacheBytes);
+    uint64_t headerBytes = le(headerSize, 8), bodyBytes = le(bodySize, 8);
+    if (!actual || memcmp(actual, expected, sizeof(expected)) ||
+        !rangeOK(reader.pos, headerBytes, reader.end) ||
+        reader.end - reader.pos - headerBytes != (*inlineBody ? bodyBytes : 0)) return nil;
+
+    NSMutableArray *rows = [NSMutableArray arrayWithArray:@[
+        leaf(@"Format", @"Read-only format", @"WebKit NetworkCache"),
+        leaf(@"Cache partition", @"String", domain),
+        leaf(@"URL", @"String", url),
+        number(@"Header bytes", headerBytes), number(@"Body bytes", bodyBytes)
+    ]];
+    if (range.length) [rows addObject:leaf(@"Range", @"String", range)];
+
+    // Response metadata is distinct from the resource body, which can be
+    // stored separately. Stop at the validated header boundary.
+    reader.end = reader.pos + (NSUInteger)headerBytes;
+    const uint8_t *isNull = cacheTake(&reader, 1, 0);
+    if (!isNull || *isNull != 0) return rows;
+    NSString *responseURL = cacheString(&reader), *mime = cacheString(&reader);
+    if (!responseURL || !mime || !cacheTake(&reader, 8, 0)) return rows;
+    NSString *encoding = cacheString(&reader), *statusText = cacheString(&reader), *version = cacheString(&reader);
+    if (!encoding || !statusText || ![version hasPrefix:@"HTTP/"]) return rows;
+    if (![responseURL isEqual:url]) [rows addObject:leaf(@"Response URL", @"String", responseURL)];
+    [rows addObject:leaf(@"Media type", @"String", mime)];
+    [rows addObject:leaf(@"Encoding", @"String", encoding)];
+    [rows addObject:leaf(@"HTTP version", @"String", version)];
+    const uint8_t *countBytes = cacheTake(&reader, 8, 0);
+    if (!countBytes || le(countBytes, 8) > 1024) return rows;
+    NSUInteger count = (NSUInteger)le(countBytes, 8);
+    NSMutableArray *headers = [NSMutableArray arrayWithCapacity:count];
+    for (NSUInteger i = 0; i < count; i++) {
+        NSString *name = cacheString(&reader), *value = cacheString(&reader);
+        if (!name.length || [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound || !value) return rows;
+        [headers addObject:leaf(name, @"String", value)];
+    }
+    const uint8_t *code = cacheTake(&reader, 2, 0);
+    if (!code || le(code, 2) < 100 || le(code, 2) > 599) return rows;
+    [rows addObject:number(@"HTTP status", le(code, 2))];
+    [rows addObjectsFromArray:headers];
+    return rows;
+}
+#pragma clang diagnostic pop
+
 @implementation WQBinaryInspector
 + (instancetype)documentWithData:(NSData *)data {
     if(!data.length||data.length>WQInspectorMaxBytes)return nil;
@@ -278,8 +389,10 @@ static NSArray *sstable(NSData *d) {
     else if(magic(data,0,"\xc6\x1f\xbc\x03\xc1\x03\x19\x1f",8))fields=hermes(data);
     else if(magic(data,16,"\xde\xc0\xef\xbe",4))fields=lmdb(data);
     else if(WQLevelDBTableFooter(data))fields=sstable(data);
+    BOOL cache = !fields && WQWebKitCachePrefix(data);
+    if (cache) fields = webKitCache(data);
     if(!fields)return nil;
-    WQBinaryInspector *doc=[self new];doc->_fields=fields;return doc;
+    WQBinaryInspector *doc=[self new];doc->_fields=fields;doc->_webKitCacheRecord=cache;return doc;
 }
 - (NSData *)encodedData {return nil;}
 @end

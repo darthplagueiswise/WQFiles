@@ -194,7 +194,7 @@
     WQStructuredFormat format = _format;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSDictionary *version = wq_file_version(path);
-        NSUInteger limit = (format == WQStructuredProtobuf || format == WQStructuredBase64) ? 4 * 1024 * 1024 : format == WQStructuredMessagePack ? 16 * 1024 * 1024 : WQJSONMaxBytes;
+        NSUInteger limit = (format == WQStructuredProtobuf || format == WQStructuredBase64) ? 4 * 1024 * 1024 : format == WQStructuredMessagePack ? 16 * 1024 * 1024 : format == WQStructuredInspector ? WQInspectorMaxBytes : WQJSONMaxBytes;
         NSData *data = WQEditorReadFile(path, limit + 1, NULL);
         BOOL stable = version && [version isEqual:wq_file_version(path)];
         id<WQFieldDocument> doc = nil;
@@ -507,10 +507,11 @@ static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BO
     NSString *unopened = [f respondsToSelector:@selector(unopenedPreview)] ? [f unopenedPreview] : nil;
     NSArray *children = unopened ? nil : f.children;
     BOOL boolean = !unopened && !children && WQFieldIsBoolean(f);
-    BOOL configuration = (!_wireOnly && self.protobufDocument.configurationFields != nil) || ([f respondsToSelector:@selector(searchContext)] && [f searchContext].length > 0);
-    NSString *summary = unopened ?: WQFieldSummary(f, children, boolean, configuration);
+    BOOL cacheRecord = [_document isKindOfClass:WQBinaryInspector.class] && ((WQBinaryInspector *)_document).webKitCacheRecord;
+    BOOL fullText = cacheRecord || (!_wireOnly && self.protobufDocument.configurationFields != nil) || ([f respondsToSelector:@selector(searchContext)] && [f searchContext].length > 0);
+    NSString *summary = unopened ?: WQFieldSummary(f, children, boolean, fullText);
     UIListContentConfiguration *content = WQPlistRowContent(f.title, summary);
-    if (configuration) content.secondaryTextProperties.numberOfLines = 0;
+    if (fullText) content.secondaryTextProperties.numberOfLines = 0;
     cell.contentConfiguration = content;
     cell.indentationWidth = 12;
     cell.indentationLevel = MIN(6, _levels[(NSUInteger)path.row].integerValue);

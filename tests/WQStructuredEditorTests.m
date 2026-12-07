@@ -256,6 +256,50 @@ static void testProductMap(void)
     assert(detect(damaged, @"txt", NO, WQOpenHex) == WQOpenProtobuf);
 }
 
+static void testSettingsRecords(void)
+{
+    NSData *bytes = Bytes(10,10,10,2,10,0,16,6,26,2,16,0,
+                         10,11,10,2,10,0,16,11,26,3,24,240,46,
+                         10,10,10,2,10,0,16,22,26,2,10,0);
+    assert(detect(bytes, @"", NO, WQOpenHex) == WQOpenProtobuf);
+    WQProtobuf *doc = [WQProtobuf documentWithData:bytes];
+    NSArray<id<WQEditableField>> *rows = doc.configurationFields;
+    assert(rows.count == 3 && [doc.encodedData isEqual:bytes]);
+    assert([rows[0].title isEqual:@"ID 6"] && [rows[0].text isEqual:@"false"]);
+    assert([rows[1].text isEqual:@"6000"] && [rows[2].text isEqual:@""]);
+    assert([rows[0] setEditedText:@"true"]);
+    NSMutableData *expected = [bytes mutableCopy];
+    ((uint8_t *)expected.mutableBytes)[11] = 1;
+    assert([doc.encodedData isEqual:expected]);
+    WQProtobuf *reopened = [WQProtobuf documentWithData:doc.encodedData];
+    assert([reopened.configurationFields[0].text isEqual:@"true"]);
+    assert(![rows[0] setEditedText:@"1"] && [rows[0] setEditedText:@"false"]);
+    assert([doc.encodedData isEqual:bytes]);
+}
+
+static void testWebKitCache(void)
+{
+    // Synthetic v18 cache metadata with a UTF-16LE URL and an external body.
+    NSString *fixture =
+        @"EgAAAAwAAAABZXhhbXBsZS50ZXN0CAAAAAFSZXNvdXJjZR0AAAAAaAB0AHQAcABzADoALwAvAGUAeABh"
+        @"AG0AcABsAGUALgB0AGUAcwB0AC8AcgBlAHMAbwB1AHIAYwBlAP////8AAAAAAAAAAAAAAAAAAAAAAAAA"
+        @"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIIAAAAAAAAAAAAA"
+        @"AAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAADkSwfxu/u/WE4yybuD+937upSungAdAAAAAWh0dHBzOi8v"
+        @"ZXhhbXBsZS50ZXN0L3Jlc291cmNlCgAAAAF0ZXh0L3BsYWluBAAAAAAAAAAFAAAAAXV0Zi04AgAAAAFP"
+        @"SwgAAAABSFRUUC8zLjABAAAAAAAAAAwAAAABQ29udGVudC1UeXBlCgAAAAF0ZXh0L3BsYWluyAA=";
+    NSData *bytes = [[NSData alloc] initWithBase64EncodedString:fixture options:0];
+    assert(detect(bytes, @"", NO, WQOpenHex) == WQOpenInspect);
+    WQBinaryInspector *doc = [WQBinaryInspector documentWithData:bytes];
+    assert(doc.webKitCacheRecord && !doc.encodedData);
+    NSArray<id<WQEditableField>> *rows = doc.fields;
+    assert([rows[2].text isEqual:@"https://example.test/resource"]);
+    assert([rows.lastObject.title isEqual:@"Content-Type"] && [rows.lastObject.text isEqual:@"text/plain"]);
+    NSMutableData *changed = [bytes mutableCopy];
+    ((uint8_t *)changed.mutableBytes)[9] ^= 1;
+    assert(![WQBinaryInspector documentWithData:changed]);
+    assert(![WQBinaryInspector documentWithData:[bytes subdataWithRange:NSMakeRange(0, bytes.length - 1)]]);
+}
+
 static void testReadOnlyInspectors(void)
 {
     // Minimal cookie page, one record with four terminated strings.
@@ -342,6 +386,8 @@ int main(int argc, const char **argv)
         testProtobufTypeDefinitions();
         testConfigurationPresentation();
         testProductMap();
+        testSettingsRecords();
+        testWebKitCache();
         testReadOnlyInspectors();
         if (argc > 1) testProtobufAgainstOracle(argv[1]);
         NSData *input = Bytes(0x08,0x81,0x00, 0x12,0x05,0x0a,0x03,'o','l','d', 0x1b,0x08,0x01,0x1c);

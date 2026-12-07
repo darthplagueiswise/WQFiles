@@ -501,6 +501,66 @@ static NSArray *productFields(NSArray<WQProtoField *> *fields)
     return rows.count && hasVersion && hasOwner ? [rows copy] : nil;
 }
 
+// The persistent settings store uses a numeric ID, a scope message, and a
+// value message. Keep the ID and scope unchanged, including empty payloads.
+@interface WQSettingsField : NSObject <WQEditableField>
+@property (nonatomic, copy) NSString *title, *kind;
+@property (nonatomic, strong) WQProtoField *value;
+@end
+
+@implementation WQSettingsField
+- (NSString *)text { return self.value.text; }
+- (NSArray *)children { return nil; }
+- (BOOL)setEditedText:(NSString *)text { return [self.value setEditedText:text]; }
+@end
+
+static NSArray<WQProtoField *> *settingsEntry(NSData *payload, NSUInteger *budget)
+{
+    NSDictionary *types = @{
+        @"1": @{@"type": @"message", @"message_typedef": @{@"1": @{@"type": @"bytes_hex"}}},
+        @"2": @{@"type": @"uint"},
+        @"3": @{@"type": @"message", @"message_typedef": @{
+            @"1": @{@"type": @"bytes_hex"}, @"2": @{@"type": @"bool"}, @"3": @{@"type": @"uint"}
+        }}
+    };
+    NSUInteger pos = 0;
+    NSArray<WQProtoField *> *members = parseFields(payload, &pos, 0, NULL, 1, budget, types);
+    if (members.count != 3 || ![encodeFields(members) isEqual:payload]) return nil;
+    WQProtoField *scope = members[0], *identifier = members[1], *wrapper = members[2];
+    if (scope.number != 1 || scope.children.count != 1 || scope.children[0].number != 1 ||
+        identifier.number != 2 || wrapper.number != 3 || wrapper.children.count != 1) return nil;
+    WQProtoField *value = wrapper.children.firstObject;
+    return value.number <= 3 ? members : nil;
+}
+
+static NSArray *settingsFields(NSArray<WQProtoField *> *fields)
+{
+    if (!fields.count) return nil;
+    NSMutableArray *rows = [NSMutableArray arrayWithCapacity:fields.count];
+    NSMutableArray *entries = [NSMutableArray arrayWithCapacity:fields.count];
+    NSUInteger budget = WQProtoFields;
+    for (WQProtoField *record in fields) {
+        if (record.number != 1 || record.wire != 2) return nil;
+        NSArray<WQProtoField *> *members = settingsEntry(record.payload, &budget);
+        if (!members) return nil;
+        WQProtoField *value = members[2].children.firstObject;
+        WQSettingsField *row = [WQSettingsField new];
+        row.title = [@"ID " stringByAppendingString:members[1].text];
+        row.kind = value.number == 1 ? @"Hex" : value.number == 2 ? @"Boolean" : @"Number";
+        row.value = value;
+        [rows addObject:row];
+        [entries addObject:members];
+    }
+    [fields enumerateObjectsUsingBlock:^(WQProtoField *record, NSUInteger i, BOOL *__unused stop) {
+        record.children = entries[i];
+        record.jsonDocument = nil;
+        record.decoded = nil;
+        record.kind = @"Message";
+        record.text = nil;
+    }];
+    return [rows copy];
+}
+
 static WQProductField *rawProductSpan(NSData *data, NSUInteger start, NSUInteger end)
 {
     WQProductField *row = [WQProductField new];
@@ -587,7 +647,7 @@ static WQProductField *rawProductSpan(NSData *data, NSUInteger start, NSUInteger
     if (!fields) return nil;
     WQProtobuf *doc = [self new];
     doc->_fields = fields;
-    doc->_configurationFields = [configurationFields(fields) copy] ?: productFields(fields);
+    doc->_configurationFields = [configurationFields(fields) copy] ?: productFields(fields) ?: settingsFields(fields);
     doc->_framedCapacity = capacity;
     return doc;
 }
@@ -606,7 +666,7 @@ static WQProductField *rawProductSpan(NSData *data, NSUInteger start, NSUInteger
     NSArray *typed = parseFields(payload, &pos, 0, NULL, 0, &budget, definitions);
     if (!typed || ![encodeFields(typed) isEqualToData:payload]) return NO;
     _fields = typed;
-    _configurationFields = [configurationFields(typed) copy] ?: productFields(typed);
+    _configurationFields = [configurationFields(typed) copy] ?: productFields(typed) ?: settingsFields(typed);
     return YES;
 }
 - (NSData *)encodedData

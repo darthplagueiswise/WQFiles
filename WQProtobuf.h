@@ -11,7 +11,7 @@
 
 @interface WQProtobuf : NSObject <WQFieldDocument>
 @property (nonatomic, readonly) NSArray<WQProtoField *> *fields;
-// For a recognized Spotify GranularConfiguration, one row per property.
+// Flat rows for recognized configuration and settings records.
 @property (nonatomic, readonly) NSArray<id<WQEditableField>> *configurationFields;
 + (instancetype)documentWithData:(NSData *)data;
 @property (nonatomic, readonly) BOOL recoveredPreview;
