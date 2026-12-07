@@ -749,7 +749,6 @@
 "This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "%lu개의 완전한 백업과 그 안의 모든 항목이 영구적으로 제거됩니다. 이 작업은 실행 취소할 수 없습니다.";
 "This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "%lu개의 완전한 백업과 그 안의 모든 항목이 영구적으로 제거됩니다. 이 작업은 실행 취소할 수 없습니다.";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "삭제, 지우기 또는 정리를 수행하려면 WQ Files 시작 화면에서 ‘삭제 허용’을 켜십시오.";
-"WQ Files needs an App Group to reach other apps' folders, and the tool that signed it removed it. Without it nothing can be opened, and app lists stay empty or show \"NO TOKEN\".\n\nRe-install WQ Files with AltStore, SideStore or Impactor (they create the App Group; Sideloadly doesn't), or with a provisioning profile that contains one. Wildcard certificates (as used by many Feather/ESign setups) can't." = "WQ Files가 다른 앱의 폴더에 접근하려면 App Group이 필요하지만, 서명 도구가 이를 제거했습니다. App Group이 없으면 아무것도 열 수 없으며 앱 목록이 비어 있거나 \"NO TOKEN\"으로 표시됩니다.\n\nAltStore, SideStore 또는 Impactor(이 도구들은 App Group을 생성하며, Sideloadly는 생성하지 않음)를 사용하거나 App Group이 포함된 프로비저닝 프로파일을 사용하여 WQ Files를 다시 설치하십시오. 와일드카드 인증서(많은 Feather/ESign 설정에서 사용됨)로는 지원되지 않습니다.";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
 " · offloaded" = " · 정리됨";
@@ -1189,6 +1188,42 @@
 "The App Group %@ holds the backup's files again. The data from before is kept as backup %@.%@" = "App Group %@에 백업의 파일이 다시 들어갔습니다. 이전 데이터는 백업 %@(으)로 보관됩니다.%@";
 "The copy doesn't match the original (%@); the Log lists every difference" = "사본이 원본과 일치하지 않습니다(%@). 모든 차이는 로그에 나와 있습니다";
 "Release Notes" = "릴리스 노트";
+"The app kept changing its files while they were copied. Close it (swipe it away in the app switcher), wait a moment and try again" = "복사하는 동안 앱이 파일을 계속 변경했습니다. 앱을 닫고(앱 전환기에서 위로 쓸어 넘기기) 잠시 기다린 후 다시 시도하십시오";
+"WQ Files Quit Unexpectedly" = "WQ Files가 예기치 않게 종료되었습니다";
+"The last run ended in a crash. The crash report is in the Log. Sharing it in a GitHub issue helps to get the cause fixed." = "마지막 실행이 충돌로 끝났습니다. 충돌 보고서는 로그에 있습니다. GitHub 이슈에 공유하면 원인을 고치는 데 도움이 됩니다.";
+"Choose an App Group backup shared from WQ Files: its ZIP file, or the unpacked folder." = "WQ Files에서 공유한 App Group 백업을 선택하십시오. ZIP 파일 또는 압축을 푼 폴더입니다.";
+"It holds several App Group backups (%@). Pick one of these folders instead." = "여러 App Group 백업이 포함되어 있습니다(%@). 대신 이 폴더 중 하나를 선택하십시오.";
+"No App Group backup made by WQ Files was found in it." = "내부에서 WQ Files가 만든 App Group 백업을 찾을 수 없습니다.";
+"Share a Backup… (%lu)" = "백업 공유… (%lu)";
+"Share which backup?" = "어떤 백업을 공유할까요?";
+"This is a backup of an App Group, not of an app. Import it in the group instead: App Groups… → the group → Import as Backup…" = "이것은 앱이 아니라 App Group의 백업입니다. 대신 그룹에서 가져오십시오: App Group… → 해당 그룹 → 백업으로 가져오기…";
+"Backup and Current Data" = "백업과 현재 데이터";
+"Restore…" = "복원…";
+"Nothing Differs" = "차이 없음";
+"The current data matches the backup from %@." = "현재 데이터가 %@의 백업과 일치합니다.";
+"Changed since the backup (%lu)" = "백업 이후 변경됨 (%lu)";
+"Deleted since the backup (%lu)" = "백업 이후 삭제됨 (%lu)";
+"New since the backup (%lu)" = "백업 이후 새로 생김 (%lu)";
+"Could not be read (%lu)" = "읽을 수 없음 (%lu)";
+"A restore replaces these with the backup's version." = "복원하면 이 항목들이 백업의 버전으로 대치됩니다.";
+"A restore brings these back." = "복원하면 이 항목들이 다시 생깁니다.";
+"A restore removes these." = "복원하면 이 항목들이 제거됩니다.";
+"These files have the same size as in the backup, but could not be read to compare them." = "이 파일들은 백업과 크기가 같지만, 비교하기 위해 읽을 수 없었습니다.";
+"The first %lu are shown; the Log lists all of them." = "처음 %lu개만 표시됩니다. 전체 목록은 로그에 있습니다.";
+"Compare with Current Data…" = "현재 데이터와 비교…";
+"Comparing %@ with the backup…" = "%@을(를) 백업과 비교하는 중…";
+"Comparing %@: %lu of %lu…" = "%@ 비교 중: %lu / %lu…";
+"Not compared" = "비교하지 않음";
+"The comparison failed." = "비교에 실패했습니다.";
+"WQ Files has no access to the current data right now. Try again." = "WQ Files가 지금 현재 데이터에 접근할 수 없습니다. 다시 시도하십시오.";
+"This is not an App Group identifier. Group identifiers start with group., for example group.com.example.app." = "App Group 식별자가 아닙니다. 그룹 식별자는 group.으로 시작합니다(예: group.com.example.app).";
+"No App Group with this identifier was found. Use Copy Identifier in Apps → App Groups… to get it." = "이 식별자를 가진 App Group을 찾을 수 없습니다. 앱 → App Group…의 식별자 복사로 확인하십시오.";
+"This is not the folder of an app backup. List App Backups gives the folders that can be restored." = "앱 백업의 폴더가 아닙니다. 'List App Backups' 동작이 복원할 수 있는 폴더를 알려 줍니다.";
+"This backup is unverified or was changed after it was made. Restore it in WQ Files, which shows what is different and asks first." = "이 백업은 확인되지 않았거나 만든 뒤에 변경되었습니다. WQ Files에서 복원하십시오. 다른 점을 보여 주고 먼저 묻습니다.";
+"Current Data Keeps Changing" = "현재 데이터가 계속 변경됨";
+"%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@이(가) 파일을 계속 변경해서 WQ Files가 복원 전에 현재 데이터의 깨끗한 사본을 만들 수 없었습니다. 변경된 것은 없습니다.\n\n앱을 닫고(앱 전환기에서 위로 쓸어 넘기기) 잠시 기다린 후 다시 시도하십시오. 또는 그래도 복원할 수 있습니다. 그러면 현재 데이터의 사본을 있는 그대로 만들며, 그 순간 기록 중인 파일은 사본에서 불완전할 수 있습니다. 이 사본은 현재 데이터를 되돌릴 때만 필요합니다.";
+"The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "App Group %@의 파일이 계속 변경되어 WQ Files가 복원 전에 현재 데이터의 깨끗한 사본을 만들 수 없었습니다. 변경된 것은 없습니다.\n\n이 그룹을 사용하는 모든 앱을 닫고 다시 시도하십시오. 또는 그래도 복원할 수 있습니다. 그러면 현재 데이터의 사본을 있는 그대로 만들며, 그 순간 기록 중인 파일은 사본에서 불완전할 수 있습니다. 이 사본은 현재 데이터를 되돌릴 때만 필요합니다.";
+" (taken while the app was writing)" = " (앱이 기록하는 동안 생성됨)";
 
 /* GPS language selection */
 "Use GPS for Language" = "언어 선택에 GPS 사용";

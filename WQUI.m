@@ -49,6 +49,13 @@ const CGFloat kWQDeviceStripHeight = 46;
 
 // A small centered strip with the WQ Files version and the device/iOS line,
 // for a table header.
+BOOL wq_tab_bar_covers_prompt(UIViewController *vc)
+{
+    return vc.tabBarController != nil &&
+           vc.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad &&
+           vc.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular;
+}
+
 UIView *wq_device_header(CGFloat width)
 {
     UIView *box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, kWQDeviceStripHeight + 16)];

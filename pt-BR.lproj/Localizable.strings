@@ -749,7 +749,6 @@
 "This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "Isso remove permanentemente %lu backup completo e tudo o que há nele. Não é possível desfazer.";
 "This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "Isso remove permanentemente %lu backups completos e tudo o que há neles. Não é possível desfazer.";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "Ative Permitir apagar na tela inicial do WQ Files para apagar, limpar ou remover dados.";
-"WQ Files needs an App Group to reach other apps' folders, and the tool that signed it removed it. Without it nothing can be opened, and app lists stay empty or show \"NO TOKEN\".\n\nRe-install WQ Files with AltStore, SideStore or Impactor (they create the App Group; Sideloadly doesn't), or with a provisioning profile that contains one. Wildcard certificates (as used by many Feather/ESign setups) can't." = "O WQ Files precisa de um App Group para acessar as pastas de outros apps, e a ferramenta que o assinou o removeu. Sem ele, nada pode ser aberto, e as listas de apps ficam vazias ou mostram \"NO TOKEN\".\n\nReinstale o WQ Files com AltStore, SideStore ou Impactor (eles criam o App Group; o Sideloadly não), ou com um provisioning profile que contenha um. Certificados curinga (usados em muitas configurações do Feather/ESign) não funcionam.";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
 " · offloaded" = " · descarregado";
@@ -1189,6 +1188,42 @@
 "The App Group %@ holds the backup's files again. The data from before is kept as backup %@.%@" = "O App Group %@ voltou a ter os arquivos do backup. Os dados anteriores estão guardados no backup %@.%@";
 "The copy doesn't match the original (%@); the Log lists every difference" = "A cópia não corresponde ao original (%@); o registro lista todas as diferenças";
 "Release Notes" = "Notas de versão";
+"The app kept changing its files while they were copied. Close it (swipe it away in the app switcher), wait a moment and try again" = "O app continuou alterando seus arquivos enquanto eram copiados. Feche-o (deslize-o para cima no seletor de apps), aguarde um momento e tente novamente";
+"WQ Files Quit Unexpectedly" = "O WQ Files foi encerrado inesperadamente";
+"The last run ended in a crash. The crash report is in the Log. Sharing it in a GitHub issue helps to get the cause fixed." = "A última execução terminou com uma falha. O relatório da falha está no Log. Compartilhá-lo em uma issue no GitHub ajuda a corrigir a causa.";
+"Choose an App Group backup shared from WQ Files: its ZIP file, or the unpacked folder." = "Escolha um backup de App Group compartilhado pelo WQ Files: o arquivo ZIP ou a pasta descompactada.";
+"It holds several App Group backups (%@). Pick one of these folders instead." = "Contém vários backups de App Group (%@). Escolha uma dessas pastas.";
+"No App Group backup made by WQ Files was found in it." = "Nenhum backup de App Group criado pelo WQ Files foi encontrado nele.";
+"Share a Backup… (%lu)" = "Compartilhar um backup… (%lu)";
+"Share which backup?" = "Compartilhar qual backup?";
+"This is a backup of an App Group, not of an app. Import it in the group instead: App Groups… → the group → Import as Backup…" = "Este é o backup de um App Group, não de um app. Importe-o no grupo: App Groups… → o grupo → Importar como backup…";
+"Backup and Current Data" = "Backup e dados atuais";
+"Restore…" = "Restaurar…";
+"Nothing Differs" = "Nenhuma diferença";
+"The current data matches the backup from %@." = "Os dados atuais correspondem ao backup de %@.";
+"Changed since the backup (%lu)" = "Alterados desde o backup (%lu)";
+"Deleted since the backup (%lu)" = "Apagados desde o backup (%lu)";
+"New since the backup (%lu)" = "Novos desde o backup (%lu)";
+"Could not be read (%lu)" = "Não foi possível ler (%lu)";
+"A restore replaces these with the backup's version." = "Uma restauração os substitui pela versão do backup.";
+"A restore brings these back." = "Uma restauração os traz de volta.";
+"A restore removes these." = "Uma restauração os remove.";
+"These files have the same size as in the backup, but could not be read to compare them." = "Estes arquivos têm o mesmo tamanho que no backup, mas não foi possível lê-los para comparar.";
+"The first %lu are shown; the Log lists all of them." = "Os primeiros %lu são mostrados; o Log lista todos.";
+"Compare with Current Data…" = "Comparar com os dados atuais…";
+"Comparing %@ with the backup…" = "Comparando %@ com o backup…";
+"Comparing %@: %lu of %lu…" = "Comparando %@: %lu de %lu…";
+"Not compared" = "Não comparado";
+"The comparison failed." = "A comparação falhou.";
+"WQ Files has no access to the current data right now. Try again." = "O WQ Files não tem acesso aos dados atuais no momento. Tente novamente.";
+"This is not an App Group identifier. Group identifiers start with group., for example group.com.example.app." = "Isto não é um identificador de App Group. Os identificadores de grupo começam com group., por exemplo group.com.example.app.";
+"No App Group with this identifier was found. Use Copy Identifier in Apps → App Groups… to get it." = "Nenhum App Group com este identificador foi encontrado. Use Copiar identificador em Apps → App Groups… para obtê-lo.";
+"This is not the folder of an app backup. List App Backups gives the folders that can be restored." = "Esta não é a pasta de um backup de app. A ação “List App Backups” fornece as pastas que podem ser restauradas.";
+"This backup is unverified or was changed after it was made. Restore it in WQ Files, which shows what is different and asks first." = "Este backup não foi verificado ou foi alterado depois de criado. Restaure-o no WQ Files, que mostra o que está diferente e pergunta antes.";
+"Current Data Keeps Changing" = "Os dados atuais continuam mudando";
+"%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ continuou alterando seus arquivos, então o WQ Files não conseguiu fazer uma cópia limpa dos dados atuais antes da restauração. Nada foi alterado.\n\nFeche o app (deslize-o para cima no seletor de apps), aguarde um momento e tente novamente. Ou restaure mesmo assim: a cópia dos dados atuais é então feita como está, e os arquivos que estiverem sendo gravados nesse momento podem ficar incompletos nela. Essa cópia só é necessária para trazer os dados atuais de volta.";
+"The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "Os arquivos do App Group %@ continuaram mudando, então o WQ Files não conseguiu fazer uma cópia limpa dos dados atuais antes da restauração. Nada foi alterado.\n\nFeche todos os apps que usam o grupo e tente novamente. Ou restaure mesmo assim: a cópia dos dados atuais é então feita como está, e os arquivos que estiverem sendo gravados nesse momento podem ficar incompletos nela. Essa cópia só é necessária para trazer os dados atuais de volta.";
+" (taken while the app was writing)" = " (feito enquanto o app gravava)";
 
 /* GPS language selection */
 "Use GPS for Language" = "Usar GPS para escolher o idioma";

@@ -749,7 +749,6 @@
 "This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "%lu tam yedek ve içindeki her şey kalıcı olarak kaldırılır. Bu işlem geri alınamaz.";
 "This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "%lu tam yedek ve içindeki her şey kalıcı olarak kaldırılır. Bu işlem geri alınamaz.";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "Silmek, temizlemek veya boşaltmak için WQ Files'ın ana ekranında Silmeye İzin Ver'i açın.";
-"WQ Files needs an App Group to reach other apps' folders, and the tool that signed it removed it. Without it nothing can be opened, and app lists stay empty or show \"NO TOKEN\".\n\nRe-install WQ Files with AltStore, SideStore or Impactor (they create the App Group; Sideloadly doesn't), or with a provisioning profile that contains one. Wildcard certificates (as used by many Feather/ESign setups) can't." = "WQ Files'ın diğer uygulamaların klasörlerine erişmesi için bir App Group gerekir ve onu imzalayan araç bunu kaldırdı. Bu olmadan hiçbir şey açılamaz ve uygulama listeleri boş kalır veya \"NO TOKEN\" gösterir.\n\nWQ Files'ı AltStore, SideStore veya Impactor ile (App Group oluştururlar; Sideloadly oluşturmaz) ya da App Group içeren bir provisioning profili ile yeniden yükleyin. Joker karakterli sertifikalar (birçok Feather/ESign kurulumunda kullanılır) App Group içeremez.";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
 " · offloaded" = " · yüklemesi kaldırıldı";
@@ -1189,6 +1188,42 @@
 "The App Group %@ holds the backup's files again. The data from before is kept as backup %@.%@" = "%@ Uygulama Grubunda yedeğin dosyaları yeniden var. Önceki veriler %@ yedeği olarak saklanıyor.%@";
 "The copy doesn't match the original (%@); the Log lists every difference" = "Kopya orijinalle eşleşmiyor (%@); tüm farklar Günlük'te listeleniyor";
 "Release Notes" = "Sürüm Notları";
+"The app kept changing its files while they were copied. Close it (swipe it away in the app switcher), wait a moment and try again" = "Uygulama dosyaları kopyalanırken onları değiştirmeye devam etti. Uygulamayı kapatın (uygulama değiştiricide yukarı kaydırın), biraz bekleyin ve yeniden deneyin";
+"WQ Files Quit Unexpectedly" = "WQ Files Beklenmedik Şekilde Kapandı";
+"The last run ended in a crash. The crash report is in the Log. Sharing it in a GitHub issue helps to get the cause fixed." = "Son çalıştırma bir çökmeyle sona erdi. Çökme raporu Günlük'te. Raporu bir GitHub issue'sunda paylaşmak, nedenin giderilmesine yardımcı olur.";
+"Choose an App Group backup shared from WQ Files: its ZIP file, or the unpacked folder." = "WQ Files'tan paylaşılan bir Uygulama Grubu yedeği seçin: ZIP dosyası veya açılmış klasör.";
+"It holds several App Group backups (%@). Pick one of these folders instead." = "Birden fazla Uygulama Grubu yedeği içeriyor (%@). Bunun yerine bu klasörlerden birini seçin.";
+"No App Group backup made by WQ Files was found in it." = "İçinde WQ Files tarafından oluşturulmuş bir Uygulama Grubu yedeği bulunamadı.";
+"Share a Backup… (%lu)" = "Bir Yedeği Paylaş… (%lu)";
+"Share which backup?" = "Hangi yedek paylaşılsın?";
+"This is a backup of an App Group, not of an app. Import it in the group instead: App Groups… → the group → Import as Backup…" = "Bu bir uygulamanın değil, bir Uygulama Grubunun yedeği. Bunun yerine grupta içe aktarın: Uygulama Grupları… → grup → Yedek Olarak İçe Aktar…";
+"Backup and Current Data" = "Yedek ve Güncel Veriler";
+"Restore…" = "Geri Yükle…";
+"Nothing Differs" = "Fark Yok";
+"The current data matches the backup from %@." = "Güncel veriler %@ tarihli yedekle aynı.";
+"Changed since the backup (%lu)" = "Yedekten sonra değişenler (%lu)";
+"Deleted since the backup (%lu)" = "Yedekten sonra silinenler (%lu)";
+"New since the backup (%lu)" = "Yedekten sonra eklenenler (%lu)";
+"Could not be read (%lu)" = "Okunamayanlar (%lu)";
+"A restore replaces these with the backup's version." = "Geri yükleme bunları yedekteki sürümle değiştirir.";
+"A restore brings these back." = "Geri yükleme bunları geri getirir.";
+"A restore removes these." = "Geri yükleme bunları kaldırır.";
+"These files have the same size as in the backup, but could not be read to compare them." = "Bu dosyalar yedektekiyle aynı boyutta, ancak karşılaştırmak için okunamadı.";
+"The first %lu are shown; the Log lists all of them." = "İlk %lu öğe gösteriliyor; Günlük'te tümü listeleniyor.";
+"Compare with Current Data…" = "Güncel Verilerle Karşılaştır…";
+"Comparing %@ with the backup…" = "%@ yedekle karşılaştırılıyor…";
+"Comparing %@: %lu of %lu…" = "%@ karşılaştırılıyor: %lu / %lu…";
+"Not compared" = "Karşılaştırılmadı";
+"The comparison failed." = "Karşılaştırma başarısız oldu.";
+"WQ Files has no access to the current data right now. Try again." = "WQ Files şu anda güncel verilere erişemiyor. Yeniden deneyin.";
+"This is not an App Group identifier. Group identifiers start with group., for example group.com.example.app." = "Bu bir Uygulama Grubu tanımlayıcısı değil. Grup tanımlayıcıları group. ile başlar, örneğin group.com.example.app.";
+"No App Group with this identifier was found. Use Copy Identifier in Apps → App Groups… to get it." = "Bu tanımlayıcıya sahip bir Uygulama Grubu bulunamadı. Almak için Uygulamalar → Uygulama Grupları… içinde Tanımlayıcıyı Kopyala'yı kullanın.";
+"This is not the folder of an app backup. List App Backups gives the folders that can be restored." = "Bu bir uygulama yedeğinin klasörü değil. “List App Backups” eylemi geri yüklenebilecek klasörleri verir.";
+"This backup is unverified or was changed after it was made. Restore it in WQ Files, which shows what is different and asks first." = "Bu yedek doğrulanmamış veya oluşturulduktan sonra değiştirilmiş. WQ Files içinde geri yükleyin; farkları gösterir ve önce sorar.";
+"Current Data Keeps Changing" = "Güncel Veriler Sürekli Değişiyor";
+"%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ dosyalarını değiştirmeye devam etti; bu yüzden WQ Files geri yüklemeden önce güncel verilerin temiz bir kopyasını oluşturamadı. Hiçbir şey değiştirilmedi.\n\nUygulamayı kapatın (uygulama değiştiricide yukarı kaydırın), biraz bekleyin ve yeniden deneyin. Ya da yine de geri yükleyin: güncel verilerin kopyası o zaman olduğu gibi alınır ve o anda yazılmakta olan dosyalar kopyada eksik olabilir. Bu kopya yalnızca güncel verileri geri getirmek için gerekir.";
+"The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ Uygulama Grubundaki dosyalar değişmeye devam etti; bu yüzden WQ Files geri yüklemeden önce güncel verilerin temiz bir kopyasını oluşturamadı. Hiçbir şey değiştirilmedi.\n\nGrubu kullanan tüm uygulamaları kapatıp yeniden deneyin. Ya da yine de geri yükleyin: güncel verilerin kopyası o zaman olduğu gibi alınır ve o anda yazılmakta olan dosyalar kopyada eksik olabilir. Bu kopya yalnızca güncel verileri geri getirmek için gerekir.";
+" (taken while the app was writing)" = " (uygulama yazarken oluşturuldu)";
 
 /* GPS language selection */
 "Use GPS for Language" = "Dil için GPS kullan";

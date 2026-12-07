@@ -749,7 +749,6 @@
 "This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "Это навсегда удалит %lu завершённую резервную копию и всё её содержимое. Это действие необратимо.";
 "This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "Это навсегда удалит завершённые резервные копии (%lu) и всё их содержимое. Это действие необратимо.";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "Включите «Разрешить удаление» на стартовом экране WQ Files, чтобы удалять файлы или очищать данные и кэш.";
-"WQ Files needs an App Group to reach other apps' folders, and the tool that signed it removed it. Without it nothing can be opened, and app lists stay empty or show \"NO TOKEN\".\n\nRe-install WQ Files with AltStore, SideStore or Impactor (they create the App Group; Sideloadly doesn't), or with a provisioning profile that contains one. Wildcard certificates (as used by many Feather/ESign setups) can't." = "Для доступа к папкам других приложений WQ Files требуется App Group, но инструмент подписи удалил это право. Без него ничего нельзя открыть, а списки приложений остаются пустыми или показывают «НЕТ ТОКЕНА».\n\nПереустановите WQ Files через AltStore, SideStore или Impactor (они создают App Group, в отличие от Sideloadly) либо с использованием профиля подготовки (provisioning profile), содержащего App Group. Wildcard-сертификаты (используемые во многих сборках Feather/ESign) для этого не подходят.";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
 " · offloaded" = " · сгружено";
@@ -1189,6 +1188,42 @@
 "The App Group %@ holds the backup's files again. The data from before is kept as backup %@.%@" = "В группе приложений %@ снова файлы из резервной копии. Прежние данные сохранены как копия %@.%@";
 "The copy doesn't match the original (%@); the Log lists every difference" = "Копия не совпадает с оригиналом (%@); все различия перечислены в журнале";
 "Release Notes" = "Примечания к выпуску";
+"The app kept changing its files while they were copied. Close it (swipe it away in the app switcher), wait a moment and try again" = "Приложение продолжало изменять свои файлы во время копирования. Закройте его (смахните в переключателе приложений), подождите немного и повторите попытку";
+"WQ Files Quit Unexpectedly" = "WQ Files неожиданно завершил работу";
+"The last run ended in a crash. The crash report is in the Log. Sharing it in a GitHub issue helps to get the cause fixed." = "Прошлый запуск завершился сбоем. Отчёт о сбое находится в журнале. Если приложить его к issue на GitHub, причину будет проще исправить.";
+"Choose an App Group backup shared from WQ Files: its ZIP file, or the unpacked folder." = "Выберите резервную копию группы приложений, отправленную из WQ Files: ZIP-файл или распакованную папку.";
+"It holds several App Group backups (%@). Pick one of these folders instead." = "Здесь несколько резервных копий групп приложений (%@). Выберите одну из этих папок.";
+"No App Group backup made by WQ Files was found in it." = "Внутри не найдена резервная копия группы приложений, созданная WQ Files.";
+"Share a Backup… (%lu)" = "Отправить копию… (%lu)";
+"Share which backup?" = "Какую резервную копию отправить?";
+"This is a backup of an App Group, not of an app. Import it in the group instead: App Groups… → the group → Import as Backup…" = "Это резервная копия группы приложений, а не приложения. Импортируйте её в группе: Группы приложений… → группа → Импортировать как резервную копию…";
+"Backup and Current Data" = "Резервная копия и текущие данные";
+"Restore…" = "Восстановить…";
+"Nothing Differs" = "Различий нет";
+"The current data matches the backup from %@." = "Текущие данные совпадают с резервной копией от %@.";
+"Changed since the backup (%lu)" = "Изменено после создания копии (%lu)";
+"Deleted since the backup (%lu)" = "Удалено после создания копии (%lu)";
+"New since the backup (%lu)" = "Добавлено после создания копии (%lu)";
+"Could not be read (%lu)" = "Не удалось прочитать (%lu)";
+"A restore replaces these with the backup's version." = "При восстановлении они будут заменены версией из резервной копии.";
+"A restore brings these back." = "При восстановлении они вернутся.";
+"A restore removes these." = "При восстановлении они будут удалены.";
+"These files have the same size as in the backup, but could not be read to compare them." = "Размер этих файлов тот же, что в резервной копии, но прочитать их для сравнения не удалось.";
+"The first %lu are shown; the Log lists all of them." = "Показаны первые %lu; полный список находится в журнале.";
+"Compare with Current Data…" = "Сравнить с текущими данными…";
+"Comparing %@ with the backup…" = "Сравнение %@ с резервной копией…";
+"Comparing %@: %lu of %lu…" = "Сравнение %@: %lu из %lu…";
+"Not compared" = "Сравнение не выполнено";
+"The comparison failed." = "Сбой сравнения.";
+"WQ Files has no access to the current data right now. Try again." = "Сейчас у WQ Files нет доступа к текущим данным. Повторите попытку.";
+"This is not an App Group identifier. Group identifiers start with group., for example group.com.example.app." = "Это не идентификатор группы приложений. Идентификаторы групп начинаются с group., например group.com.example.app.";
+"No App Group with this identifier was found. Use Copy Identifier in Apps → App Groups… to get it." = "Группа приложений с таким идентификатором не найдена. Получить его можно командой «Скопировать идентификатор» в разделе Приложения → Группы приложений…";
+"This is not the folder of an app backup. List App Backups gives the folders that can be restored." = "Это не папка резервной копии приложения. Действие «List App Backups» выдаёт папки, которые можно восстановить.";
+"This backup is unverified or was changed after it was made. Restore it in WQ Files, which shows what is different and asks first." = "Эта резервная копия не проверена или была изменена после создания. Восстановите её в WQ Files: он покажет отличия и сначала спросит.";
+"Current Data Keeps Changing" = "Текущие данные продолжают меняться";
+"%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ продолжало изменять свои файлы, поэтому WQ Files не смог сделать чистую копию текущих данных перед восстановлением. Ничего не изменено.\n\nЗакройте приложение (смахните его в переключателе приложений), подождите немного и повторите попытку. Или всё равно восстановите: тогда копия текущих данных будет сделана как есть, и файлы, которые записываются в этот момент, могут оказаться в ней неполными. Эта копия нужна только для того, чтобы вернуть текущие данные.";
+"The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "Файлы в группе приложений %@ продолжали изменяться, поэтому WQ Files не смог сделать чистую копию текущих данных перед восстановлением. Ничего не изменено.\n\nЗакройте все приложения, которые используют эту группу, и повторите попытку. Или всё равно восстановите: тогда копия текущих данных будет сделана как есть, и файлы, которые записываются в этот момент, могут оказаться в ней неполными. Эта копия нужна только для того, чтобы вернуть текущие данные.";
+" (taken while the app was writing)" = " (создана, пока приложение записывало данные)";
 
 /* GPS language selection */
 "Use GPS for Language" = "Использовать GPS для выбора языка";

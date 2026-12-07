@@ -41,6 +41,9 @@ NSString *wq_app_version_line(void);
 // Height of the strip wq_device_header draws (16 pt of space follow it).
 extern const CGFloat kWQDeviceStripHeight;
 UIView *wq_device_header(CGFloat width);
+// On an iPad at full width the tab bar floats at the top, over the place
+// where a navigation prompt is drawn: text put there can't be read.
+BOOL wq_tab_bar_covers_prompt(UIViewController *vc);
 // "iPhone 17 Pro Max (iPhone18,2) · iOS 27.0.1 (24A446)"
 NSString *wq_device_line(void);
 UIImage *_Nullable wq_app_icon(NSString *_Nullable bundleID);

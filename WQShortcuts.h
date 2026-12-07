@@ -22,7 +22,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) BOOL ok;
 @property (nonatomic, copy, nullable) NSString *message;
 @property (nonatomic, copy, nullable) NSString *path;              // the item made, moved or renamed
-@property (nonatomic, copy, nullable) NSArray<NSString *> *paths;  // List Folder
+@property (nonatomic, copy, nullable) NSArray<NSString *> *paths;  // List Folder, List App Backups
 @property (nonatomic) unsigned long long bytes;                    // Clean Caches: bytes freed
 @end
 
@@ -52,6 +52,15 @@ WQShortcutResult *wq_shortcut_delete(NSString *path);
 WQShortcutResult *wq_shortcut_clean_caches(NSString *bundleID);
 // Backs up Documents and Library like Apps → Back Up. Needs the setting.
 WQShortcutResult *wq_shortcut_backup_app(NSString *bundleID);
+// Backs up an App Group's folder like App Groups… → Back Up Data. Needs the setting.
+WQShortcutResult *wq_shortcut_backup_group(NSString *groupID);
+// Restores a backup of WQ Files' own, named by its folder, into its app or
+// App Group; `path` is the data folder. Needs the setting. Refuses a backup
+// the app would ask about first (unverified, or edited after it was made).
+WQShortcutResult *wq_shortcut_restore_backup(NSString *backupPath);
+// The backups WQ Files holds for an app or App Group, newest first (`paths`).
+// Reading: always allowed. No backups is an empty list, not a failure.
+WQShortcutResult *wq_shortcut_list_backups(NSString *identifier);
 
 // What an action needs: nothing, the Shortcuts setting, or that and Allow Deleting.
 typedef NS_ENUM(NSInteger, WQShortcutGate) { WQShortcutGateRead = 0, WQShortcutGateChange, WQShortcutGateDelete };

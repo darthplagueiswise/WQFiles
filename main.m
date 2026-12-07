@@ -47,6 +47,7 @@
 #import "WQTextPages.h"
 #import "WQMediaStream.h"
 #import "WQInspector.h"
+#import "WQCrash.h"
 #import <AVKit/AVKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <CoreLocation/CoreLocation.h>
@@ -8317,6 +8318,8 @@ static UIViewController *wq_top_view_controller(void);
 @property (nonatomic, strong) UIWindow *window;
 @end
 
+static BOOL wq_crashed_last_run_take(void);
+
 @implementation WQSceneDelegate
 
 - (void)sceneWillEnterForeground:(UIScene *__unused)scene
@@ -8340,6 +8343,14 @@ static UIViewController *wq_top_view_controller(void);
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(applyThemeTint)
                                                name:WQThemeChangedNotification object:nil];
     if (options.URLContexts.count) [self scene:scene openURLContexts:options.URLContexts];
+    if (wq_crashed_last_run_take()) {
+        // Once the first screen is up; a report nobody hears of helps nobody.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            UIViewController *top = wq_top_view_controller();
+            if (top) wq_alert(top, @"WQ Files Quit Unexpectedly",
+                              @"The last run ended in a crash. The crash report is in the Log. Sharing it in a GitHub issue helps to get the cause fixed.");
+        });
+    }
 }
 
 // A theme's accent colors the whole window (the iPad's floating tab bar only
@@ -8612,6 +8623,15 @@ configurationForConnectingSceneSession:(UISceneSession *)session
 
 @end
 
+// Set at launch when the previous run left a crash report; told once.
+static BOOL gWQCrashedLastRun;
+static BOOL wq_crashed_last_run_take(void)
+{
+    BOOL crashed = gWQCrashedLastRun;
+    gWQCrashedLastRun = NO;
+    return crashed;
+}
+
 int main(int argc, char *argv[])
 {
     @autoreleasepool {
@@ -8627,6 +8647,26 @@ int main(int argc, char *argv[])
         // Temporary media copies and share exports left by earlier runs.
         wq_media_sweep_stale();
         wq_share_sweep_stale_exports();
+        // A crash of the previous run goes into the Log, and this run records
+        // its own. First of all, so a crash during startup is caught too.
+        NSString *crashDir = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject
+                              stringByAppendingPathComponent:@"Crash"];
+        if (crashDir.length) {
+            NSString *crashed = wq_crash_take_report(crashDir);
+            NSString *started = [NSDateFormatter localizedStringFromDate:NSDate.date dateStyle:NSDateFormatterShortStyle
+                                                               timeStyle:NSDateFormatterMediumStyle];
+            wq_crash_install(crashDir, [NSString stringWithFormat:@"%@\n%@\nStarted %@", wq_app_version_line(), wq_device_line(), started],
+                             ^NSString *{
+                // The last lines only: what led up to it.
+                NSArray<NSString *> *lines = [wq_log_text() componentsSeparatedByString:@"\n"];
+                NSUInteger keep = MIN(lines.count, (NSUInteger)60);
+                return [[lines subarrayWithRange:NSMakeRange(lines.count - keep, keep)] componentsJoinedByString:@"\n"];
+            });
+            if (crashed.length) {
+                gWQCrashedLastRun = YES;
+                wq_log(@"WQ Files crashed the last time it ran. Its crash report:\n%@\n(end of the crash report)", crashed);
+            }
+        }
         // The picked language when iOS launched the app in another one
         // (LiveContainer, #77): the text comes from the picked table, and the
         // layout direction has to follow it as well.

@@ -238,7 +238,7 @@ struct WQCleanCachesIntent: AppIntent {
 struct WQBackUpAppIntent: AppIntent {
     static let title: LocalizedStringResource = "Back Up App Data"
     static let description = IntentDescription(
-        "Backs up an app's Documents and Library like Apps → Back Up, and gives the backup's folder. Restoring stays in WQ Files. Needs Allow Shortcuts to Change Files in WQ Files' settings.",
+        "Backs up an app's Documents and Library like Apps → Back Up, and gives the backup's folder. Needs Allow Shortcuts to Change Files in WQ Files' settings.",
         categoryName: "Apps")
     static let openAppWhenRun = false
 
@@ -250,6 +250,64 @@ struct WQBackUpAppIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         let bundleID = self.bundleID
         let result = try await wqRun { wq_shortcut_backup_app(bundleID) }
+        return .result(value: result.path ?? "")
+    }
+}
+
+struct WQBackUpAppGroupIntent: AppIntent {
+    static let title: LocalizedStringResource = "Back Up App Group"
+    static let description = IntentDescription(
+        "Backs up an App Group's folder like Apps → App Groups… → Back Up Data, and gives the backup's folder. Some apps keep most of their data in a group. Needs Allow Shortcuts to Change Files in WQ Files' settings.",
+        categoryName: "Apps")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "App Group", description: "The group's identifier, for example group.com.example.app.")
+    var groupID: String
+
+    static var parameterSummary: some ParameterSummary { Summary("Back up the App Group \(\.$groupID)") }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        let groupID = self.groupID
+        let result = try await wqRun { wq_shortcut_backup_group(groupID) }
+        return .result(value: result.path ?? "")
+    }
+}
+
+struct WQListBackupsIntent: AppIntent {
+    static let title: LocalizedStringResource = "List App Backups"
+    static let description = IntentDescription(
+        "Gives the folders of the backups WQ Files holds for an app or an App Group, newest first. Nothing is changed.",
+        categoryName: "Apps")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "App or App Group",
+               description: "The app's bundle identifier or the group's identifier, for example com.example.app or group.com.example.app.")
+    var identifier: String
+
+    static var parameterSummary: some ParameterSummary { Summary("List the backups of \(\.$identifier)") }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[String]> {
+        let identifier = self.identifier
+        let result = try await wqRun { wq_shortcut_list_backups(identifier) }
+        return .result(value: result.paths ?? [])
+    }
+}
+
+struct WQRestoreBackupIntent: AppIntent {
+    static let title: LocalizedStringResource = "Restore App Backup"
+    static let description = IntentDescription(
+        "Replaces the data of an app or App Group with one of its WQ Files backups, like Restore in Apps, and gives the data folder. It does not ask: the current data is backed up first and put back if anything fails. Close the app first. A backup that is unverified or was changed after it was made is refused. Needs Allow Shortcuts to Change Files in WQ Files' settings.",
+        categoryName: "Apps")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Backup", description: "The backup's folder, as List App Backups or Back Up App Data gives it.")
+    var backup: String
+
+    static var parameterSummary: some ParameterSummary { Summary("Restore the backup \(\.$backup)") }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        let backup = self.backup
+        let result = try await wqRun { wq_shortcut_restore_backup(backup) }
         return .result(value: result.path ?? "")
     }
 }

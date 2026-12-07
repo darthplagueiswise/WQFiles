@@ -749,7 +749,6 @@
 "This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "การดำเนินการนี้จะลบข้อมูลสำรองที่สมบูรณ์ %lu รายการและทุกอย่างในนั้นอย่างถาวร ไม่สามารถเลิกทำได้";
 "This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "การดำเนินการนี้จะลบข้อมูลสำรองที่สมบูรณ์ %lu รายการและทุกอย่างในนั้นอย่างถาวร ไม่สามารถเลิกทำได้";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "เปิด อนุญาตให้ลบ ในหน้าจอเริ่มต้นของ WQ Files เพื่อลบ ล้าง หรือทำความสะอาด";
-"WQ Files needs an App Group to reach other apps' folders, and the tool that signed it removed it. Without it nothing can be opened, and app lists stay empty or show \"NO TOKEN\".\n\nRe-install WQ Files with AltStore, SideStore or Impactor (they create the App Group; Sideloadly doesn't), or with a provisioning profile that contains one. Wildcard certificates (as used by many Feather/ESign setups) can't." = "WQ Files ต้องใช้ App Group เพื่อเข้าถึงโฟลเดอร์ของแอปอื่น และเครื่องมือที่ลงชื่อได้ลบออกไปแล้ว หากไม่มีจะเปิดอะไรไม่ได้ และรายการแอปจะว่างเปล่าหรือแสดง \"NO TOKEN\"\n\nติดตั้ง WQ Files ใหม่ด้วย AltStore, SideStore หรือ Impactor (สร้าง App Group ให้ ส่วน Sideloadly ไม่สร้าง) หรือใช้ provisioning profile ที่มี App Group ใบรับรองแบบ Wildcard (ที่หลายการตั้งค่า Feather/ESign ใช้) ใช้ไม่ได้";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
 " · offloaded" = " · ถอนการติดตั้งชั่วคราว";
@@ -1189,6 +1188,42 @@
 "The App Group %@ holds the backup's files again. The data from before is kept as backup %@.%@" = "App Group %@ มีไฟล์จากข้อมูลสำรองอีกครั้ง ข้อมูลก่อนหน้าเก็บไว้เป็นข้อมูลสำรอง %@%@";
 "The copy doesn't match the original (%@); the Log lists every difference" = "สำเนาไม่ตรงกับต้นฉบับ (%@) บันทึกแสดงความแตกต่างทั้งหมด";
 "Release Notes" = "บันทึกประจำรุ่น";
+"The app kept changing its files while they were copied. Close it (swipe it away in the app switcher), wait a moment and try again" = "แอปเปลี่ยนไฟล์ของตัวเองอยู่ตลอดระหว่างการคัดลอก ปิดแอป (ปัดขึ้นในตัวสลับแอป) รอสักครู่แล้วลองอีกครั้ง";
+"WQ Files Quit Unexpectedly" = "WQ Files ปิดตัวลงโดยไม่คาดคิด";
+"The last run ended in a crash. The crash report is in the Log. Sharing it in a GitHub issue helps to get the cause fixed." = "การใช้งานครั้งล่าสุดจบลงด้วยการแครช รายงานการแครชอยู่ในบันทึก การแชร์รายงานใน issue บน GitHub ช่วยให้แก้ไขสาเหตุได้";
+"Choose an App Group backup shared from WQ Files: its ZIP file, or the unpacked folder." = "เลือกข้อมูลสำรองของ App Group ที่แชร์จาก WQ Files: ไฟล์ ZIP หรือโฟลเดอร์ที่แตกไฟล์แล้ว";
+"It holds several App Group backups (%@). Pick one of these folders instead." = "มีข้อมูลสำรองของ App Group หลายชุด (%@) ให้เลือกโฟลเดอร์ใดโฟลเดอร์หนึ่งแทน";
+"No App Group backup made by WQ Files was found in it." = "ไม่พบข้อมูลสำรองของ App Group ที่สร้างโดย WQ Files ในนั้น";
+"Share a Backup… (%lu)" = "แชร์ข้อมูลสำรอง… (%lu)";
+"Share which backup?" = "แชร์ข้อมูลสำรองใด";
+"This is a backup of an App Group, not of an app. Import it in the group instead: App Groups… → the group → Import as Backup…" = "นี่คือข้อมูลสำรองของ App Group ไม่ใช่ของแอป ให้นำเข้าในกลุ่มแทน: App Group… → กลุ่มนั้น → นำเข้าเป็นข้อมูลสำรอง…";
+"Backup and Current Data" = "ข้อมูลสำรองและข้อมูลปัจจุบัน";
+"Restore…" = "กู้คืน…";
+"Nothing Differs" = "ไม่มีความแตกต่าง";
+"The current data matches the backup from %@." = "ข้อมูลปัจจุบันตรงกับข้อมูลสำรองเมื่อ %@";
+"Changed since the backup (%lu)" = "เปลี่ยนแปลงหลังการสำรอง (%lu)";
+"Deleted since the backup (%lu)" = "ถูกลบหลังการสำรอง (%lu)";
+"New since the backup (%lu)" = "เพิ่มใหม่หลังการสำรอง (%lu)";
+"Could not be read (%lu)" = "อ่านไม่ได้ (%lu)";
+"A restore replaces these with the backup's version." = "การกู้คืนจะแทนที่รายการเหล่านี้ด้วยเวอร์ชันในข้อมูลสำรอง";
+"A restore brings these back." = "การกู้คืนจะนำรายการเหล่านี้กลับมา";
+"A restore removes these." = "การกู้คืนจะลบรายการเหล่านี้ออก";
+"These files have the same size as in the backup, but could not be read to compare them." = "ไฟล์เหล่านี้มีขนาดเท่ากับในข้อมูลสำรอง แต่ไม่สามารถอ่านเพื่อเปรียบเทียบได้";
+"The first %lu are shown; the Log lists all of them." = "แสดง %lu รายการแรก ส่วนบันทึกมีรายการทั้งหมด";
+"Compare with Current Data…" = "เปรียบเทียบกับข้อมูลปัจจุบัน…";
+"Comparing %@ with the backup…" = "กำลังเปรียบเทียบ %@ กับข้อมูลสำรอง…";
+"Comparing %@: %lu of %lu…" = "กำลังเปรียบเทียบ %@: %lu จาก %lu…";
+"Not compared" = "ไม่ได้เปรียบเทียบ";
+"The comparison failed." = "การเปรียบเทียบไม่สำเร็จ";
+"WQ Files has no access to the current data right now. Try again." = "ขณะนี้ WQ Files ไม่สามารถเข้าถึงข้อมูลปัจจุบันได้ โปรดลองอีกครั้ง";
+"This is not an App Group identifier. Group identifiers start with group., for example group.com.example.app." = "นี่ไม่ใช่ตัวระบุของ App Group ตัวระบุของกลุ่มขึ้นต้นด้วย group. เช่น group.com.example.app";
+"No App Group with this identifier was found. Use Copy Identifier in Apps → App Groups… to get it." = "ไม่พบ App Group ที่มีตัวระบุนี้ ใช้คัดลอกตัวระบุในแอป → App Group… เพื่อรับตัวระบุ";
+"This is not the folder of an app backup. List App Backups gives the folders that can be restored." = "นี่ไม่ใช่โฟลเดอร์ของข้อมูลสำรองของแอป การทำงาน “List App Backups” จะให้โฟลเดอร์ที่กู้คืนได้";
+"This backup is unverified or was changed after it was made. Restore it in WQ Files, which shows what is different and asks first." = "ข้อมูลสำรองนี้ยังไม่ได้ตรวจสอบ หรือถูกเปลี่ยนแปลงหลังจากสร้าง ให้กู้คืนใน WQ Files ซึ่งจะแสดงสิ่งที่ต่างออกไปและถามก่อน";
+"Current Data Keeps Changing" = "ข้อมูลปัจจุบันเปลี่ยนแปลงอยู่ตลอด";
+"%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ เปลี่ยนไฟล์ของตัวเองอยู่ตลอด WQ Files จึงไม่สามารถทำสำเนาที่สมบูรณ์ของข้อมูลปัจจุบันก่อนการกู้คืนได้ ไม่มีการเปลี่ยนแปลงใด ๆ\n\nปิดแอป (ปัดขึ้นในตัวสลับแอป) รอสักครู่แล้วลองอีกครั้ง หรือกู้คืนต่อไป: สำเนาของข้อมูลปัจจุบันจะถูกเก็บตามสภาพที่เป็นอยู่ และไฟล์ที่กำลังถูกเขียนในขณะนั้นอาจไม่สมบูรณ์ในสำเนา สำเนานี้จำเป็นเฉพาะเมื่อต้องนำข้อมูลปัจจุบันกลับมา";
+"The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "ไฟล์ใน App Group %@ เปลี่ยนแปลงอยู่ตลอด WQ Files จึงไม่สามารถทำสำเนาที่สมบูรณ์ของข้อมูลปัจจุบันก่อนการกู้คืนได้ ไม่มีการเปลี่ยนแปลงใด ๆ\n\nปิดแอปทั้งหมดที่ใช้กลุ่มนี้แล้วลองอีกครั้ง หรือกู้คืนต่อไป: สำเนาของข้อมูลปัจจุบันจะถูกเก็บตามสภาพที่เป็นอยู่ และไฟล์ที่กำลังถูกเขียนในขณะนั้นอาจไม่สมบูรณ์ในสำเนา สำเนานี้จำเป็นเฉพาะเมื่อต้องนำข้อมูลปัจจุบันกลับมา";
+" (taken while the app was writing)" = " (สร้างขณะที่แอปกำลังเขียน)";
 
 /* GPS language selection */
 "Use GPS for Language" = "ใช้ GPS เพื่อเลือกภาษา";

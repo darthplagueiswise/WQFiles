@@ -749,7 +749,6 @@
 "This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "Thao tác này xóa vĩnh viễn %lu bản sao lưu hoàn chỉnh và mọi thứ bên trong nó. Nó không thể được hoàn tác.";
 "This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "Thao tác này xóa vĩnh viễn %lu bản sao lưu hoàn chỉnh và mọi thứ bên trong chúng. Nó không thể được hoàn tác.";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "Bật Cho phép Xóa trên màn hình bắt đầu của WQ Files để xóa, xóa dữ liệu hoặc dọn dẹp.";
-"WQ Files needs an App Group to reach other apps' folders, and the tool that signed it removed it. Without it nothing can be opened, and app lists stay empty or show \"NO TOKEN\".\n\nRe-install WQ Files with AltStore, SideStore or Impactor (they create the App Group; Sideloadly doesn't), or with a provisioning profile that contains one. Wildcard certificates (as used by many Feather/ESign setups) can't." = "WQ Files cần một Nhóm ứng dụng (App Group) để tiếp cận các thư mục của ứng dụng khác, và công cụ đã ký nó đã xóa phần này. Nếu không có nó, không có gì có thể được mở, và danh sách ứng dụng sẽ trống hoặc hiển thị \"KHÔNG CÓ TOKEN\".\n\nHãy cài đặt lại WQ Files bằng AltStore, SideStore hoặc Impactor (chúng sẽ tạo Nhóm ứng dụng; Sideloadly thì không), hoặc bằng một cấu hình cấp phép có chứa Nhóm ứng dụng. Các chứng chỉ Wildcard (thường được nhiều thiết lập Feather/ESign sử dụng) không thể thực hiện điều này.";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
 " · offloaded" = " · đã gỡ cài đặt (offloaded)";
@@ -1189,6 +1188,42 @@
 "The App Group %@ holds the backup's files again. The data from before is kept as backup %@.%@" = "Nhóm ứng dụng %@ lại có các tệp của bản sao lưu. Dữ liệu trước đó được giữ thành bản sao lưu %@.%@";
 "The copy doesn't match the original (%@); the Log lists every difference" = "Bản sao không khớp với bản gốc (%@); Nhật ký liệt kê mọi khác biệt";
 "Release Notes" = "Ghi chú phát hành";
+"The app kept changing its files while they were copied. Close it (swipe it away in the app switcher), wait a moment and try again" = "Ứng dụng liên tục thay đổi tệp của nó trong khi sao chép. Hãy đóng ứng dụng (vuốt lên trong trình chuyển đổi ứng dụng), đợi một lát rồi thử lại";
+"WQ Files Quit Unexpectedly" = "WQ Files đã thoát đột ngột";
+"The last run ended in a crash. The crash report is in the Log. Sharing it in a GitHub issue helps to get the cause fixed." = "Lần chạy trước đã kết thúc do sự cố. Báo cáo sự cố nằm trong Nhật ký. Chia sẻ báo cáo trong một issue trên GitHub sẽ giúp khắc phục nguyên nhân.";
+"Choose an App Group backup shared from WQ Files: its ZIP file, or the unpacked folder." = "Chọn một bản sao lưu Nhóm ứng dụng được chia sẻ từ WQ Files: tệp ZIP hoặc thư mục đã giải nén.";
+"It holds several App Group backups (%@). Pick one of these folders instead." = "Nó chứa một vài bản sao lưu Nhóm ứng dụng (%@). Thay vào đó hãy chọn một trong các thư mục này.";
+"No App Group backup made by WQ Files was found in it." = "Không tìm thấy bản sao lưu Nhóm ứng dụng nào do WQ Files tạo trong đó.";
+"Share a Backup… (%lu)" = "Chia sẻ một Bản sao lưu… (%lu)";
+"Share which backup?" = "Chia sẻ bản sao lưu nào?";
+"This is a backup of an App Group, not of an app. Import it in the group instead: App Groups… → the group → Import as Backup…" = "Đây là bản sao lưu của một Nhóm ứng dụng, không phải của ứng dụng. Thay vào đó hãy nhập trong nhóm: Nhóm ứng dụng… → nhóm đó → Nhập dưới dạng Bản sao lưu…";
+"Backup and Current Data" = "Bản sao lưu và Dữ liệu hiện tại";
+"Restore…" = "Khôi phục…";
+"Nothing Differs" = "Không có khác biệt";
+"The current data matches the backup from %@." = "Dữ liệu hiện tại khớp với bản sao lưu lúc %@.";
+"Changed since the backup (%lu)" = "Đã thay đổi từ khi sao lưu (%lu)";
+"Deleted since the backup (%lu)" = "Đã xóa từ khi sao lưu (%lu)";
+"New since the backup (%lu)" = "Mới từ khi sao lưu (%lu)";
+"Could not be read (%lu)" = "Không đọc được (%lu)";
+"A restore replaces these with the backup's version." = "Khôi phục sẽ thay các mục này bằng phiên bản trong bản sao lưu.";
+"A restore brings these back." = "Khôi phục sẽ đưa các mục này trở lại.";
+"A restore removes these." = "Khôi phục sẽ xóa các mục này.";
+"These files have the same size as in the backup, but could not be read to compare them." = "Các tệp này có cùng kích thước như trong bản sao lưu, nhưng không đọc được để so sánh.";
+"The first %lu are shown; the Log lists all of them." = "Hiển thị %lu mục đầu tiên; Nhật ký liệt kê tất cả.";
+"Compare with Current Data…" = "So sánh với Dữ liệu hiện tại…";
+"Comparing %@ with the backup…" = "Đang so sánh %@ với bản sao lưu…";
+"Comparing %@: %lu of %lu…" = "Đang so sánh %@: %lu trên %lu…";
+"Not compared" = "Chưa so sánh";
+"The comparison failed." = "So sánh thất bại.";
+"WQ Files has no access to the current data right now. Try again." = "WQ Files hiện không truy cập được dữ liệu hiện tại. Hãy thử lại.";
+"This is not an App Group identifier. Group identifiers start with group., for example group.com.example.app." = "Đây không phải là định danh Nhóm ứng dụng. Định danh nhóm bắt đầu bằng group., ví dụ group.com.example.app.";
+"No App Group with this identifier was found. Use Copy Identifier in Apps → App Groups… to get it." = "Không tìm thấy Nhóm ứng dụng nào có định danh này. Dùng Sao chép Định danh trong Ứng dụng → Nhóm ứng dụng… để lấy.";
+"This is not the folder of an app backup. List App Backups gives the folders that can be restored." = "Đây không phải là thư mục của một bản sao lưu ứng dụng. Tác vụ “List App Backups” cho biết các thư mục có thể khôi phục.";
+"This backup is unverified or was changed after it was made. Restore it in WQ Files, which shows what is different and asks first." = "Bản sao lưu này chưa được xác minh hoặc đã bị thay đổi sau khi tạo. Hãy khôi phục trong WQ Files, nơi hiển thị điểm khác biệt và hỏi trước.";
+"Current Data Keeps Changing" = "Dữ liệu hiện tại liên tục thay đổi";
+"%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ liên tục thay đổi tệp của nó, nên WQ Files không thể tạo một bản sao sạch của dữ liệu hiện tại trước khi khôi phục. Không có gì bị thay đổi.\n\nHãy đóng ứng dụng (vuốt lên trong trình chuyển đổi ứng dụng), đợi một lát rồi thử lại. Hoặc vẫn khôi phục: khi đó bản sao của dữ liệu hiện tại được lấy nguyên trạng, và các tệp đang được ghi vào lúc đó có thể không đầy đủ trong bản sao. Bản sao đó chỉ cần để đưa dữ liệu hiện tại trở lại.";
+"The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "Các tệp trong Nhóm ứng dụng %@ liên tục thay đổi, nên WQ Files không thể tạo một bản sao sạch của dữ liệu hiện tại trước khi khôi phục. Không có gì bị thay đổi.\n\nHãy đóng mọi ứng dụng dùng nhóm này rồi thử lại. Hoặc vẫn khôi phục: khi đó bản sao của dữ liệu hiện tại được lấy nguyên trạng, và các tệp đang được ghi vào lúc đó có thể không đầy đủ trong bản sao. Bản sao đó chỉ cần để đưa dữ liệu hiện tại trở lại.";
+" (taken while the app was writing)" = " (tạo trong khi ứng dụng đang ghi)";
 
 /* GPS language selection */
 "Use GPS for Language" = "Dùng GPS để chọn ngôn ngữ";

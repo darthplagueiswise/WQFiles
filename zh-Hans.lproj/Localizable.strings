@@ -749,7 +749,6 @@
 "This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "这会永久删除 %lu 个完整备份及其中的所有内容，且无法撤销。";
 "This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "这会永久删除 %lu 个完整备份及其中的所有内容，且无法撤销。";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "请在 WQ Files 首页开启“允许删除”后，才能删除、清除或清理。";
-"WQ Files needs an App Group to reach other apps' folders, and the tool that signed it removed it. Without it nothing can be opened, and app lists stay empty or show \"NO TOKEN\".\n\nRe-install WQ Files with AltStore, SideStore or Impactor (they create the App Group; Sideloadly doesn't), or with a provisioning profile that contains one. Wildcard certificates (as used by many Feather/ESign setups) can't." = "WQ Files 需要应用组（App Group）才能访问其他应用的文件夹，而签名工具把它移除了。没有它，任何内容都无法打开，应用列表会为空或显示“无令牌”。\n\n请使用 AltStore、SideStore 或 Impactor 重新安装 WQ Files（它们会创建应用组；Sideloadly 不会），或使用包含应用组的描述文件。通配符证书（许多 Feather/ESign 方案使用）无法做到。";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
 " · offloaded" = " · 已卸载";
@@ -1189,6 +1188,42 @@
 "The App Group %@ holds the backup's files again. The data from before is kept as backup %@.%@" = "应用组 %@ 已恢复为备份中的文件。之前的数据保留为备份 %@。%@";
 "The copy doesn't match the original (%@); the Log lists every difference" = "副本与原件不一致（%@）；所有差异已列在日志中";
 "Release Notes" = "版本说明";
+"The app kept changing its files while they were copied. Close it (swipe it away in the app switcher), wait a moment and try again" = "复制期间该应用一直在更改其文件。请关闭该应用（在应用切换器中将其上滑），稍等片刻后重试";
+"WQ Files Quit Unexpectedly" = "WQ Files 意外退出";
+"The last run ended in a crash. The crash report is in the Log. Sharing it in a GitHub issue helps to get the cause fixed." = "上次运行以崩溃结束。崩溃报告已写入日志。在 GitHub issue 中分享它有助于修复问题。";
+"Choose an App Group backup shared from WQ Files: its ZIP file, or the unpacked folder." = "选择从 WQ Files 分享的应用组备份：ZIP 文件或解压后的文件夹。";
+"It holds several App Group backups (%@). Pick one of these folders instead." = "其中包含多个应用组备份（%@）。请改为选择其中一个文件夹。";
+"No App Group backup made by WQ Files was found in it." = "其中没有找到由 WQ Files 创建的应用组备份。";
+"Share a Backup… (%lu)" = "分享备份…（%lu）";
+"Share which backup?" = "分享哪个备份？";
+"This is a backup of an App Group, not of an app. Import it in the group instead: App Groups… → the group → Import as Backup…" = "这是应用组的备份，而不是 App 的备份。请改为在该应用组中导入：应用组… → 该应用组 → 导入为备份…";
+"Backup and Current Data" = "备份与当前数据";
+"Restore…" = "还原…";
+"Nothing Differs" = "没有差异";
+"The current data matches the backup from %@." = "当前数据与 %@ 的备份一致。";
+"Changed since the backup (%lu)" = "备份后已更改（%lu）";
+"Deleted since the backup (%lu)" = "备份后已删除（%lu）";
+"New since the backup (%lu)" = "备份后新增（%lu）";
+"Could not be read (%lu)" = "无法读取（%lu）";
+"A restore replaces these with the backup's version." = "还原时会用备份中的版本替换这些项目。";
+"A restore brings these back." = "还原时会恢复这些项目。";
+"A restore removes these." = "还原时会移除这些项目。";
+"These files have the same size as in the backup, but could not be read to compare them." = "这些文件的大小与备份中相同，但无法读取以进行比较。";
+"The first %lu are shown; the Log lists all of them." = "仅显示前 %lu 项；日志中列出了全部项目。";
+"Compare with Current Data…" = "与当前数据比较…";
+"Comparing %@ with the backup…" = "正在将 %@ 与备份比较…";
+"Comparing %@: %lu of %lu…" = "正在比较 %@：%lu / %lu…";
+"Not compared" = "未比较";
+"The comparison failed." = "比较失败。";
+"WQ Files has no access to the current data right now. Try again." = "WQ Files 目前无法访问当前数据。请重试。";
+"This is not an App Group identifier. Group identifiers start with group., for example group.com.example.app." = "这不是应用组标识符。应用组标识符以 group. 开头，例如 group.com.example.app。";
+"No App Group with this identifier was found. Use Copy Identifier in Apps → App Groups… to get it." = "没有找到使用此标识符的应用组。可在 App → 应用组… 中使用“复制标识符”获取。";
+"This is not the folder of an app backup. List App Backups gives the folders that can be restored." = "这不是 App 备份的文件夹。“List App Backups”操作会给出可以还原的文件夹。";
+"This backup is unverified or was changed after it was made. Restore it in WQ Files, which shows what is different and asks first." = "此备份未经验证，或在创建后被更改。请在 WQ Files 中还原，它会显示差异并先行询问。";
+"Current Data Keeps Changing" = "当前数据持续变化";
+"%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ 一直在更改其文件，因此 WQ Files 无法在还原前为当前数据制作干净的副本。未做任何更改。\n\n请关闭该应用（在应用切换器中将其上滑），稍等片刻后重试。也可以仍然还原：此时会按现状保存当前数据的副本，其中正在写入的文件可能不完整。该副本仅用于把当前数据恢复回来。";
+"The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "应用组 %@ 中的文件一直在变化，因此 WQ Files 无法在还原前为当前数据制作干净的副本。未做任何更改。\n\n请关闭所有使用该应用组的应用后重试。也可以仍然还原：此时会按现状保存当前数据的副本，其中正在写入的文件可能不完整。该副本仅用于把当前数据恢复回来。";
+" (taken while the app was writing)" = "（在应用写入期间创建）";
 
 /* GPS language selection */
 "Use GPS for Language" = "使用 GPS 选择语言";
