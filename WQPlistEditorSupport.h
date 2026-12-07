@@ -249,7 +249,7 @@ static inline NSString *_Nullable WQPReadableUTF8(NSData *data)
 
 // Strict canonical Base64 (standard or URL-safe, padded or unpadded).
 // Ignore ASCII wrapping whitespace only; never ignore arbitrary garbage.
-static inline NSData *_Nullable WQPDecodeBase64(NSString *input, BOOL *urlSafe, BOOL *unpadded)
+static inline NSData *_Nullable WQPDecodeBase64(NSString *input, BOOL *_Nullable urlSafe, BOOL *_Nullable unpadded)
 {
     if (input.length > WQPMaxDecodedPayloadBytes * 2) return nil;
     NSString *compact = [[input componentsSeparatedByCharactersInSet:

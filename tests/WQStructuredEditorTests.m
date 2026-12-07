@@ -3,6 +3,7 @@
 #import "WQBase64Document.h"
 #import "WQBinaryInspector.h"
 #import "WQStructuredProbe.h"
+#import "WQPlistEditorSupport.h"
 #import "WQRowCursor.h"
 #import "WQFieldDocument.h"
 #import "WQTextRuns.h"
@@ -33,6 +34,7 @@ static void testContentRoutingAndWrappers(void) {
     NSString *wrapped = [@"eyJhIjp0cnVlfQ==" stringByReplacingOccurrencesOfString:@"Ijp" withString:@"Ij\r\n\tp"];
     NSData *data = [wrapped dataUsingEncoding:NSUTF8StringEncoding];
     assert(detect(data, @"mp4", YES, WQOpenText) == WQOpenBase64);
+    assert(detect(data, @"msgpack", NO, WQOpenText) == WQOpenBase64);
     WQBase64Document *doc = [WQBase64Document documentWithData:data];
     id<WQEditableField> record = doc.fields.firstObject;
     id<WQEditableField> inner = record.children.firstObject;
@@ -61,6 +63,17 @@ static void testContentRoutingAndWrappers(void) {
     assert([reopened[@"enabled"] isEqual:@NO] && [reopened[@"tag"] isEqual:@"untouched"]);
     assert([enabled setEditedText:@"true"] && [plistDoc.encodedData isEqual:carrier]);
 
+    // Synthetic keyed archive in the same carrier found in Facebook preferences.
+    NSString *archive = @"YnBsaXN0MDDUAQIDBAUGCQxZJGFyY2hpdmVyWCRvYmplY3RzVCR0b3BYJHZlcnNpb25fEA9OU0tleWVkQXJjaGl2ZXKiBwhVJG51bGxWc2FtcGxl0QoLVHJvb3SAARIAAYagCBEbJCkyREdNVFdcXgAAAAAAAAEBAAAAAAAAAA0AAAAAAAAAAAAAAAAAAABj";
+    WQBase64Document *archiveDoc = [WQBase64Document binaryDocumentWithString:archive];
+    id<WQEditableField> archiveRecord = archiveDoc.fields.firstObject;
+    id<WQEditableField> archiveObjects = archiveRecord.children[1];
+    id<WQEditableField> object = archiveObjects.children[1];
+    assert([archiveObjects.title isEqual:@"$objects"] && [object setEditedText:@"patched"]);
+    NSData *archiveBytes = [[NSData alloc] initWithBase64EncodedData:archiveDoc.encodedData options:0];
+    NSDictionary *archiveResult = [NSPropertyListSerialization propertyListWithData:archiveBytes options:0 format:NULL error:NULL];
+    assert([archiveResult[@"$objects"][1] isEqual:@"patched"]);
+    assert([WQPlistArchiveUIDIndex(archiveResult[@"$top"][@"root"]) isEqual:@1]);
     // A single extensionless MessagePack container above the 4 MiB text preview limit.
     NSMutableData *largeMP = [Bytes(0x91,0xc6,0,0x40,0,1) mutableCopy];
     [largeMP increaseLengthBy:4*1024*1024+1];
@@ -119,23 +132,23 @@ int main(void)
         NSData *big = [large dataUsingEncoding:NSUTF8StringEncoding];
         WQJSONDocument *bigDoc = [WQJSONDocument documentWithData:big];
         assert(big.length > 20 * 1024 * 1024 && bigDoc.fields.count == 150683);
-        WQWalkFrame *frame = [WQWalkFrame new];
-        frame.items = bigDoc.fields;
+        WQWalkFrame *rootFrame = [WQWalkFrame new];
+        rootFrame.items = bigDoc.fields;
         WQRowCursor *cursor = [WQRowCursor new];
-        cursor.stack = [NSMutableArray arrayWithObject:frame];
+        cursor.stack = [NSMutableArray arrayWithObject:rootFrame];
         cursor.query = @"1234567890123456789";
         NSMutableArray *hits = [NSMutableArray array], *levels = [NSMutableArray array];
         NSOperation *operation = [NSOperation new];
         [cursor readPage:hits levels:levels operation:operation];
-        assert(frame.next == 300 && hits.count == 300);
+        assert(rootFrame.next == 300 && hits.count == 300);
         [hits removeAllObjects]; [levels removeAllObjects];
         [cursor readPage:hits levels:levels operation:operation];
         id<WQEditableField> nextPage = hits.firstObject;
-        assert(frame.next == 600 && [nextPage.title isEqual:@"[300]"]);
+        assert(rootFrame.next == 600 && [nextPage.title isEqual:@"[300]"]);
         [operation cancel];
         [hits removeAllObjects]; [levels removeAllObjects];
         [cursor readPage:hits levels:levels operation:operation];
-        assert(frame.next == 600 && hits.count == 0);
+        assert(rootFrame.next == 600 && hits.count == 0);
         assert([bigDoc.encodedData isEqual:big]);
         id<WQEditableField> first = bigDoc.fields.firstObject;
         assert([first setEditedText:@"7"]);

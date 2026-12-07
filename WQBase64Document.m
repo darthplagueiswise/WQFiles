@@ -111,10 +111,11 @@ static WQB64Record *decodeRecord(NSString *source)
 + (instancetype)binaryDocumentWithString:(NSString *)value {
     if (value.length < 4 || value.length > 4*1024*1024) return nil;
     BOOL marked = [value rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"=+/-_"]].location != NSNotFound;
-    if (!marked && ![value hasPrefix:@"YnBsaXN0"]) return nil;
+    if (!marked && value.length < 8) return nil;
     NSData *bytes = WQPDecodeBase64(value, NULL, NULL);
     if (!bytes.length || WQPReadableUTF8(bytes)) return nil;
-    return [self documentWithData:[value dataUsingEncoding:NSUTF8StringEncoding]];
+    WQBase64Document *doc = [self documentWithData:[value dataUsingEncoding:NSUTF8StringEncoding]];
+    return marked || doc.structuredPayload ? doc : nil;
 }
 + (instancetype)documentWithData:(NSData *)data {
     if (!data.length || data.length > 4*1024*1024) return nil;

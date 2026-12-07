@@ -34,15 +34,18 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
         NSData *data = readFile((NSUInteger)size+1);
         if (data.length == size) {
             if (json && (*result=[WQJSONDocument documentWithData:data])) return WQOpenJSON;
+            WQMessagePack *sequence = nil;
             if (mp && size <= 16*1024*1024) {
                 WQMessagePack *doc = [WQMessagePack documentWithData:data];
-                if (doc && (doc.singleContainer || mpName)) { *result=doc; return WQOpenMessagePack; }
+                if (doc.singleContainer) { *result=doc; return WQOpenMessagePack; }
+                if (mpName) sequence=doc;
             }
             if (possible64 && size<=4*1024*1024) {
                 WQBase64Document *doc = [WQBase64Document documentWithData:data];
                 if (doc && (doc.structuredPayload || b64Name)) { *result=doc; return WQOpenBase64; }
             }
             if (pb && size<=4*1024*1024 && (*result=[WQProtobuf documentWithData:data])) return WQOpenProtobuf;
+            if (sequence) { *result=sequence; return WQOpenMessagePack; }
         }
     }
     return media ? WQOpenMedia : fallback;

@@ -9,6 +9,7 @@
 @end
 @implementation WQFieldList
 - (NSUInteger)count { return self.length; }
+- (id)copyWithZone:(NSZone *)zone { (void)zone; return self; }
 - (id)objectAtIndex:(NSUInteger)i {
     if (i >= self.length) [NSException raise:NSRangeException format:@"Field index %lu", (unsigned long)i];
     return self.item(i);
@@ -55,7 +56,7 @@ static NSArray *fieldList(NSUInteger count, id (^item)(NSUInteger)) {
 
 @interface WQIndexContainer : NSObject <WQEditableField>
 @property (nonatomic, copy) NSString *title, *kind;
-@property (nonatomic, strong) NSArray *children;
+@property (nonatomic, copy) NSArray *children;
 @end
 @implementation WQIndexContainer
 - (NSString *)text { return nil; }
