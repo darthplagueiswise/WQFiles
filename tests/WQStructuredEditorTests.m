@@ -184,10 +184,40 @@ static void testReadOnlyInspectors(void)
     WQBinaryInspector *programDoc = [WQBinaryInspector documentWithData:program];
     assert(programDoc.fields.count == 6 && !programDoc.encodedData);
 }
+static void testLargeJSONTextEditing(void)
+{
+    NSString *filler = [@"" stringByPaddingToLength:5 * 1024 * 1024 withString:@"x" startingAtIndex:0];
+    NSString *source = [NSString stringWithFormat:@"{\"x\":\"%@\",\r\n\"tag\":18446744073709551616,\"tag\":true}\n", filler];
+    NSMutableArray<NSString *> *pages = WQTextPages(source, 8192);
+    assert(pages.count > 512);
+    for (NSString *page in pages) assert(page.length <= 8192);
+    NSData *data = WQJSONTextCandidate(pages, YES, NULL);
+    assert(data.length > 4 * 1024 * 1024 && WQJSONHasBOM(data));
+    assert(detect(data, @"bin", NO, WQOpenText) == WQOpenJSON);
+    NSString *reason = nil;
+    assert(!WQJSONTextCandidate(@[@"{\"tag\":", @"}"], NO, &reason) && [reason containsString:@"byte"]);
+    assert(detect([@"{\"tag\":}" dataUsingEncoding:NSUTF8StringEncoding], @"json", NO, WQOpenText) == WQOpenJSONText);
+    NSUInteger page = 0, offset = 0;
+    NSRange range = NSMakeRange(0, 0);
+    assert(WQFindInTextPages(pages, @"18446744073709551616", 0, 0, &page, &range, nil));
+    assert(page == pages.count - 1 && [pages[page] rangeOfString:@"18446744073709551616"].location == range.location);
+    pages[page] = [pages[page] stringByReplacingOccurrencesOfString:@"true" withString:@"false"];
+    NSData *candidate = WQJSONTextCandidate(pages, YES, &reason);
+    NSString *expected = [@"\uFEFF" stringByAppendingString:[source stringByReplacingOccurrencesOfString:@"true" withString:@"false"]];
+    assert([candidate isEqualToData:[expected dataUsingEncoding:NSUTF8StringEncoding]]);
+    assert(detect(candidate, @"json", NO, WQOpenText) == WQOpenJSON);
+    assert(WQFindInTextPages(@[@"zznee", @"dle!"], @"needle", 1, 0, &page, &range, nil));
+    assert(page == 0 && NSEqualRanges(range, NSMakeRange(2, 3)));
+    assert(WQFindTextLine(@[@"one\r", @"\ntwo\nthree"], 2, &page, &offset) && page == 1 && offset == 1);
+    assert(WQFindTextLine(@[@"one\r", @"\ntwo\nthree"], 3, &page, &offset) && page == 1 && offset == 5);
+    assert(!WQFindTextLine(@[@"one"], 2, &page, &offset));
+}
+
 int main(int argc, const char **argv)
 {
     @autoreleasepool {
         testContentRoutingAndWrappers();
+        testLargeJSONTextEditing();
         testProtobufTypeDefinitions();
         testReadOnlyInspectors();
         if (argc > 1) testProtobufAgainstOracle(argv[1]);

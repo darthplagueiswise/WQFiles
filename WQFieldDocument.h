@@ -10,6 +10,7 @@
 - (BOOL)setEditedText:(NSString *)text;
 @optional
 - (WQProtobuf *)protobufPayload;
+- (NSString *)unopenedPreview;
 @end
 
 @protocol WQFieldDocument <NSObject>

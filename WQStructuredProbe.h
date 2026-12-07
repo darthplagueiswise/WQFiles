@@ -3,8 +3,9 @@
 #import "WQBase64Document.h"
 #import "WQMessagePack.h"
 #import "WQProtobuf.h"
+#import "WQJSONText.h"
 
-typedef NS_ENUM(NSInteger, WQOpenMode) { WQOpenAuto, WQOpenPlist, WQOpenText, WQOpenHex, WQOpenSQLite, WQOpenMedia, WQOpenJSON, WQOpenProtobuf, WQOpenMessagePack, WQOpenBase64, WQOpenInspect };
+typedef NS_ENUM(NSInteger, WQOpenMode) { WQOpenAuto, WQOpenPlist, WQOpenText, WQOpenHex, WQOpenSQLite, WQOpenMedia, WQOpenJSON, WQOpenProtobuf, WQOpenMessagePack, WQOpenBase64, WQOpenInspect, WQOpenJSONText };
 
 static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size, NSString *ext,
         WQOpenMode fallback, BOOL media, NSData *(^readFile)(NSUInteger), id<WQFieldDocument> *result)
@@ -15,9 +16,8 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
     BOOL mpName = [@[@"msgpack", @"mpack"] containsObject:ext];
     BOOL pbName = [@[@"pb", @"protobuf", @"pbf"] containsObject:ext];
     BOOL b64Name = [@[@"b64", @"base64", @"properties"] containsObject:ext];
-    NSUInteger i = n >= 3 && !memcmp(b, "\xef\xbb\xbf", 3) ? 3 : 0;
-    while (i < n && (b[i]==' ' || b[i]=='\t' || b[i]=='\n' || b[i]=='\r')) ++i;
-    BOOL json = i == n || b[i]=='{' || b[i]=='[' || [ext isEqual:@"json"];
+    BOOL jsonName = [ext isEqual:@"json"];
+    BOOL json = jsonName || WQJSONContainerPrefix(head);
     BOOL mp = mpName || (b[0]>=0x80 && b[0]<=0x9f) || (b[0]>=0xdc && b[0]<=0xdf);
     BOOL possible64 = fallback == WQOpenText;
     BOOL control = NO;
@@ -33,7 +33,11 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
     if (limit && size && size<=limit) {
         NSData *data = readFile((NSUInteger)size+1);
         if (data.length == size) {
-            if (json && (*result=[WQJSONDocument documentWithData:data])) return WQOpenJSON;
+            if (json) {
+                *result = [WQJSONDocument documentWithData:data];
+                if (*result) return WQOpenJSON;
+                if (jsonName || WQJSONValidateText(data, NULL)) return WQOpenJSONText;
+            }
             WQMessagePack *sequence = nil;
             if (mp && size <= 16*1024*1024) {
                 WQMessagePack *doc = [WQMessagePack documentWithData:data];
@@ -48,5 +52,6 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
             if (sequence) { *result=sequence; return WQOpenMessagePack; }
         }
     }
+    if (jsonName) return WQOpenJSONText;
     return media ? WQOpenMedia : fallback;
 }

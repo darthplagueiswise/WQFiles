@@ -3,9 +3,9 @@ This branch includes the stable upstream WQFiles v0.9.40 (build 122). The WQFile
 
 | Item | Implementation | Limits |
 |---|---|---|
-| 1 JSON large | 64 MiB / 500,000 values. Containers from 256 KiB use a UTF-8 byte-span index. Edits replace only touched scalar tokens | Physical device rendering not exercised by CI |
+| 1 JSON large | 64 MiB / 500,000 values. Containers from 256 KiB use a UTF-8 byte-span index. JSON Fields opens groups and supports native boolean switches. JSON Text edits the complete source within the byte limit | Physical device rendering not exercised by CI |
 | 2 Detection | Header/footer and validated structured contents before media suffixes. MessagePack uses its 16 MiB budget. Extensionless Base64 with a recognized structured payload opens directly | Unknown proprietary files remain raw |
-| 3 Lazy / search | Cancellable depth-first cursor resumes at the previous child and returns pages of 300 matches plus their ancestors | An exhaustive unsuccessful search must inspect every candidate. The source and compact index are in memory |
+| 3 Lazy / search | Cancellable field search continues across batches. Text mode searches across pages and jumps by line number | An exhaustive unsuccessful search must inspect every candidate. The source and compact index are in memory |
 | 4 MessagePack | Ordered maps, duplicate keys, non-string keys, arrays, ext, sequential objects; raw no-op preservation | Ambiguous sequences need explicit Open As |
 | 5 Protobuf framing | 32-bit LE payload length plus zero padding. Import Blackbox Protobuf type definitions to edit named, typed values inside raw or framed messages and Base64 records | Fixed frame capacity. Definitions are scoped to the open message |
 | 6 Keyed archives | UID navigation without unarchiving arbitrary classes, structural insert/delete/reorder disabled | UID description fallback only, not a full object-class serializer |
@@ -29,3 +29,9 @@ Open a Protobuf file and use **… → Import Protobuf Type Definitions…** to 
 Definitions can specify field names, integer and fixed-width numeric types, floats, doubles, strings, byte fields, packed numeric lists and nested `message_typedef` objects. WQFiles also accepts `bool` for the wire values 0 and 1. Use inline definitions for nested messages. Named external types and alternate layouts require flattening first. Fields outside the definition keep their existing wire interpretation.
 
 CI uses [Blackbox Protobuf](https://github.com/nccgroup/blackboxprotobuf) to independently encode the synthetic message and [Construct](https://github.com/construct/construct) to build its fixed-capacity frame. The test compares the output after editing in the native codec with the independently generated file byte for byte. The same test covers the Base64 wrapper.
+
+## JSON Fields and JSON Text
+
+A tap on a valid JSON container opens **JSON Fields**. Select a group to see its keys and values. Use the back button to go to the parent and **Save** from any level. Base64 and other recognized wrapped values use the same round-trip codecs as the plist editor. Use **Open As → JSON Text** to edit keys, add or remove entries, and work with the original source. The text editor uses a monospace font, syntax coloring, document-wide search and Go to Line. If structure parsing cannot open a file named `.json`, it opens in text mode so the source can be inspected or corrected.
+
+JSON Text reads up to 64 MiB for editing and only lays out one bounded page at a time. [yyjson 0.13.0](https://github.com/ibireme/yyjson/tree/6447536015f3d600f3d65323b10976103b337ca7) validates the complete edited UTF-8 before writing. The editor writes the original text with the requested edits and preserves a UTF-8 BOM where present. Duplicate keys, untouched numeric spellings, key order and line endings remain in the source.

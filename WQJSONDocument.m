@@ -53,6 +53,13 @@ static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name);
         }
     }
 }
+- (NSString *)unopenedPreview
+{
+    @synchronized (self) {
+        if (!self.deferredString || self.resolvedString || self.span.length <= 8192) return nil;
+        return [NSString stringWithFormat:@"String · %lu characters in source", (unsigned long)(self.span.length - 2)];
+    }
+}
 - (NSString *)text { [self resolveString]; return _text; }
 - (NSString *)kind { [self resolveString]; return _kind; }
 - (NSArray<WQJSONNode *> *)children { [self resolveString]; return _children; }
