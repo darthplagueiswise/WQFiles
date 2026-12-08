@@ -2,6 +2,7 @@
 #import "WQProductMap.h"
 #import "WQProtobufTypes.h"
 #import "WQBase64Document.h"
+#import "WQEmbeddedPlist.h"
 
 enum { WQProtoDepth = 16, WQProtoFields = 65536, WQProtoBytes = 4 * 1024 * 1024 };
 
@@ -305,17 +306,28 @@ static BOOL validDefinitions(id object, NSUInteger depth, NSUInteger *budget)
     return YES;
 }
 
-// The public GranularConfiguration schema declares the property value as a
-// oneof of three messages. The selected wrapper remains present at its
-// proto3 default even when its inner value is omitted.
+static NSArray *embeddedConfigurationValue(NSString *source, NSString **kind, BOOL (^apply)(NSString *))
+{
+    WQBase64Document *document = [WQBase64Document binaryDocumentWithString:source];
+    if (!document.structuredPayload) return nil;
+    *kind = document.payloadKind;
+    return [WQPlistPayloadField wrap:document.embeddedFields commit:^BOOL {
+        NSData *encoded = document.encodedData;
+        NSString *value = encoded ? [[NSString alloc] initWithData:encoded encoding:NSUTF8StringEncoding] : nil;
+        return value && apply(value);
+    }];
+}
+
+// The GranularConfiguration value is a oneof of three messages. The selected
+// wrapper remains present even when its inner value is omitted at its default.
 @interface WQConfigurationField : NSObject <WQEditableField>
 @property (nonatomic, copy) NSString *title, *kind, *text, *initialText, *component;
+@property (nonatomic, copy) NSArray *children;
 @property (nonatomic, strong) WQProtoField *wrapper;
 @property (nonatomic) BOOL duplicateName;
 @end
 
 @implementation WQConfigurationField
-- (NSArray *)children { return nil; }
 - (NSString *)searchContext { return self.component; }
 - (NSString *)rowContext { return self.duplicateName ? self.component : nil; }
 
@@ -395,6 +407,14 @@ static WQConfigurationField *configurationField(NSArray<WQProtoField *> *members
     field.kind = wrapper.number == 1 ? @"Boolean" : wrapper.number == 2 ? @"Number" : @"String";
     field.text = value;
     field.initialText = value;
+    if (wrapper.number == 3) {
+        NSString *kind = nil;
+        __weak WQConfigurationField *weak = field;
+        field.children = embeddedConfigurationValue(value, &kind, ^BOOL(NSString *encoded) {
+            return [weak setEditedText:encoded];
+        });
+        if (kind) field.kind = kind;
+    }
     return field;
 }
 
@@ -446,12 +466,12 @@ static NSArray<id<WQEditableField>> *configurationFields(NSArray<WQProtoField *>
 
 @interface WQProductField : NSObject <WQEditableField>
 @property (nonatomic, copy) NSString *title, *kind, *text, *initialText;
+@property (nonatomic, copy) NSArray *children;
 @property (nonatomic, strong) WQProtoField *record;
 @property (nonatomic) WQProductEntry entry;
 @end
 
 @implementation WQProductField
-- (NSArray *)children { return nil; }
 - (BOOL)setEditedText:(NSString *)text
 {
     if (!self.record || !text || text.length > WQProtoBytes) return NO;
@@ -496,6 +516,14 @@ static WQProductField *productField(const uint8_t *b, NSUInteger n)
     field.title = key;
     field.kind = e.tag == 34 ? @"String" : e.tag == 16 ? @"Boolean" : @"Number";
     field.text = field.initialText = value;
+    if (e.tag == 34) {
+        NSString *kind = nil;
+        __weak WQProductField *weak = field;
+        field.children = embeddedConfigurationValue(value, &kind, ^BOOL(NSString *encoded) {
+            return [weak setEditedText:encoded];
+        });
+        if (kind) field.kind = kind;
+    }
     return field;
 }
 

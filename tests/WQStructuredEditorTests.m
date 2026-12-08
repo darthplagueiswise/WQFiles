@@ -319,6 +319,27 @@ static void testProductMap(void)
     assert(preview.recoveredPreview && preview.configurationFields.count == 5);
     assert(!preview.encodedData && ![preview.configurationFields[0] setEditedText:@"0"]);
     assert(detect(damaged, @"txt", NO, WQOpenHex) == WQOpenProtobuf);
+
+    // Product State's typed String row must expose and save the nested wire
+    // value through the original Base64 carrier and both Protobuf envelopes.
+    NSData *wire = Bytes(10, 12, 10, 6, 's','a','m','p','l','e', 18, 2, 24, 1);
+    NSMutableData *scalar = [NSMutableData data];
+    appendProperty(scalar, 34, [wire base64EncodedDataWithOptions:0]);
+    NSMutableData *nestedMap = [NSMutableData data];
+    appendMapEntry(nestedMap, @"feature", scalar);
+    [nestedMap appendData:metadata];
+    WQProtobuf *nestedDoc = [WQProtobuf documentWithData:nestedMap];
+    id<WQEditableField> feature = nestedDoc.configurationFields.firstObject;
+    id<WQEditableField> entry = feature.children.firstObject;
+    id<WQEditableField> number = entry.children.firstObject;
+    assert([feature.kind isEqual:@"Base64 Protobuf"] && [entry.title isEqual:@"sample"]);
+    assert([number.text isEqual:@"1"] && [nestedDoc.encodedData isEqual:nestedMap]);
+    assert([number setEditedText:@"128"]);
+    WQProtobuf *saved = [WQProtobuf documentWithData:nestedDoc.encodedData];
+    feature = saved.configurationFields.firstObject;
+    entry = feature.children.firstObject;
+    assert([[entry.children.firstObject text] isEqual:@"128"]);
+    assert([number setEditedText:@"1"] && [nestedDoc.encodedData isEqual:nestedMap]);
 }
 
 static void testExpandedRows(void)
