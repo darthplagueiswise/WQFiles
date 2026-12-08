@@ -111,7 +111,6 @@
     NSDictionary *_version;
     BOOL (^_apply)(NSData *);
     UISearchBar *_search;
-    NSMutableSet *_expanded;
     NSMutableArray<id<WQEditableField>> *_rows;
     NSMutableArray<NSNumber *> *_levels;
     UIBarButtonItem *_save, *_options;
@@ -121,8 +120,6 @@
     NSOperationQueue *_rowQueue;
     NSUInteger _rowGeneration;
     BOOL _refreshing, _selecting, _wireOnly;
-    NSMutableArray<id<WQEditableField>> *_jsonScope;
-    NSString *_rootFieldsTitle;
     WQProtobuf *_typeTarget;
 }
 
@@ -161,9 +158,6 @@
     [super viewDidLoad];
     _rows = [NSMutableArray array];
     _levels = [NSMutableArray array];
-    _expanded = [NSMutableSet set];
-    _jsonScope = [NSMutableArray array];
-    _rootFieldsTitle = [self.title copy];
     _rowQueue = [NSOperationQueue new];
     _rowQueue.maxConcurrentOperationCount = 1;
     self.tableView.estimatedRowHeight = 52;
@@ -178,7 +172,8 @@
     self.navigationItem.rightBarButtonItems = _readOnly ? @[find] : @[_save, find];
     [self updateOptions];
     __weak typeof(self) weakSelf = self;
-    if (_apply) [self updateJSONNavigation];
+    if (_apply) self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancel)];
     else self.navigationItem.backAction = [UIAction actionWithHandler:^(UIAction *__unused a) {
         [weakSelf confirmLeaveThen:^{ [weakSelf.navigationController popViewControllerAnimated:YES]; }];
     }];
@@ -328,7 +323,6 @@
                 self->_status = @"The type definitions are invalid or incompatible with this message.";
             } else {
                 self->_status = nil;
-                [self->_expanded removeAllObjects];
                 [self updateOptions];
             }
             [self refresh];
@@ -353,6 +347,12 @@
         }];
 }
 
+- (void)cancel
+{
+    __weak typeof(self) weak = self;
+    [self confirmLeaveThen:^{ [weak close]; }];
+}
+
 - (void)find
 {
     if (_saving) return;
@@ -367,8 +367,8 @@
     ++_rowGeneration;
     _cursor = [WQRowCursor new];
     _cursor.query = [_search.text copy] ?: @"";
-    _cursor.expanded = [_expanded copy];
     _cursor.stack = [NSMutableArray array];
+    _cursor.pageSize = MAX((NSUInteger)300, _rows.count);
     // Build the first frame on the worker as document.fields may decode a root.
     [self loadPage:YES];
 }
@@ -378,10 +378,9 @@
     _refreshing = YES;
     _save.enabled = NO;
     WQRowCursor *cursor = _cursor;
+    if (!first) cursor.pageSize = 300;
     id<WQFieldDocument> doc = _document;
-    id<WQEditableField> scope = _jsonScope.lastObject;
     NSArray *flatProperties = _wireOnly ? nil : self.protobufDocument.configurationFields;
-    if (flatProperties) cursor.pageSize = NSUIntegerMax;
     __weak typeof(self) weakSelf = self;
     NSBlockOperation *op = [NSBlockOperation new];
     __weak NSBlockOperation *weakOp = op;
@@ -390,7 +389,7 @@
         if (!running || running.cancelled) return;
         if (first) {
             WQWalkFrame *root = [WQWalkFrame new];
-            root.items = scope ? scope.children : (flatProperties ?: doc.fields);
+            root.items = flatProperties ?: doc.fields;
             [cursor.stack addObject:root];
         }
         NSMutableArray *rows = [NSMutableArray array], *levels = [NSMutableArray array];
@@ -415,8 +414,6 @@
 {
     return (NSInteger)_rows.count + (_more ? 1 : 0);
 }
-- (BOOL)isJSONEditor { return (_path && _format == WQStructuredJSON) || [_document isKindOfClass:WQJSONDocument.class]; }
-
 - (void)updateEmptyState
 {
     if (_rows.count || _more) { self.tableView.backgroundView = nil; return; }
@@ -441,28 +438,6 @@
     (void)tableView;
     (void)section;
     return _rows.count ? _status : nil;
-}
-
-- (void)updateJSONNavigation
-{
-    id<WQEditableField> node = _jsonScope.lastObject;
-    self.title = node ? node.title : _rootFieldsTitle;
-    if (_jsonScope.count) {
-        self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"chevron.left"]
-            style:UIBarButtonItemStylePlain target:self action:@selector(goToParentField)];
-        self.navigationItem.leftBarButtonItem.accessibilityLabel = @"Parent Group";
-    } else if (_apply) {
-        self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(close)];
-    } else self.navigationItem.leftBarButtonItem = nil;
-}
-
-- (void)goToParentField
-{
-    if (_saving || !_jsonScope.count) return;
-    [_jsonScope removeLastObject];
-    _search.text = @"";
-    [self updateJSONNavigation];
-    [self refresh];
 }
 
 static BOOL WQFieldIsBoolean(id<WQEditableField> field)
@@ -499,8 +474,9 @@ static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BO
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     if ((NSUInteger)path.row >= _rows.count) {
         UIListContentConfiguration *more = [UIListContentConfiguration cellConfiguration];
-        more.text = @"Show more";
+        more.text = WQLocalized(@"Loading…");
         cell.contentConfiguration = more; cell.indentationLevel = 0; cell.accessoryType = UITableViewCellAccessoryNone;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
         return cell;
     }
     id<WQEditableField> f = _rows[(NSUInteger)path.row];
@@ -515,7 +491,8 @@ static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BO
     cell.contentConfiguration = content;
     cell.indentationWidth = 12;
     cell.indentationLevel = MIN(6, _levels[(NSUInteger)path.row].integerValue);
-    cell.accessoryType = children ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
+    cell.accessoryType = UITableViewCellAccessoryNone;
+    if (children) cell.selectionStyle = UITableViewCellSelectionStyleNone;
     if (boolean) {
         UISwitch *toggle = WQPlistRowToggle(f.title, [f.text isEqual:@"true"], !_readOnly && !_saving && !_refreshing);
         __weak typeof(self) weak = self;
@@ -543,44 +520,39 @@ static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BO
     if (_search.text.length) [self refresh];
 }
 
+- (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)path
+{
+    if (_more && !_refreshing && !_saving && !_selecting && (NSUInteger)path.row >= _rows.count)
+        [self loadPage:NO];
+}
+
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path
 {
     [tableView deselectRowAtIndexPath:path animated:YES];
     if (_saving || _refreshing || _selecting) return;
-    if ((NSUInteger)path.row >= _rows.count) { [self loadPage:NO]; return; }
-    [_search resignFirstResponder];
+    if ((NSUInteger)path.row >= _rows.count) return;
     id<WQEditableField> field = _rows[(NSUInteger)path.row];
+    if (field.children || WQFieldIsBoolean(field)) return;
+    [_search resignFirstResponder];
     _selecting = YES;
     _save.enabled = NO;
     NSUInteger generation = _rowGeneration;
     __weak typeof(self) weak = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        BOOL group = field.children != nil;
-        NSMutableArray *pages = group ? nil : WQTextPages(field.text ?: @"", 8192);
+        NSMutableArray *pages = WQTextPages(field.text ?: @"", 8192);
         dispatch_async(dispatch_get_main_queue(), ^{
             WQFieldsController *owner = weak;
             if (!owner) return;
             owner->_selecting = NO;
             if (generation != owner->_rowGeneration || !owner.view.window || owner.presentedViewController) return;
             owner->_save.enabled = owner->_dirty && !owner->_readOnly;
-            [owner openField:field group:group pages:pages];
+            [owner openField:field pages:pages];
         });
     });
 }
 
-- (void)openField:(id<WQEditableField>)field group:(BOOL)group pages:(NSMutableArray *)pages
+- (void)openField:(id<WQEditableField>)field pages:(NSMutableArray *)pages
 {
-    if (group) {
-        if ([self isJSONEditor]) {
-            [_jsonScope addObject:field];
-            [self updateJSONNavigation];
-        } else if ([_expanded containsObject:field]) [_expanded removeObject:field];
-        else [_expanded addObject:field];
-        _search.text = @"";
-        [self refresh];
-        return;
-    }
-    if (WQFieldIsBoolean(field)) return;
     WQFieldValueController *editor = [WQFieldValueController new];
     editor.field = field;
     editor.pages = pages;

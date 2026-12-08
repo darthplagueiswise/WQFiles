@@ -14,7 +14,7 @@
             id<WQEditableField> field = frame.items[frame.next++];
             NSUInteger level = self.stack.count - 1;
             BOOL searching = self.query.length > 0;
-            BOOL matched = !searching || WQPTextMatches(field.title, self.query) || WQPTextMatches(field.text, self.query);
+            BOOL matched = !searching || frame.matchesSubtree || WQPTextMatches(field.title, self.query) || WQPTextMatches(field.text, self.query);
             if (searching && !matched && [field respondsToSelector:@selector(searchContext)])
                 matched = WQPTextMatches([field searchContext], self.query);
             if (matched) {
@@ -28,13 +28,12 @@
                 }
                 [rows addObject:field]; [levels addObject:@(level)];
             }
-            if (searching || [self.expanded containsObject:field]) {
-                NSArray *children = field.children;
-                if (children.count) {
-                    WQWalkFrame *child = [WQWalkFrame new];
-                    child.items = children; child.parent = field; child.parentShown = matched;
-                    [self.stack addObject:child];
-                }
+            NSArray *children = field.children;
+            if (children.count) {
+                WQWalkFrame *child = [WQWalkFrame new];
+                child.items = children; child.parent = field; child.parentShown = matched;
+                child.matchesSubtree = searching && matched;
+                [self.stack addObject:child];
             }
         }
     }

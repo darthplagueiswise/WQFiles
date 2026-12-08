@@ -256,6 +256,43 @@ static void testProductMap(void)
     assert(detect(damaged, @"txt", NO, WQOpenHex) == WQOpenProtobuf);
 }
 
+static void testExpandedRows(void)
+{
+    NSData *source = [@"{\"settings\":{\"enabled\":false,\"items\":[1,2]},\"tail\":9}"
+        dataUsingEncoding:NSUTF8StringEncoding];
+    WQJSONDocument *doc = [WQJSONDocument documentWithData:source];
+    WQWalkFrame *root = [WQWalkFrame new];
+    root.items = doc.fields;
+    WQRowCursor *cursor = [WQRowCursor new];
+    cursor.stack = [NSMutableArray arrayWithObject:root];
+    cursor.pageSize = 3;
+    NSMutableArray<id<WQEditableField>> *rows = [NSMutableArray array];
+    NSMutableArray *levels = [NSMutableArray array];
+    NSOperation *op = [NSOperation new];
+    [cursor readPage:rows levels:levels operation:op];
+    assert(([[rows valueForKey:@"title"] isEqual:@[@"settings", @"enabled", @"items"]]));
+    assert(([levels isEqual:@[@0, @1, @1]]) && cursor.stack.count);
+    assert([rows[1] setEditedText:@"true"]);
+    [rows removeAllObjects];
+    [levels removeAllObjects];
+    [cursor readPage:rows levels:levels operation:op];
+    assert(([[rows valueForKey:@"title"] isEqual:@[@"[0]", @"[1]", @"tail"]]));
+    assert(([levels isEqual:@[@2, @2, @0]]) && !cursor.stack.count);
+
+    root = [WQWalkFrame new];
+    root.items = doc.fields;
+    cursor.stack = [NSMutableArray arrayWithObject:root];
+    cursor.query = @"enabled";
+    [rows removeAllObjects];
+    [levels removeAllObjects];
+    [cursor readPage:rows levels:levels operation:op];
+    assert(([[rows valueForKey:@"title"] isEqual:@[@"settings", @"enabled"]]));
+    assert([rows[1].text isEqual:@"true"]);
+    NSData *expected = [@"{\"settings\":{\"enabled\":true,\"items\":[1,2]},\"tail\":9}"
+        dataUsingEncoding:NSUTF8StringEncoding];
+    assert([doc.encodedData isEqual:expected]);
+}
+
 static void testSettingsRecords(void)
 {
     NSData *bytes = Bytes(10,10,10,2,10,0,16,6,26,2,16,0,
@@ -386,6 +423,7 @@ int main(int argc, const char **argv)
         testProtobufTypeDefinitions();
         testConfigurationPresentation();
         testProductMap();
+        testExpandedRows();
         testSettingsRecords();
         testWebKitCache();
         testReadOnlyInspectors();
