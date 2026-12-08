@@ -746,8 +746,7 @@
 "Restore Backup…" = "Przywróć kopię zapasową…";
 "Show Item Counts" = "Pokaż liczbę elementów";
 "There is no complete backup of %@ to restore." = "Brak kompletnej kopii zapasowej %@ do przywrócenia.";
-"This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "Spowoduje to trwałe usunięcie kompletnych kopii zapasowych (%lu) i całej ich zawartości. Tej czynności nie można cofnąć.";
-"This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "Spowoduje to trwałe usunięcie kompletnych kopii zapasowych (%lu) i całej ich zawartości. Tej czynności nie można cofnąć.";
+"Selected: %lu. This permanently removes the selection and all its contents. It cannot be undone." = "Wybrano: %lu. Wybrane elementy wraz z całą zawartością zostaną trwale usunięte. Tej czynności nie można cofnąć.";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "Włącz Zezwalaj na usuwanie na ekranie startowym WQ Files, aby usuwać lub czyścić.";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
@@ -1151,8 +1150,10 @@
 "\n\nThis data holds no %@ folder. Restoring it leaves the app's %@ as it is." = "\n\nTe dane nie zawierają folderu %@. Przywrócenie ich pozostawi %@ aplikacji bez zmian.";
 "The connection is not encrypted: others on the same network can read the password and the files. Share only on a network you trust." = "Połączenie nie jest szyfrowane: inni w tej samej sieci mogą odczytać hasło i pliki. Udostępniaj tylko w sieci, której ufasz.";
 "Allow Shortcuts to Change Files" = "Zezwalaj Skrótom na zmienianie plików";
+"Allow Shortcuts to Read Files" = "Zezwalaj Skrótom na odczyt plików";
+"Shortcuts may not read files. Turn on Allow Shortcuts to Read Files in the settings of WQ Files." = "Skróty nie mogą odczytywać plików. Włącz „Zezwalaj Skrótom na odczyt plików” w ustawieniach WQ Files.";
 "Shortcuts may not change files. Turn on Allow Shortcuts to Change Files in the settings of WQ Files." = "Skróty nie mogą zmieniać plików. Włącz „Zezwalaj Skrótom na zmienianie plików” w ustawieniach WQ Files.";
-"Allow Shortcuts to Change Files: WQ Files adds actions to the Shortcuts app. Listing a folder and getting a file always work. When on, shortcuts and automations can also copy, move, rename, save and delete files, clean an app's caches and back up an app, without asking each time. Deleting and cleaning also need Allow Deleting." = "Zezwalaj Skrótom na zmienianie plików: WQ Files dodaje czynności do aplikacji Skróty. Wyświetlanie zawartości folderu i pobieranie pliku działają zawsze. Po włączeniu skróty i automatyzacje mogą też kopiować, przenosić, zmieniać nazwy, zapisywać i usuwać pliki, czyścić pamięć podręczną aplikacji oraz tworzyć kopię zapasową aplikacji, bez pytania za każdym razem. Usuwanie i czyszczenie wymagają też opcji „Zezwalaj na usuwanie”.";
+"Allow Shortcuts to Read Files and to Change Files: WQ Files adds actions to the Shortcuts app. They run without opening WQ Files and without asking. Read Files lets shortcuts and automations list folders and backups and get files from any app's data. Change Files lets them copy, move, rename, save and delete files, clean an app's caches, and back up and restore apps; deleting and cleaning also need Allow Deleting. Turn them on only if you run shortcuts you trust: a shortcut that can read files can also send them anywhere." = "Zezwalaj Skrótom na odczyt i zmienianie plików: WQ Files dodaje czynności do aplikacji Skróty. Działają bez otwierania WQ Files i bez pytania. Odczyt pozwala skrótom i automatyzacjom wyświetlać zawartość folderów i listę kopii zapasowych oraz pobierać pliki z danych dowolnej aplikacji. Zmienianie pozwala kopiować, przenosić, zmieniać nazwy, zapisywać i usuwać pliki, czyścić pamięć podręczną aplikacji oraz tworzyć i przywracać kopie zapasowe aplikacji; usuwanie i czyszczenie wymagają też „Zezwalaj na usuwanie”. Włączaj je tylko, jeśli uruchamiasz zaufane skróty: skrót, który może odczytywać pliki, może je też wysłać gdziekolwiek.";
 "Choose a ZIP or Apps Manager .adbk file, or a folder that holds Documents or Library." = "Wybierz plik ZIP lub .adbk z Apps Manager albo folder zawierający Documents lub Library.";
 "No app with this identifier was found. Use Copy Bundle ID in Apps or Cache Cleaner to get it." = "Nie znaleziono aplikacji o tym identyfikatorze. Użyj „Kopiuj Bundle ID” na ekranie „Aplikacje” lub „Czyszczenie pamięci podręcznej”, aby go uzyskać.";
 "This folder can't be moved or renamed: it holds an app's or the system's data." = "Tego folderu nie można przenieść ani zmienić jego nazwy: zawiera dane aplikacji lub systemu.";
@@ -1224,6 +1225,67 @@
 "%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ ciągle zmieniała swoje pliki, więc WQ Files nie mógł utworzyć czystej kopii bieżących danych przed przywróceniem. Nic nie zostało zmienione.\n\nZamknij aplikację (przesuń w górę w przełączniku aplikacji), odczekaj chwilę i spróbuj ponownie. Albo przywróć mimo to: kopia bieżących danych zostanie wtedy wykonana w takim stanie, w jakim są, a pliki zapisywane w tym momencie mogą być w niej niekompletne. Ta kopia jest potrzebna tylko do odtworzenia bieżących danych.";
 "The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "Pliki w App Group %@ ciągle się zmieniały, więc WQ Files nie mógł utworzyć czystej kopii bieżących danych przed przywróceniem. Nic nie zostało zmienione.\n\nZamknij wszystkie aplikacje używające tej grupy i spróbuj ponownie. Albo przywróć mimo to: kopia bieżących danych zostanie wtedy wykonana w takim stanie, w jakim są, a pliki zapisywane w tym momencie mogą być w niej niekompletne. Ta kopia jest potrzebna tylko do odtworzenia bieżących danych.";
 " (taken while the app was writing)" = " (utworzona, gdy aplikacja zapisywała)";
+
+/* Shortcuts action titles, descriptions, parameters, and summaries. */
+"App" = "Aplikacja";
+"App or App Group" = "Aplikacja lub grupa aplikacji";
+"Back Up App Data" = "Utwórz kopię zapasową danych aplikacji";
+"Back Up App Group" = "Utwórz kopię zapasową grupy aplikacji";
+"Back up ${bundleID}" = "Utwórz kopię zapasową danych aplikacji: ${bundleID}";
+"Back up the App Group ${groupID}" = "Utwórz kopię zapasową grupy aplikacji: ${groupID}";
+"Backs up an App Group's folder like Apps → App Groups… → Back Up Data, and gives the backup's folder. Some apps keep most of their data in a group. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Tworzy kopię folderu grupy aplikacji i zwraca folder kopii. Niektóre aplikacje przechowują większość danych w grupie. Wymaga włączenia opcji „Zezwalaj Skrótom na zmienianie plików” w ustawieniach WQ Files.";
+"Backs up an app's Documents and Library like Apps → Back Up, and gives the backup's folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Tworzy kopię folderów Documents i Library aplikacji oraz zwraca folder kopii. Wymaga włączenia opcji „Zezwalaj Skrótom na zmienianie plików” w ustawieniach WQ Files.";
+"Backup" = "Kopia zapasowa";
+"Clean App Caches" = "Wyczyść pamięć podręczną aplikacji";
+"Clean the caches of ${bundleID}" = "Wyczyść pamięć podręczną aplikacji: ${bundleID}";
+"Clears Library/Caches and tmp of one app, like the Cache Cleaner, and gives the number of bytes freed. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "Czyści Library/Caches i tmp jednej aplikacji oraz zwraca liczbę zwolnionych bajtów. Wymaga włączenia opcji „Zezwalaj Skrótom na zmienianie plików” i „Zezwalaj na usuwanie” w ustawieniach WQ Files.";
+"Copies a file or folder into another folder, also between apps. A name that is taken is kept and the copy gets a number. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "Kopiuje plik lub folder, także między aplikacjami. Jeśli nazwa jest zajęta, zachowuje istniejący element i numeruje kopię. Wymaga włączenia opcji „Zezwalaj Skrótom na odczyt plików + Zezwalaj Skrótom na zmienianie plików” w ustawieniach WQ Files.";
+"Copy ${path} to ${folder}" = "Kopiuj: ${path} → ${folder}";
+"Copy File or Folder" = "Skopiuj plik lub folder";
+"Delete ${path}" = "Usuń: ${path}";
+"Delete File or Folder" = "Usuń plik lub folder";
+"Deletes a file or a folder with everything in it. Files are kept in WQ Files' Recently Deleted first. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "Usuwa plik lub folder z całą zawartością. Pliki trafiają najpierw do sekcji „Ostatnio usunięte” w WQ Files. Wymaga włączenia opcji „Zezwalaj Skrótom na zmienianie plików” i „Zezwalaj na usuwanie” w ustawieniach WQ Files.";
+"Get ${path}" = "Pobierz plik: ${path}";
+"Get File" = "Pobierz plik";
+"Gives a file from any app's container to the next action. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "Przekazuje plik z kontenera aplikacji do następnej czynności. Wymaga włączenia opcji „Zezwalaj Skrótom na odczyt plików” w ustawieniach WQ Files.";
+"Gives a file or folder a new name. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Nadaje plikowi lub folderowi nową nazwę. Wymaga włączenia opcji „Zezwalaj Skrótom na zmienianie plików” w ustawieniach WQ Files.";
+"Gives the folders of the backups WQ Files holds for an app or an App Group, newest first. Nothing is changed. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "Zwraca foldery kopii aplikacji lub grupy, od najnowszego. Niczego nie zmienia. Wymaga włączenia opcji „Zezwalaj Skrótom na odczyt plików” w ustawieniach WQ Files.";
+"Gives the paths of everything in a folder, in any app's container. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "Zwraca ścieżki wszystkich elementów w folderze wewnątrz kontenera aplikacji. Wymaga włączenia opcji „Zezwalaj Skrótom na odczyt plików” w ustawieniach WQ Files.";
+"In Folder" = "W folderze";
+"Item" = "Element";
+"Leave empty to keep the file's name." = "Pozostaw puste, aby zachować nazwę pliku.";
+"List ${folder}" = "Wyświetl zawartość folderu: ${folder}";
+"List App Backups" = "Wyświetl kopie zapasowe aplikacji";
+"List Folder" = "Wyświetl zawartość folderu";
+"List the backups of ${identifier}" = "Wyświetl kopie zapasowe aplikacji: ${identifier}";
+"Makes a folder inside a folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Tworzy folder wewnątrz innego folderu. Wymaga włączenia opcji „Zezwalaj Skrótom na zmienianie plików” w ustawieniach WQ Files.";
+"Move ${path} to ${folder}" = "Przenieś: ${path} → ${folder}";
+"Move File or Folder" = "Przenieś plik lub folder";
+"Moves a file or folder into another folder. Nothing is replaced: if the name is taken there, the move is refused. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "Przenosi plik lub folder. Jeśli nazwa jest już używana w folderze docelowym, przeniesienie zostaje odrzucone. Wymaga włączenia opcji „Zezwalaj Skrótom na odczyt plików + Zezwalaj Skrótom na zmienianie plików” w ustawieniach WQ Files.";
+"New Name" = "Nowa nazwa";
+"New folder ${name} in ${folder}" = "Nowy folder: ${name} → ${folder}";
+"Rename ${path} to ${name}" = "Zmień nazwę: ${path} → ${name}";
+"Rename File or Folder" = "Zmień nazwę pliku lub folderu";
+"Replace Existing" = "Zastąp istniejący plik";
+"Replaces the data of an app or App Group with one of its WQ Files backups, like Restore in Apps, and gives the data folder. It does not ask: the current data is backed up first and put back if anything fails. Close the app first. A backup that is unverified or was changed after it was made is refused. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Bez potwierdzenia zastępuje dane aplikacji lub grupy kopią WQ Files i zwraca folder danych. Najpierw zamknij aplikację. Bieżące dane są wcześniej kopiowane i przywracane w razie błędu. Kopie niezweryfikowane lub zmienione są odrzucane. Wymaga włączenia opcji „Zezwalaj Skrótom na zmienianie plików” w ustawieniach WQ Files.";
+"Restore App Backup" = "Przywróć kopię zapasową aplikacji";
+"Restore the backup ${backup}" = "Przywróć: ${backup}";
+"Save ${file} in ${folder}" = "Zachowaj: ${file} → ${folder}";
+"Save File" = "Zapisz plik";
+"Saves a file into a folder of any app's container. Without Replace, a file of the same name is kept and the new one gets a number. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Zapisuje plik w kontenerze aplikacji. Gdy zastępowanie jest wyłączone, zachowuje istniejący plik i dodaje numer do nowego. Wymaga włączenia opcji „Zezwalaj Skrótom na zmienianie plików” w ustawieniach WQ Files.";
+"The app's bundle identifier or the group's identifier, for example com.example.app or group.com.example.app." = "Identyfikator pakietu aplikacji lub grupy, np. com.example.app lub group.com.example.app.";
+"The app's bundle identifier, for example com.example.app." = "Identyfikator pakietu aplikacji, np. com.example.app.";
+"The backup's folder, as List App Backups or Back Up App Data gives it." = "Folder kopii zwracany przez akcję „Wyświetl kopie zapasowe aplikacji” lub „Utwórz kopię zapasową danych aplikacji”.";
+"The file from before is kept in WQ Files' Backups." = "Poprzedni plik pozostanie w kopiach zapasowych WQ Files.";
+"The full path of the file or folder." = "Pełna ścieżka pliku lub folderu.";
+"The full path of the file." = "Pełna ścieżka pliku.";
+"The full path of the folder to copy into." = "Pełna ścieżka folderu.";
+"The full path of the folder to make it in." = "Pełna ścieżka folderu.";
+"The full path of the folder to move into." = "Pełna ścieżka folderu.";
+"The full path of the folder to save into." = "Pełna ścieżka folderu.";
+"The full path of the folder." = "Pełna ścieżka folderu.";
+"The group's identifier, for example group.com.example.app." = "Identyfikator grupy, np. group.com.example.app.";
+"To Folder" = "Folder docelowy";
 
 /* GPS language selection */
 "Use GPS for Language" = "Używaj GPS do wyboru języka";

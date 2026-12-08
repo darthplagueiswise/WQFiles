@@ -1,5 +1,5 @@
 # Container audit implementation
-This branch includes the stable upstream WQFiles v0.9.40 (build 122). The WQFiles editor opens formats from byte evidence rather than assuming the extension is correct. The sample backups are not committed; only synthetic fixtures are used in CI.
+This branch includes the stable upstream WQFiles v0.9.50 (build 124). The WQFiles editor opens formats from byte evidence rather than assuming the extension is correct. The sample backups are not committed; only synthetic fixtures are used in CI.
 
 | Item | Implementation | Limits |
 |---|---|---|

@@ -664,11 +664,19 @@ static NSString *wq_make_backup_tolerating(NSString *bundleID, NSString *contain
     static const NSUInteger kAttempts = 3;
     NSMutableDictionary<NSString *, NSDictionary *> *changedState = nil;
     BOOL takenWhileChanging = NO;
-    for (NSUInteger attempt = 1; attempt <= kAttempts + (tolerant ? 1 : 0); attempt++) {
+    // The user already saw three strict attempts fail before agreeing to a
+    // tolerant copy: one more strict try, then the copy as it comes.
+    const NSUInteger strictAttempts = tolerant ? 1 : kAttempts;
+    for (NSUInteger attempt = 1; attempt <= strictAttempts + (tolerant ? 1 : 0); attempt++) {
         BOOL changed = NO;
         // The pass after the last strict attempt takes the copy as it comes.
-        BOOL lenient = attempt > kAttempts;
+        BOOL lenient = attempt > strictAttempts;
         ok = YES;
+        // A part the app created since the last attempt belongs to this one:
+        // with the first listing it was skipped and then counted as a change
+        // in every attempt.
+        NSArray<NSString *> *listedNow = attempt > 1 ? wq_list(container, NULL) : nil;
+        if (listedNow) top = listedNow;
         if (error) *error = nil;
         [parts removeAllObjects]; [partHashes removeAllObjects];
         [partListings removeAllObjects]; [omittedSpecial removeAllObjects];
@@ -740,11 +748,11 @@ static NSString *wq_make_backup_tolerating(NSString *bundleID, NSString *contain
             }
         }
         changedState = now;
-        if (attempt < kAttempts) {
+        if (attempt < strictAttempts) {
             wq_log(@"app backup %@: the data changed during the copy (attempt %lu of %lu); trying again",
-                   bundleID, (unsigned long)attempt, (unsigned long)kAttempts);
+                   bundleID, (unsigned long)attempt, (unsigned long)strictAttempts);
             [NSThread sleepForTimeInterval:2.0 * attempt];
-        } else if (attempt == kAttempts) {
+        } else if (attempt == strictAttempts) {
             if (tolerant) continue;   // one lenient pass follows
             if (keptChanging) *keptChanging = YES;
             if (error) *error = WQLocalized(@"The app kept changing its files while they were copied. Close it (swipe it away in the app switcher), wait a moment and try again");
@@ -2401,8 +2409,41 @@ static void wq_import_discard_copy(NSURL *url)
     [self presentViewController:alert animated:YES completion:nil];
 }
 
+// Puts the verified tree `src` in place of the live part `dst`.
+// Strict (the normal case): `dst` must be empty after the purge and equal to
+// `src` in shape after the copy. `lenient`: the user confirmed a restore
+// although the app keeps writing, so the part can't be expected to hold still.
+// What the app creates meanwhile stays, what can't be removed stays, and every
+// item of `src` is put in place over anything of the same name. Refusing here
+// would leave the part purged with nothing to fill it.
+static BOOL wq_install_part(NSString *src, NSString *dst, BOOL lenient, NSString **error)
+{
+    unsigned long long ignored = 0;
+    if (!lenient) return wq_purge_and_verify(dst, &ignored, error) && wq_copy_part_and_verify(src, dst, NULL, error);
+    if (!wq_purge_contents_keeping_metadata(dst, &ignored))
+        wq_log(@"restore: some items in %@ could not be removed; continuing (the app is writing)", dst);
+    if (!wq_copy_contents(src, dst, error)) return NO;
+    NSUInteger total = 0;
+    NSArray<NSString *> *differences = WQAppsSupportTreeShapeDifferences(src, dst, 10, &total);
+    if (total) {
+        wq_log(@"restore: %@ differs from the backup in %lu item(s) right after the copy (the app is writing):", dst, (unsigned long)total);
+        for (NSString *line in differences) wq_log(@"  %@", line);
+    }
+    return YES;
+}
+
+// Empties a live part the backup doesn't hold; see wq_install_part for `lenient`.
+static BOOL wq_empty_part(NSString *dst, BOOL lenient, NSString **error)
+{
+    unsigned long long ignored = 0;
+    if (!lenient) return wq_purge_and_verify(dst, &ignored, error);
+    if (!wq_purge_contents_keeping_metadata(dst, &ignored))
+        wq_log(@"restore: some items in %@ could not be removed; continuing (the app is writing)", dst);
+    return YES;
+}
+
 // Replaces one part (Documents/Library) of the container with `src`.
-static BOOL wq_replace_part(NSString *src, NSString *dst, NSString **error)
+static BOOL wq_replace_part(NSString *src, NSString *dst, BOOL lenient, NSString **error)
 {
     // Stage the source before purging the live destination. If a named safety
     // part disappears or becomes unreadable, no live data may be purged first.
@@ -2413,12 +2454,17 @@ static BOOL wq_replace_part(NSString *src, NSString *dst, NSString **error)
         [NSFileManager.defaultManager removeItemAtPath:staging error:nil];
         return NO;
     }
-    unsigned long long ignored = 0;
-    BOOL ok = wq_purge_and_verify(dst, &ignored, error);
-    if (ok) {
-        ok = wq_copy_part_and_verify(staging, dst, NULL, error);
-        if (!ok && error && !*error) *error = [NSString stringWithFormat:@"Could not restore %@", dst.lastPathComponent];
+    BOOL ok = wq_install_part(staging, dst, NO, error);
+    if (!ok && lenient) {
+        // The copy this comes from was taken while the app was writing, with
+        // the user's consent: the app is probably still writing now, and
+        // giving up here leaves the part purged or half filled.
+        wq_log(@"restore: putting %@ back strictly failed (%@); trying again without requiring it to hold still",
+               dst.lastPathComponent, error && *error ? *error : @"no reason");
+        if (error) *error = nil;
+        ok = wq_install_part(staging, dst, YES, error);
     }
+    if (!ok && error && !*error) *error = [NSString stringWithFormat:@"Could not restore %@", dst.lastPathComponent];
     [NSFileManager.defaultManager removeItemAtPath:staging error:nil];
     return ok;
 }
@@ -2664,7 +2710,8 @@ static NSDictionary<NSString *, NSArray<NSString *> *> *wq_compare_backup_with_l
                                                                                     NSString **error)
 {
     NSArray<NSString *> *parts = nil;
-    if (!wq_validate_backup(backup, bundleID, YES, &parts, NULL, NULL, error)) return nil;
+    NSDictionary *manifest = nil;
+    if (!wq_validate_backup(backup, bundleID, YES, &parts, &manifest, NULL, error)) return nil;
     wq_grant(container);
     if (!wq_list(container, NULL)) {
         if (error) *error = WQLocalized(@"WQ Files has no access to the current data right now. Try again.");
@@ -2705,6 +2752,25 @@ static NSDictionary<NSString *, NSArray<NSString *> *> *wq_compare_backup_with_l
             for (NSString *relative in diff[kind])
                 [all[kind] addObject:group ? relative : [part stringByAppendingPathComponent:relative]];
     }
+    // A part the backup doesn't hold: unless the backup was imported, the
+    // restore empties it, so everything in it now is "new" (and would go).
+    if (WQAppsSupportRestorePurgesMissingPart(manifest[@"Reason"])) {
+        for (NSString *part in WQAppsSupportBackupParts(bundleID)) {
+            if ([parts containsObject:part]) continue;
+            NSString *live = wq_part_path(container, part);
+            struct stat st;
+            if (!wq_stat(live, &st)) continue;   // the app has none now either
+            NSDictionary<NSString *, NSArray<NSString *> *> *diff = WQAppsSupportCompareListingWithTree(@{}, live, nil, ^(NSUInteger done, NSUInteger total) {
+                if (progress) progress(part, done, total);
+            });
+            if (!diff) {
+                if (error) *error = WQLocalizedFormat(@"Cannot access %@", part);
+                return nil;
+            }
+            for (NSString *relative in diff[@"new"])
+                [all[@"new"] addObject:group ? relative : [part stringByAppendingPathComponent:relative]];
+        }
+    }
     wq_log(@"compare %@ with backup %@: %lu changed, %lu new, %lu deleted, %lu unreadable", bundleID, backup.lastPathComponent,
            (unsigned long)all[@"changed"].count, (unsigned long)all[@"new"].count,
            (unsigned long)all[@"deleted"].count, (unsigned long)all[@"unreadable"].count);
@@ -2726,6 +2792,9 @@ static BOOL wq_rollback_safety(NSString *container, NSString *bundleID, NSString
         !wq_validate_backup(safety, bundleID, NO, &parts, &safetyManifest, NULL, error) ||
         !wq_validate_backup_hashes(safety, parts, safetyManifest, error)) return NO;
     BOOL ok = YES;
+    // A copy taken while the app was writing: the same app can't be expected
+    // to hold still while its data is put back.
+    BOOL lenient = [safetyManifest[kBackupTakenWhileChanging] isEqual:@YES];
     for (NSString *part in WQAppsSupportBackupParts(bundleID)) {
         NSString *saved = [safety stringByAppendingPathComponent:part];
         NSString *dst = wq_part_path(container, part);
@@ -2734,12 +2803,12 @@ static BOOL wq_rollback_safety(NSString *container, NSString *bundleID, NSString
             break;
         }
         if ([parts containsObject:part]) {
-            if (!wq_replace_part(saved, dst, error)) ok = NO;
-        } else {
-            unsigned long long ignored = 0;
-            if (!wq_purge_and_verify(dst, &ignored, error)) {
-                ok = NO;
-            }
+            if (!wq_replace_part(saved, dst, lenient, error)) ok = NO;
+        } else if (!wq_empty_part(dst, NO, error)) {
+            // Strict first, as above; a part the copy doesn't hold was absent
+            // (or appeared mid-copy) and is emptied as far as it goes.
+            if (lenient) { if (error) *error = nil; ok = wq_empty_part(dst, YES, error); }
+            else ok = NO;
         }
         if (!ok) break;
     }
@@ -2964,17 +3033,21 @@ static void wq_restore_backup(WQAppItem *app, NSString *backup, NSDictionary<NSS
             break;
         }
         if ([restorePlan[part] boolValue]) {
-            unsigned long long ignored = 0;
-            if (!wq_purge_and_verify(dst, &ignored, &error) ||
-                !wq_copy_part_and_verify(src, dst, NULL, &error)) { ok = NO; break; }
+            // With the user's consent to restore while the app writes, a part
+            // that doesn't hold still is not a failure (see wq_install_part).
+            BOOL installed = wq_install_part(src, dst, NO, &error);
+            if (!installed && tolerateChanging) {
+                wq_log(@"restore %@: %@ did not hold still (%@); installing the backup over it", app.bundleID, part, error ?: @"no reason");
+                error = nil;
+                installed = wq_install_part(src, dst, YES, &error);
+            }
+            if (!installed) { ok = NO; break; }
         } else if (!purgeMissing) {
             wq_log(@"restore %@: the imported backup holds no %@; the app's %@ is left as it is", app.bundleID, part, part);
-        } else {
-            unsigned long long ignored = 0;
-            if (!wq_purge_and_verify(dst, &ignored, &error)) {
-                ok = NO;
-                break;
-            }
+        } else if (!wq_empty_part(dst, NO, &error)) {
+            if (!tolerateChanging) { ok = NO; break; }
+            error = nil;
+            (void)wq_empty_part(dst, YES, &error);
         }
     }
     [fm removeItemAtPath:staging error:nil];

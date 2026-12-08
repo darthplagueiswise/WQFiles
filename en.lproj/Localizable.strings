@@ -746,8 +746,7 @@
 "Restore Backup…" = "Restore Backup…";
 "Show Item Counts" = "Show Item Counts";
 "There is no complete backup of %@ to restore." = "There is no complete backup of %@ to restore.";
-"This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "This permanently removes %lu complete backup and everything inside it. It cannot be undone.";
-"This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "This permanently removes %lu complete backups and everything inside them. It cannot be undone.";
+"Selected: %lu. This permanently removes the selection and all its contents. It cannot be undone." = "Selected: %lu. This permanently removes the selection and all its contents. It cannot be undone.";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean.";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
@@ -1151,8 +1150,10 @@
 "\n\nThis data holds no %@ folder. Restoring it leaves the app's %@ as it is." = "\n\nThis data holds no %@ folder. Restoring it leaves the app's %@ as it is.";
 "The connection is not encrypted: others on the same network can read the password and the files. Share only on a network you trust." = "The connection is not encrypted: others on the same network can read the password and the files. Share only on a network you trust.";
 "Allow Shortcuts to Change Files" = "Allow Shortcuts to Change Files";
+"Allow Shortcuts to Read Files" = "Allow Shortcuts to Read Files";
+"Shortcuts may not read files. Turn on Allow Shortcuts to Read Files in the settings of WQ Files." = "Shortcuts may not read files. Turn on Allow Shortcuts to Read Files in the settings of WQ Files.";
 "Shortcuts may not change files. Turn on Allow Shortcuts to Change Files in the settings of WQ Files." = "Shortcuts may not change files. Turn on Allow Shortcuts to Change Files in the settings of WQ Files.";
-"Allow Shortcuts to Change Files: WQ Files adds actions to the Shortcuts app. Listing a folder and getting a file always work. When on, shortcuts and automations can also copy, move, rename, save and delete files, clean an app's caches and back up an app, without asking each time. Deleting and cleaning also need Allow Deleting." = "Allow Shortcuts to Change Files: WQ Files adds actions to the Shortcuts app. Listing a folder and getting a file always work. When on, shortcuts and automations can also copy, move, rename, save and delete files, clean an app's caches and back up an app, without asking each time. Deleting and cleaning also need Allow Deleting.";
+"Allow Shortcuts to Read Files and to Change Files: WQ Files adds actions to the Shortcuts app. They run without opening WQ Files and without asking. Read Files lets shortcuts and automations list folders and backups and get files from any app's data. Change Files lets them copy, move, rename, save and delete files, clean an app's caches, and back up and restore apps; deleting and cleaning also need Allow Deleting. Turn them on only if you run shortcuts you trust: a shortcut that can read files can also send them anywhere." = "Allow Shortcuts to Read Files and to Change Files: WQ Files adds actions to the Shortcuts app. They run without opening WQ Files and without asking. Read Files lets shortcuts and automations list folders and backups and get files from any app's data. Change Files lets them copy, move, rename, save and delete files, clean an app's caches, and back up and restore apps; deleting and cleaning also need Allow Deleting. Turn them on only if you run shortcuts you trust: a shortcut that can read files can also send them anywhere.";
 "Choose a ZIP or Apps Manager .adbk file, or a folder that holds Documents or Library." = "Choose a ZIP or Apps Manager .adbk file, or a folder that holds Documents or Library.";
 "No app with this identifier was found. Use Copy Bundle ID in Apps or Cache Cleaner to get it." = "No app with this identifier was found. Use Copy Bundle ID in Apps or Cache Cleaner to get it.";
 "This folder can't be moved or renamed: it holds an app's or the system's data." = "This folder can't be moved or renamed: it holds an app's or the system's data.";
@@ -1224,6 +1225,67 @@
 "%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back.";
 "The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back.";
 " (taken while the app was writing)" = " (taken while the app was writing)";
+
+/* Shortcuts action titles, descriptions, parameters, and summaries. */
+"App" = "App";
+"App or App Group" = "App or App Group";
+"Back Up App Data" = "Back Up App Data";
+"Back Up App Group" = "Back Up App Group";
+"Back up ${bundleID}" = "Back up ${bundleID}";
+"Back up the App Group ${groupID}" = "Back up the App Group ${groupID}";
+"Backs up an App Group's folder like Apps → App Groups… → Back Up Data, and gives the backup's folder. Some apps keep most of their data in a group. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Backs up an App Group's folder like Apps → App Groups… → Back Up Data, and gives the backup's folder. Some apps keep most of their data in a group. Needs Allow Shortcuts to Change Files in WQ Files' settings.";
+"Backs up an app's Documents and Library like Apps → Back Up, and gives the backup's folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Backs up an app's Documents and Library like Apps → Back Up, and gives the backup's folder. Needs Allow Shortcuts to Change Files in WQ Files' settings.";
+"Backup" = "Backup";
+"Clean App Caches" = "Clean App Caches";
+"Clean the caches of ${bundleID}" = "Clean the caches of ${bundleID}";
+"Clears Library/Caches and tmp of one app, like the Cache Cleaner, and gives the number of bytes freed. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "Clears Library/Caches and tmp of one app, like the Cache Cleaner, and gives the number of bytes freed. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files.";
+"Copies a file or folder into another folder, also between apps. A name that is taken is kept and the copy gets a number. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "Copies a file or folder into another folder, also between apps. A name that is taken is kept and the copy gets a number. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings.";
+"Copy ${path} to ${folder}" = "Copy ${path} to ${folder}";
+"Copy File or Folder" = "Copy File or Folder";
+"Delete ${path}" = "Delete ${path}";
+"Delete File or Folder" = "Delete File or Folder";
+"Deletes a file or a folder with everything in it. Files are kept in WQ Files' Recently Deleted first. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "Deletes a file or a folder with everything in it. Files are kept in WQ Files' Recently Deleted first. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files.";
+"Get ${path}" = "Get ${path}";
+"Get File" = "Get File";
+"Gives a file from any app's container to the next action. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "Gives a file from any app's container to the next action. Needs Allow Shortcuts to Read Files in WQ Files' settings.";
+"Gives a file or folder a new name. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Gives a file or folder a new name. Needs Allow Shortcuts to Change Files in WQ Files' settings.";
+"Gives the folders of the backups WQ Files holds for an app or an App Group, newest first. Nothing is changed. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "Gives the folders of the backups WQ Files holds for an app or an App Group, newest first. Nothing is changed. Needs Allow Shortcuts to Read Files in WQ Files' settings.";
+"Gives the paths of everything in a folder, in any app's container. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "Gives the paths of everything in a folder, in any app's container. Needs Allow Shortcuts to Read Files in WQ Files' settings.";
+"In Folder" = "In Folder";
+"Item" = "Item";
+"Leave empty to keep the file's name." = "Leave empty to keep the file's name.";
+"List ${folder}" = "List ${folder}";
+"List App Backups" = "List App Backups";
+"List Folder" = "List Folder";
+"List the backups of ${identifier}" = "List the backups of ${identifier}";
+"Makes a folder inside a folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Makes a folder inside a folder. Needs Allow Shortcuts to Change Files in WQ Files' settings.";
+"Move ${path} to ${folder}" = "Move ${path} to ${folder}";
+"Move File or Folder" = "Move File or Folder";
+"Moves a file or folder into another folder. Nothing is replaced: if the name is taken there, the move is refused. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "Moves a file or folder into another folder. Nothing is replaced: if the name is taken there, the move is refused. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings.";
+"New Name" = "New Name";
+"New folder ${name} in ${folder}" = "New folder ${name} in ${folder}";
+"Rename ${path} to ${name}" = "Rename ${path} to ${name}";
+"Rename File or Folder" = "Rename File or Folder";
+"Replace Existing" = "Replace Existing";
+"Replaces the data of an app or App Group with one of its WQ Files backups, like Restore in Apps, and gives the data folder. It does not ask: the current data is backed up first and put back if anything fails. Close the app first. A backup that is unverified or was changed after it was made is refused. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Replaces the data of an app or App Group with one of its WQ Files backups, like Restore in Apps, and gives the data folder. It does not ask: the current data is backed up first and put back if anything fails. Close the app first. A backup that is unverified or was changed after it was made is refused. Needs Allow Shortcuts to Change Files in WQ Files' settings.";
+"Restore App Backup" = "Restore App Backup";
+"Restore the backup ${backup}" = "Restore the backup ${backup}";
+"Save ${file} in ${folder}" = "Save ${file} in ${folder}";
+"Save File" = "Save File";
+"Saves a file into a folder of any app's container. Without Replace, a file of the same name is kept and the new one gets a number. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Saves a file into a folder of any app's container. Without Replace, a file of the same name is kept and the new one gets a number. Needs Allow Shortcuts to Change Files in WQ Files' settings.";
+"The app's bundle identifier or the group's identifier, for example com.example.app or group.com.example.app." = "The app's bundle identifier or the group's identifier, for example com.example.app or group.com.example.app.";
+"The app's bundle identifier, for example com.example.app." = "The app's bundle identifier, for example com.example.app.";
+"The backup's folder, as List App Backups or Back Up App Data gives it." = "The backup's folder, as List App Backups or Back Up App Data gives it.";
+"The file from before is kept in WQ Files' Backups." = "The file from before is kept in WQ Files' Backups.";
+"The full path of the file or folder." = "The full path of the file or folder.";
+"The full path of the file." = "The full path of the file.";
+"The full path of the folder to copy into." = "The full path of the folder to copy into.";
+"The full path of the folder to make it in." = "The full path of the folder to make it in.";
+"The full path of the folder to move into." = "The full path of the folder to move into.";
+"The full path of the folder to save into." = "The full path of the folder to save into.";
+"The full path of the folder." = "The full path of the folder.";
+"The group's identifier, for example group.com.example.app." = "The group's identifier, for example group.com.example.app.";
+"To Folder" = "To Folder";
 
 /* GPS language selection */
 "Use GPS for Language" = "Use GPS for Language";

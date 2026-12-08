@@ -849,7 +849,7 @@ static NSString *WQWebTone(WQWebItem *item)
         ".top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}"
         ".brand{font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--sub)}"
         "h1{font-size:34px;line-height:1.15;font-weight:700;letter-spacing:-.02em;margin:10px 0 6px;overflow-wrap:anywhere}"
-        ".path{font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--sub);overflow-wrap:anywhere}"
+        ".path{direction:ltr;unicode-bidi:isolate;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--sub);overflow-wrap:anywhere}"
         ".path a{color:var(--accent)}"
         ".bar{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 18px}"
         ".pill{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:999px;font-size:15px;font-weight:600;"
@@ -857,7 +857,7 @@ static NSString *WQWebTone(WQWebItem *item)
         ".pill svg{width:17px;height:17px}"
         ".list{overflow:hidden;border-radius:var(--radius);background:var(--card);border:1px solid var(--stroke)}"
         ".row{display:flex;align-items:center;gap:14px;padding:11px 14px 11px 16px;position:relative}"
-        ".row+.row:before{content:\"\";position:absolute;top:0;left:66px;right:0;border-top:1px solid var(--sep)}"
+        ".row+.row:before{content:\"\";position:absolute;top:0;inset-inline-start:66px;inset-inline-end:0;border-top:1px solid var(--sep)}"
         "a.main{display:flex;align-items:center;gap:14px;flex:1;min-width:0}"
         ".icon{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center}"
         ".icon svg{width:22px;height:22px}"
@@ -941,12 +941,15 @@ static NSString *WQWebTone(WQWebItem *item)
                       WQWebHTMLEscape(WQLocalized(@"Uploaded.")), WQWebHTMLEscape(WQLocalized(@"Upload failed: %@"))];
         script = @"<script src=\"/app.js\"></script>";
     }
+    NSString *language = WQLanguageInUse();
+    NSString *direction = [NSLocale characterDirectionForLanguage:language] == NSLocaleLanguageDirectionRightToLeft
+        ? @"rtl" : @"ltr";
     return [NSString stringWithFormat:
-        @"<!doctype html><html lang=\"%@\"><head><meta charset=\"utf-8\">"
+        @"<!doctype html><html lang=\"%@\" dir=\"%@\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\">"
         "<title>%@ · WQ Files</title><style>%@</style></head><body%@><div class=\"wrap\">"
         "<div class=\"top\"><div class=\"brand\">WQ FILES · %@</div></div>%@</div>%@</body></html>",
-        WQWebHTMLEscape(NSLocale.preferredLanguages.firstObject ?: @"en"), WQWebHTMLEscape(title), [self styleSheet], attributes,
+        WQWebHTMLEscape(language), direction, WQWebHTMLEscape(title), [self styleSheet], attributes,
         WQWebHTMLEscape(WQLocalized(self.allowUploads ? @"Uploads on" : @"Read-only").uppercaseString), body, script];
 }
 

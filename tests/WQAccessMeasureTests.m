@@ -70,9 +70,13 @@ int main(void)
             expected += 3;
             check(symlink("sub", [many stringByAppendingPathComponent:@"link-to-folder"].fileSystemRepresentation) == 0, @"create folder link");
             check(mkfifo([many stringByAppendingPathComponent:@"pipe"].fileSystemRepresentation, 0600) == 0, @"create pipe");
-            for (int reader = 0; reader < 2; reader++) {
+            // Readers 2 and 3: the bulk call fails, for the whole folder after
+            // its first batch or for single entries (0.9.40 showed "size
+            // unavailable" for Alipay); the stat fallback gives the same totals.
+            for (int reader = 0; reader < 4; reader++) {
                 wq_test_measure_without_bulk = reader == 1;
-                NSString *which = reader ? @"readdir reader" : @"bulk reader";
+                wq_test_measure_bulk_failure = reader >= 2 ? reader - 1 : 0;
+                NSString *which = @[@"bulk reader", @"readdir reader", @"bulk call failing halfway", @"bulk entries failing"][reader];
                 size = 0;
                 check(wq_measure_tree(many, nil, &size) == WQMeasureResultKnown && size == expected,
                       [which stringByAppendingString:@": 4000 files, a subfolder, a folder link and a pipe"]);
@@ -91,6 +95,7 @@ int main(void)
                       [which stringByAppendingString:@": an unreadable subfolder limits the result and the rest is counted"]);
             }
             wq_test_measure_without_bulk = NO;
+            wq_test_measure_bulk_failure = 0;
             // A folder link is never measured as a folder, also as the root.
             check(wq_measure_tree([many stringByAppendingPathComponent:@"link-to-folder"], nil, &size) == WQMeasureResultLimited,
                   @"a link as the root is not followed");

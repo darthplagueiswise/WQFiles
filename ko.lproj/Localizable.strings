@@ -746,8 +746,7 @@
 "Restore Backup…" = "백업 복원…";
 "Show Item Counts" = "항목 개수 표시";
 "There is no complete backup of %@ to restore." = "복원할 %@의 완전한 백업이 없습니다.";
-"This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "%lu개의 완전한 백업과 그 안의 모든 항목이 영구적으로 제거됩니다. 이 작업은 실행 취소할 수 없습니다.";
-"This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "%lu개의 완전한 백업과 그 안의 모든 항목이 영구적으로 제거됩니다. 이 작업은 실행 취소할 수 없습니다.";
+"Selected: %lu. This permanently removes the selection and all its contents. It cannot be undone." = "선택됨: %lu개. 선택한 항목과 그 안의 모든 내용이 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "삭제, 지우기 또는 정리를 수행하려면 WQ Files 시작 화면에서 ‘삭제 허용’을 켜십시오.";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
@@ -1151,8 +1150,10 @@
 "\n\nThis data holds no %@ folder. Restoring it leaves the app's %@ as it is." = "\n\n이 데이터에는 %@ 폴더가 없습니다. 복원해도 앱의 %@은(는) 그대로 유지됩니다.";
 "The connection is not encrypted: others on the same network can read the password and the files. Share only on a network you trust." = "연결이 암호화되지 않습니다. 같은 네트워크의 다른 사람이 암호와 파일을 읽을 수 있습니다. 신뢰하는 네트워크에서만 공유하세요.";
 "Allow Shortcuts to Change Files" = "단축어가 파일을 변경하도록 허용";
+"Allow Shortcuts to Read Files" = "단축어가 파일을 읽도록 허용";
+"Shortcuts may not read files. Turn on Allow Shortcuts to Read Files in the settings of WQ Files." = "단축어는 파일을 읽을 수 없습니다. WQ Files 설정에서 ‘단축어가 파일을 읽도록 허용’을 켜세요.";
 "Shortcuts may not change files. Turn on Allow Shortcuts to Change Files in the settings of WQ Files." = "단축어는 파일을 변경할 수 없습니다. WQ Files 설정에서 ‘단축어가 파일을 변경하도록 허용’을 켜세요.";
-"Allow Shortcuts to Change Files: WQ Files adds actions to the Shortcuts app. Listing a folder and getting a file always work. When on, shortcuts and automations can also copy, move, rename, save and delete files, clean an app's caches and back up an app, without asking each time. Deleting and cleaning also need Allow Deleting." = "단축어가 파일을 변경하도록 허용: WQ Files가 단축어 앱에 동작을 추가합니다. 폴더 목록 보기와 파일 가져오기는 항상 작동합니다. 켜면 단축어와 자동화가 매번 묻지 않고 파일을 복사, 이동, 이름 변경, 저장, 삭제하고 앱의 캐시를 정리하며 앱을 백업할 수도 있습니다. 삭제와 정리에는 ‘삭제 허용’도 필요합니다.";
+"Allow Shortcuts to Read Files and to Change Files: WQ Files adds actions to the Shortcuts app. They run without opening WQ Files and without asking. Read Files lets shortcuts and automations list folders and backups and get files from any app's data. Change Files lets them copy, move, rename, save and delete files, clean an app's caches, and back up and restore apps; deleting and cleaning also need Allow Deleting. Turn them on only if you run shortcuts you trust: a shortcut that can read files can also send them anywhere." = "단축어가 파일을 읽고 변경하도록 허용: WQ Files가 단축어 앱에 동작을 추가합니다. 이 동작은 WQ Files를 열지 않고 묻지 않은 채 실행됩니다. 읽기를 켜면 단축어와 자동화가 폴더와 백업 목록을 보고 모든 앱의 데이터에서 파일을 가져올 수 있습니다. 변경을 켜면 파일을 복사, 이동, 이름 변경, 저장, 삭제하고 앱의 캐시를 정리하며 앱을 백업하고 복원할 수 있습니다. 삭제와 정리에는 ‘삭제 허용’도 필요합니다. 신뢰하는 단축어만 실행할 때 켜세요. 파일을 읽을 수 있는 단축어는 그 파일을 어디로든 보낼 수도 있습니다.";
 "Choose a ZIP or Apps Manager .adbk file, or a folder that holds Documents or Library." = "ZIP 또는 Apps Manager .adbk 파일, 혹은 Documents나 Library가 들어 있는 폴더를 선택하세요.";
 "No app with this identifier was found. Use Copy Bundle ID in Apps or Cache Cleaner to get it." = "이 식별자를 가진 앱을 찾을 수 없습니다. 앱 또는 캐시 정리기의 번들 ID 복사로 확인하세요.";
 "This folder can't be moved or renamed: it holds an app's or the system's data." = "이 폴더는 이동하거나 이름을 변경할 수 없습니다. 앱 또는 시스템의 데이터가 들어 있습니다.";
@@ -1224,6 +1225,67 @@
 "%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@이(가) 파일을 계속 변경해서 WQ Files가 복원 전에 현재 데이터의 깨끗한 사본을 만들 수 없었습니다. 변경된 것은 없습니다.\n\n앱을 닫고(앱 전환기에서 위로 쓸어 넘기기) 잠시 기다린 후 다시 시도하십시오. 또는 그래도 복원할 수 있습니다. 그러면 현재 데이터의 사본을 있는 그대로 만들며, 그 순간 기록 중인 파일은 사본에서 불완전할 수 있습니다. 이 사본은 현재 데이터를 되돌릴 때만 필요합니다.";
 "The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "App Group %@의 파일이 계속 변경되어 WQ Files가 복원 전에 현재 데이터의 깨끗한 사본을 만들 수 없었습니다. 변경된 것은 없습니다.\n\n이 그룹을 사용하는 모든 앱을 닫고 다시 시도하십시오. 또는 그래도 복원할 수 있습니다. 그러면 현재 데이터의 사본을 있는 그대로 만들며, 그 순간 기록 중인 파일은 사본에서 불완전할 수 있습니다. 이 사본은 현재 데이터를 되돌릴 때만 필요합니다.";
 " (taken while the app was writing)" = " (앱이 기록하는 동안 생성됨)";
+
+/* Shortcuts action titles, descriptions, parameters, and summaries. */
+"App" = "앱";
+"App or App Group" = "앱 또는 앱 그룹";
+"Back Up App Data" = "앱 데이터 백업";
+"Back Up App Group" = "앱 그룹 백업";
+"Back up ${bundleID}" = "앱 데이터 백업: ${bundleID}";
+"Back up the App Group ${groupID}" = "앱 그룹 백업: ${groupID}";
+"Backs up an App Group's folder like Apps → App Groups… → Back Up Data, and gives the backup's folder. Some apps keep most of their data in a group. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "앱 그룹의 폴더를 백업하고 백업 폴더를 반환합니다. 일부 앱은 대부분의 데이터를 그룹에 저장합니다. WQ Files 설정에서 ‘단축어가 파일을 변경하도록 허용’을 켜야 합니다.";
+"Backs up an app's Documents and Library like Apps → Back Up, and gives the backup's folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "앱의 Documents 및 Library를 백업하고 백업 폴더를 반환합니다. WQ Files 설정에서 ‘단축어가 파일을 변경하도록 허용’을 켜야 합니다.";
+"Backup" = "백업";
+"Clean App Caches" = "앱 캐시 정리";
+"Clean the caches of ${bundleID}" = "앱 캐시 정리: ${bundleID}";
+"Clears Library/Caches and tmp of one app, like the Cache Cleaner, and gives the number of bytes freed. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "한 앱의 Library/Caches 및 tmp를 비우고 확보한 바이트 수를 반환합니다. WQ Files 설정에서 ‘단축어가 파일을 변경하도록 허용’ 및 ‘삭제 허용’을 켜야 합니다.";
+"Copies a file or folder into another folder, also between apps. A name that is taken is kept and the copy gets a number. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "앱 간에 파일이나 폴더를 복사할 수 있습니다. 같은 이름이 있으면 기존 항목을 유지하고 복사본에 번호를 붙입니다. WQ Files 설정에서 ‘단축어가 파일을 읽도록 허용 + 단축어가 파일을 변경하도록 허용’을 켜야 합니다.";
+"Copy ${path} to ${folder}" = "복사: ${path} → ${folder}";
+"Copy File or Folder" = "파일 또는 폴더 복사";
+"Delete ${path}" = "삭제: ${path}";
+"Delete File or Folder" = "파일 또는 폴더 삭제";
+"Deletes a file or a folder with everything in it. Files are kept in WQ Files' Recently Deleted first. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "파일이나 폴더와 그 안의 모든 내용을 삭제합니다. 파일은 먼저 WQ Files의 ‘최근 삭제된 항목’으로 이동합니다. WQ Files 설정에서 ‘단축어가 파일을 변경하도록 허용’ 및 ‘삭제 허용’을 켜야 합니다.";
+"Get ${path}" = "파일 가져오기: ${path}";
+"Get File" = "파일 가져오기";
+"Gives a file from any app's container to the next action. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "앱 컨테이너의 파일을 다음 동작으로 전달합니다. WQ Files 설정에서 ‘단축어가 파일을 읽도록 허용’을 켜야 합니다.";
+"Gives a file or folder a new name. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "파일이나 폴더의 이름을 변경합니다. WQ Files 설정에서 ‘단축어가 파일을 변경하도록 허용’을 켜야 합니다.";
+"Gives the folders of the backups WQ Files holds for an app or an App Group, newest first. Nothing is changed. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "앱 또는 앱 그룹의 백업 폴더를 최신순으로 반환합니다. 아무것도 변경하지 않습니다. WQ Files 설정에서 ‘단축어가 파일을 읽도록 허용’을 켜야 합니다.";
+"Gives the paths of everything in a folder, in any app's container. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "앱 컨테이너에 있는 폴더의 모든 항목 경로를 반환합니다. WQ Files 설정에서 ‘단축어가 파일을 읽도록 허용’을 켜야 합니다.";
+"In Folder" = "생성할 폴더";
+"Item" = "항목";
+"Leave empty to keep the file's name." = "파일 이름을 유지하려면 비워 두십시오.";
+"List ${folder}" = "폴더 내용 목록 가져오기: ${folder}";
+"List App Backups" = "앱 백업 목록 가져오기";
+"List Folder" = "폴더 내용 목록 가져오기";
+"List the backups of ${identifier}" = "앱 백업 목록 가져오기: ${identifier}";
+"Makes a folder inside a folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "다른 폴더 안에 새 폴더를 만듭니다. WQ Files 설정에서 ‘단축어가 파일을 변경하도록 허용’을 켜야 합니다.";
+"Move ${path} to ${folder}" = "이동: ${path} → ${folder}";
+"Move File or Folder" = "파일 또는 폴더 이동";
+"Moves a file or folder into another folder. Nothing is replaced: if the name is taken there, the move is refused. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "파일이나 폴더를 이동합니다. 대상 폴더에서 이름이 이미 사용 중이면 이동이 거부됩니다. WQ Files 설정에서 ‘단축어가 파일을 읽도록 허용 + 단축어가 파일을 변경하도록 허용’을 켜야 합니다.";
+"New Name" = "새 이름";
+"New folder ${name} in ${folder}" = "새로운 폴더: ${name} → ${folder}";
+"Rename ${path} to ${name}" = "이름 변경: ${path} → ${name}";
+"Rename File or Folder" = "파일 또는 폴더 이름 변경";
+"Replace Existing" = "기존 파일 대치";
+"Replaces the data of an app or App Group with one of its WQ Files backups, like Restore in Apps, and gives the data folder. It does not ask: the current data is backed up first and put back if anything fails. Close the app first. A backup that is unverified or was changed after it was made is refused. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "확인 없이 앱이나 그룹의 데이터를 WQ Files 백업으로 대치하고 데이터 폴더를 반환합니다. 먼저 앱을 종료하십시오. 현재 데이터는 미리 백업되며 실패하면 되돌립니다. 검증되지 않았거나 생성 후 변경된 백업은 거부됩니다. WQ Files 설정에서 ‘단축어가 파일을 변경하도록 허용’을 켜야 합니다.";
+"Restore App Backup" = "앱 백업 복원";
+"Restore the backup ${backup}" = "복원: ${backup}";
+"Save ${file} in ${folder}" = "저장: ${file} → ${folder}";
+"Save File" = "파일 저장";
+"Saves a file into a folder of any app's container. Without Replace, a file of the same name is kept and the new one gets a number. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "앱 컨테이너에 파일을 저장합니다. 대치가 꺼져 있으면 기존 파일을 유지하고 새 파일에 번호를 붙입니다. WQ Files 설정에서 ‘단축어가 파일을 변경하도록 허용’을 켜야 합니다.";
+"The app's bundle identifier or the group's identifier, for example com.example.app or group.com.example.app." = "앱의 번들 식별자 또는 그룹 식별자입니다. 예: com.example.app 또는 group.com.example.app.";
+"The app's bundle identifier, for example com.example.app." = "앱의 번들 식별자입니다. 예: com.example.app.";
+"The backup's folder, as List App Backups or Back Up App Data gives it." = "‘앱 백업 목록 가져오기’ 또는 ‘앱 데이터 백업’에서 반환한 백업 폴더입니다.";
+"The file from before is kept in WQ Files' Backups." = "이전 파일은 WQ Files의 백업에 보관됩니다.";
+"The full path of the file or folder." = "파일 또는 폴더의 전체 경로입니다.";
+"The full path of the file." = "파일의 전체 경로입니다.";
+"The full path of the folder to copy into." = "폴더의 전체 경로입니다.";
+"The full path of the folder to make it in." = "폴더의 전체 경로입니다.";
+"The full path of the folder to move into." = "폴더의 전체 경로입니다.";
+"The full path of the folder to save into." = "폴더의 전체 경로입니다.";
+"The full path of the folder." = "폴더의 전체 경로입니다.";
+"The group's identifier, for example group.com.example.app." = "그룹 식별자입니다. 예: group.com.example.app.";
+"To Folder" = "대상 폴더";
 
 /* GPS language selection */
 "Use GPS for Language" = "언어 선택에 GPS 사용";

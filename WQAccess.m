@@ -3583,6 +3583,9 @@ BOOL wq_stat(NSString *path, struct stat *st)
 
 #ifdef WQ_ACCESS_TESTING
 static BOOL wq_test_measure_without_bulk;   // the tests run both readers
+// The tests make the bulk call fail: 1 the call itself on every other batch,
+// 2 every third entry (as an error the kernel reports for that entry).
+static int wq_test_measure_bulk_failure;
 #endif
 
 // Opens a folder for measuring. Opened directly: the children come from this
@@ -3609,6 +3612,35 @@ static int wq_measure_open(NSString *path, BOOL isRoot, NSUInteger *grantTries)
 // out <sys/vnode.h>, which names them; the values are part of the kernel ABI.
 enum { kWQObjectNone = 0, kWQObjectRegular = 1, kWQObjectDirectory = 2 };
 
+// What the bulk reader couldn't read, for the Log: a few lines per run, so a
+// device where it fails says why without filling the Log.
+static void wq_measure_note_bulk_failure(NSString *what, int err)
+{
+    static atomic_uint logged;
+    if (atomic_fetch_add(&logged, 1) < 20)
+        wq_log(@"measure: bulk read failed for %@ (%@); read with stat instead", what, wq_errno(err));
+}
+
+// One entry as readdir plus fstatat reads it: a regular file's size goes to
+// *total, a folder to `pending`, links and other types are left out.
+static void wq_measure_stat_entry(int fd, const char *name, NSString *path, unsigned long long *total,
+                                  NSMutableArray<NSString *> *pending, NSUInteger *skipped,
+                                  void (^noteLimit)(NSString *what, int err))
+{
+    struct stat st;
+    if (fstatat(fd, name, &st, AT_SYMLINK_NOFOLLOW) != 0) {
+        int err = errno;
+        if (err == ENOENT) (*skipped)++;   // removed since it was listed
+        else noteLimit([path stringByAppendingPathComponent:@(name)], err);
+        return;
+    }
+    if (S_ISREG(st.st_mode)) *total += (unsigned long long)MAX((off_t)0, st.st_size);
+    else if (S_ISDIR(st.st_mode)) {
+        NSString *child = [NSFileManager.defaultManager stringWithFileSystemRepresentation:name length:strlen(name)];
+        if (child) [pending addObject:[path stringByAppendingPathComponent:child]];
+    }
+}
+
 // Adds the sizes of the regular files in the open folder `fd` to *total and
 // its subfolders to `pending`; links are not followed. Closes `fd`. Entries
 // removed since they were listed count in *skipped; anything else that can't
@@ -3616,8 +3648,10 @@ enum { kWQObjectNone = 0, kWQObjectRegular = 1, kWQObjectDirectory = 2 };
 //
 // One getattrlistbulk call gives name, type and size of hundreds of entries;
 // readdir with an fstatat per entry needed a call each (about 1.5 times the
-// time for a large tree). The readdir loop stays for a volume that doesn't
-// support the bulk call.
+// time for a large tree). The bulk reader never decides that something can't
+// be measured: an entry it reports an error for is read again with fstatat,
+// and a folder it fails on is read again with readdir, as before 0.9.40
+// (Alipay's data showed "size unavailable" in 0.9.40 only).
 static void wq_measure_directory(int fd, NSString *path, WQScanCancellation *cancellation, unsigned long long *total,
                                  NSMutableArray<NSString *> *pending, NSUInteger *skipped,
                                  void (^noteLimit)(NSString *what, int err))
@@ -3626,10 +3660,15 @@ static void wq_measure_directory(int fd, NSString *path, WQScanCancellation *can
     wanted.bitmapcount = ATTR_BIT_MAP_COUNT;
     wanted.commonattr = ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_NAME | ATTR_CMN_ERROR | ATTR_CMN_OBJTYPE;
     wanted.fileattr = ATTR_FILE_DATALENGTH;
-    BOOL bulk = YES, any = NO;
+    BOOL bulk = YES;
 #ifdef WQ_ACCESS_TESTING
     if (wq_test_measure_without_bulk) bulk = NO;
 #endif
+    // Kept apart until the folder is read to the end: if the bulk call fails
+    // halfway, readdir reads the whole folder again and these are dropped.
+    unsigned long long bulkTotal = 0;
+    NSUInteger bulkSkipped = 0;
+    NSMutableArray<NSString *> *bulkFolders = [NSMutableArray new];
     // Heap, not stack: this runs on dispatch worker threads.
     static const size_t kBufferSize = 128 * 1024;
     char *buffer = bulk ? malloc(kBufferSize) : NULL;
@@ -3637,15 +3676,19 @@ static void wq_measure_directory(int fd, NSString *path, WQScanCancellation *can
     while (bulk) {
         if (cancellation.isCancelled) break;
         int count = getattrlistbulk(fd, &wanted, buffer, kBufferSize, 0);
+#ifdef WQ_ACCESS_TESTING
+        static _Thread_local int batches;
+        if (count > 0 && wq_test_measure_bulk_failure == 1 && batches++ % 2 == 1) { count = -1; errno = EIO; }
+#endif
         if (count == 0) break;
         if (count < 0) {
             if (errno == EINTR) continue;
-            // Not supported here and nothing read yet: the loop below takes over.
-            if (!any && (errno == ENOTSUP || errno == EINVAL)) { bulk = NO; break; }
-            noteLimit(path, errno);
+            int err = errno;
+            // Not supported here (ENOTSUP, EINVAL) or failed: readdir takes over.
+            if (err != ENOTSUP && err != EINVAL) wq_measure_note_bulk_failure(path, err);
+            bulk = NO;
             break;
         }
-        any = YES;
         char *entry = buffer;
         for (int i = 0; i < count; i++) {
             char *field = entry;
@@ -3674,47 +3717,50 @@ static void wq_measure_directory(int fd, NSString *path, WQScanCancellation *can
                 field += sizeof(fsobj_type_t);
             }
             entry += length;
-            NSString *child = name ? [NSFileManager.defaultManager stringWithFileSystemRepresentation:name length:strlen(name)] : nil;
-            if (entryError || !typed) {
-                if (entryError == ENOENT) (*skipped)++;   // removed since it was listed
-                else noteLimit(child ? [path stringByAppendingPathComponent:child] : path, entryError ?: EIO);
+#ifdef WQ_ACCESS_TESTING
+            if (wq_test_measure_bulk_failure == 2 && i % 3 == 0) entryError = EPERM;
+#endif
+            if (!name || !name[0]) { noteLimit(path, entryError ?: EIO); continue; }
+            if (!strcmp(name, ".") || !strcmp(name, "..")) continue;
+            BOOL sized = (returned.fileattr & ATTR_FILE_DATALENGTH) != 0;
+            if (entryError || !typed || (type == kWQObjectRegular && !sized)) {
+                // Not answered in bulk: ask for this entry alone.
+                if (entryError && entryError != ENOENT)
+                    wq_measure_note_bulk_failure([path stringByAppendingPathComponent:@(name)], (int)entryError);
+                wq_measure_stat_entry(fd, name, path, &bulkTotal, bulkFolders, &bulkSkipped, noteLimit);
                 continue;
             }
             if (type == kWQObjectRegular) {
-                if (!(returned.fileattr & ATTR_FILE_DATALENGTH)) { noteLimit(child ? [path stringByAppendingPathComponent:child] : path, EIO); continue; }
                 off_t size;
                 memcpy(&size, field, sizeof(size));
-                *total += (unsigned long long)MAX((off_t)0, size);
-            } else if (type == kWQObjectDirectory && child) {
-                [pending addObject:[path stringByAppendingPathComponent:child]];
+                bulkTotal += (unsigned long long)MAX((off_t)0, size);
+            } else if (type == kWQObjectDirectory) {
+                NSString *child = [NSFileManager.defaultManager stringWithFileSystemRepresentation:name length:strlen(name)];
+                if (child) [bulkFolders addObject:[path stringByAppendingPathComponent:child]];
             }
         }
     }
     free(buffer);
-    if (bulk || any || cancellation.isCancelled) { close(fd); return; }
+    if (bulk || cancellation.isCancelled) {
+        *total += bulkTotal;
+        *skipped += bulkSkipped;
+        [pending addObjectsFromArray:bulkFolders];
+        close(fd);
+        return;
+    }
+    // From the start again: what the bulk call read before it failed is dropped.
+    if (lseek(fd, 0, SEEK_SET) < 0) { int err = errno; close(fd); noteLimit(path, err); return; }
 
-    int openErr = errno;
     DIR *stream = fdopendir(fd);
-    if (!stream) { openErr = errno; close(fd); noteLimit(path, openErr); return; }
+    if (!stream) { int err = errno; close(fd); noteLimit(path, err); return; }
+    rewinddir(stream);
     struct dirent *entry;
     errno = 0;
     while ((entry = readdir(stream))) {
         if (cancellation.isCancelled) break;
         if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
         if (entry->d_type == DT_LNK) continue;
-        struct stat st;
-        if (fstatat(fd, entry->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0) {
-            int err = errno;
-            if (err == ENOENT) (*skipped)++;   // removed since it was listed
-            else noteLimit([path stringByAppendingPathComponent:@(entry->d_name)], err);
-            errno = 0;
-            continue;
-        }
-        if (S_ISREG(st.st_mode)) *total += (unsigned long long)MAX((off_t)0, st.st_size);
-        else if (S_ISDIR(st.st_mode)) {
-            NSString *name = [NSFileManager.defaultManager stringWithFileSystemRepresentation:entry->d_name length:strlen(entry->d_name)];
-            if (name) [pending addObject:[path stringByAppendingPathComponent:name]];
-        }
+        wq_measure_stat_entry(fd, entry->d_name, path, total, pending, skipped, noteLimit);
         errno = 0;
     }
     if (errno) noteLimit(path, errno);

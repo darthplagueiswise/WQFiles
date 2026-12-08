@@ -746,8 +746,7 @@
 "Restore Backup…" = "Khôi phục Bản sao lưu…";
 "Show Item Counts" = "Hiển thị Số lượng Mục";
 "There is no complete backup of %@ to restore." = "Không có bản sao lưu hoàn chỉnh nào của %@ để khôi phục.";
-"This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "Thao tác này xóa vĩnh viễn %lu bản sao lưu hoàn chỉnh và mọi thứ bên trong nó. Nó không thể được hoàn tác.";
-"This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "Thao tác này xóa vĩnh viễn %lu bản sao lưu hoàn chỉnh và mọi thứ bên trong chúng. Nó không thể được hoàn tác.";
+"Selected: %lu. This permanently removes the selection and all its contents. It cannot be undone." = "Đã chọn: %lu. Các mục đã chọn và toàn bộ nội dung của chúng sẽ bị xóa vĩnh viễn. Không thể hoàn tác thao tác này.";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "Bật Cho phép Xóa trên màn hình bắt đầu của WQ Files để xóa, xóa dữ liệu hoặc dọn dẹp.";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
@@ -1151,8 +1150,10 @@
 "\n\nThis data holds no %@ folder. Restoring it leaves the app's %@ as it is." = "\n\nDữ liệu này không có thư mục %@. Khi khôi phục, %@ của ứng dụng được giữ nguyên.";
 "The connection is not encrypted: others on the same network can read the password and the files. Share only on a network you trust." = "Kết nối không được mã hóa: người khác trên cùng mạng có thể đọc mật khẩu và các tệp. Chỉ chia sẻ trên mạng mà bạn tin tưởng.";
 "Allow Shortcuts to Change Files" = "Cho phép Phím tắt thay đổi tệp";
+"Allow Shortcuts to Read Files" = "Cho phép Phím tắt đọc tệp";
+"Shortcuts may not read files. Turn on Allow Shortcuts to Read Files in the settings of WQ Files." = "Phím tắt không được phép đọc tệp. Hãy bật “Cho phép Phím tắt đọc tệp” trong cài đặt của WQ Files.";
 "Shortcuts may not change files. Turn on Allow Shortcuts to Change Files in the settings of WQ Files." = "Phím tắt không được phép thay đổi tệp. Hãy bật “Cho phép Phím tắt thay đổi tệp” trong cài đặt của WQ Files.";
-"Allow Shortcuts to Change Files: WQ Files adds actions to the Shortcuts app. Listing a folder and getting a file always work. When on, shortcuts and automations can also copy, move, rename, save and delete files, clean an app's caches and back up an app, without asking each time. Deleting and cleaning also need Allow Deleting." = "Cho phép Phím tắt thay đổi tệp: WQ Files thêm các tác vụ vào ứng dụng Phím tắt. Liệt kê thư mục và lấy tệp luôn hoạt động. Khi bật, phím tắt và tự động hóa cũng có thể sao chép, di chuyển, đổi tên, lưu và xóa tệp, dọn bộ nhớ đệm của một ứng dụng và sao lưu một ứng dụng mà không hỏi mỗi lần. Xóa và dọn dẹp còn cần bật “Cho phép Xóa”.";
+"Allow Shortcuts to Read Files and to Change Files: WQ Files adds actions to the Shortcuts app. They run without opening WQ Files and without asking. Read Files lets shortcuts and automations list folders and backups and get files from any app's data. Change Files lets them copy, move, rename, save and delete files, clean an app's caches, and back up and restore apps; deleting and cleaning also need Allow Deleting. Turn them on only if you run shortcuts you trust: a shortcut that can read files can also send them anywhere." = "Cho phép Phím tắt đọc và thay đổi tệp: WQ Files thêm các tác vụ vào ứng dụng Phím tắt. Chúng chạy mà không mở WQ Files và không hỏi. Đọc cho phép phím tắt và tự động hóa liệt kê thư mục và bản sao lưu, và lấy tệp từ dữ liệu của bất kỳ ứng dụng nào. Thay đổi cho phép sao chép, di chuyển, đổi tên, lưu và xóa tệp, dọn bộ nhớ đệm của một ứng dụng, sao lưu và khôi phục ứng dụng; xóa và dọn dẹp còn cần “Cho phép Xóa”. Chỉ bật khi bạn chạy những phím tắt mình tin tưởng: phím tắt đọc được tệp cũng có thể gửi chúng đi bất cứ đâu.";
 "Choose a ZIP or Apps Manager .adbk file, or a folder that holds Documents or Library." = "Chọn một tệp ZIP hoặc .adbk của Apps Manager, hoặc một thư mục chứa Documents hoặc Library.";
 "No app with this identifier was found. Use Copy Bundle ID in Apps or Cache Cleaner to get it." = "Không tìm thấy ứng dụng nào có mã định danh này. Dùng Sao chép Bundle ID trong Ứng dụng hoặc Dọn dẹp Bộ đệm để lấy mã.";
 "This folder can't be moved or renamed: it holds an app's or the system's data." = "Không thể di chuyển hoặc đổi tên thư mục này: nó chứa dữ liệu của một ứng dụng hoặc của hệ thống.";
@@ -1224,6 +1225,67 @@
 "%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ liên tục thay đổi tệp của nó, nên WQ Files không thể tạo một bản sao sạch của dữ liệu hiện tại trước khi khôi phục. Không có gì bị thay đổi.\n\nHãy đóng ứng dụng (vuốt lên trong trình chuyển đổi ứng dụng), đợi một lát rồi thử lại. Hoặc vẫn khôi phục: khi đó bản sao của dữ liệu hiện tại được lấy nguyên trạng, và các tệp đang được ghi vào lúc đó có thể không đầy đủ trong bản sao. Bản sao đó chỉ cần để đưa dữ liệu hiện tại trở lại.";
 "The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "Các tệp trong Nhóm ứng dụng %@ liên tục thay đổi, nên WQ Files không thể tạo một bản sao sạch của dữ liệu hiện tại trước khi khôi phục. Không có gì bị thay đổi.\n\nHãy đóng mọi ứng dụng dùng nhóm này rồi thử lại. Hoặc vẫn khôi phục: khi đó bản sao của dữ liệu hiện tại được lấy nguyên trạng, và các tệp đang được ghi vào lúc đó có thể không đầy đủ trong bản sao. Bản sao đó chỉ cần để đưa dữ liệu hiện tại trở lại.";
 " (taken while the app was writing)" = " (tạo trong khi ứng dụng đang ghi)";
+
+/* Shortcuts action titles, descriptions, parameters, and summaries. */
+"App" = "Ứng dụng";
+"App or App Group" = "Ứng dụng hoặc nhóm ứng dụng";
+"Back Up App Data" = "Sao lưu dữ liệu ứng dụng";
+"Back Up App Group" = "Sao lưu nhóm ứng dụng";
+"Back up ${bundleID}" = "Sao lưu dữ liệu ứng dụng: ${bundleID}";
+"Back up the App Group ${groupID}" = "Sao lưu nhóm ứng dụng: ${groupID}";
+"Backs up an App Group's folder like Apps → App Groups… → Back Up Data, and gives the backup's folder. Some apps keep most of their data in a group. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Sao lưu thư mục nhóm ứng dụng và trả về thư mục bản sao lưu. Một số ứng dụng lưu phần lớn dữ liệu trong nhóm. Cần bật “Cho phép Phím tắt thay đổi tệp” trong cài đặt WQ Files.";
+"Backs up an app's Documents and Library like Apps → Back Up, and gives the backup's folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Sao lưu Documents và Library của ứng dụng và trả về thư mục bản sao lưu. Cần bật “Cho phép Phím tắt thay đổi tệp” trong cài đặt WQ Files.";
+"Backup" = "Bản sao lưu";
+"Clean App Caches" = "Dọn bộ nhớ đệm của ứng dụng";
+"Clean the caches of ${bundleID}" = "Dọn bộ nhớ đệm của ứng dụng: ${bundleID}";
+"Clears Library/Caches and tmp of one app, like the Cache Cleaner, and gives the number of bytes freed. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "Dọn Library/Caches và tmp của một ứng dụng và trả về số byte được giải phóng. Cần bật “Cho phép Phím tắt thay đổi tệp” và “Cho phép Xóa” trong cài đặt WQ Files.";
+"Copies a file or folder into another folder, also between apps. A name that is taken is kept and the copy gets a number. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "Sao chép tệp hoặc thư mục, kể cả giữa các ứng dụng. Khi trùng tên, mục cũ được giữ lại và bản sao được thêm số. Cần bật “Cho phép Phím tắt đọc tệp + Cho phép Phím tắt thay đổi tệp” trong cài đặt WQ Files.";
+"Copy ${path} to ${folder}" = "Sao chép: ${path} → ${folder}";
+"Copy File or Folder" = "Sao chép tệp hoặc thư mục";
+"Delete ${path}" = "Xóa: ${path}";
+"Delete File or Folder" = "Xóa tệp hoặc thư mục";
+"Deletes a file or a folder with everything in it. Files are kept in WQ Files' Recently Deleted first. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "Xóa tệp hoặc thư mục cùng toàn bộ nội dung. Các tệp được đưa vào “Đã Xóa Gần đây” của WQ Files trước. Cần bật “Cho phép Phím tắt thay đổi tệp” và “Cho phép Xóa” trong cài đặt WQ Files.";
+"Get ${path}" = "Lấy tệp: ${path}";
+"Get File" = "Lấy tệp";
+"Gives a file from any app's container to the next action. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "Chuyển một tệp trong vùng chứa ứng dụng cho tác vụ tiếp theo. Cần bật “Cho phép Phím tắt đọc tệp” trong cài đặt WQ Files.";
+"Gives a file or folder a new name. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Đặt tên mới cho tệp hoặc thư mục. Cần bật “Cho phép Phím tắt thay đổi tệp” trong cài đặt WQ Files.";
+"Gives the folders of the backups WQ Files holds for an app or an App Group, newest first. Nothing is changed. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "Trả về các thư mục bản sao lưu của ứng dụng hoặc nhóm, mới nhất trước. Không thay đổi dữ liệu. Cần bật “Cho phép Phím tắt đọc tệp” trong cài đặt WQ Files.";
+"Gives the paths of everything in a folder, in any app's container. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "Trả về đường dẫn của mọi mục trong một thư mục thuộc vùng chứa của ứng dụng. Cần bật “Cho phép Phím tắt đọc tệp” trong cài đặt WQ Files.";
+"In Folder" = "Trong thư mục";
+"Item" = "Mục";
+"Leave empty to keep the file's name." = "Để trống để giữ tên tệp.";
+"List ${folder}" = "Liệt kê nội dung thư mục: ${folder}";
+"List App Backups" = "Liệt kê bản sao lưu của ứng dụng";
+"List Folder" = "Liệt kê nội dung thư mục";
+"List the backups of ${identifier}" = "Liệt kê bản sao lưu của ứng dụng: ${identifier}";
+"Makes a folder inside a folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Tạo một thư mục bên trong thư mục khác. Cần bật “Cho phép Phím tắt thay đổi tệp” trong cài đặt WQ Files.";
+"Move ${path} to ${folder}" = "Di chuyển: ${path} → ${folder}";
+"Move File or Folder" = "Di chuyển tệp hoặc thư mục";
+"Moves a file or folder into another folder. Nothing is replaced: if the name is taken there, the move is refused. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "Di chuyển tệp hoặc thư mục. Tác vụ từ chối nếu tên đã được dùng trong thư mục đích. Cần bật “Cho phép Phím tắt đọc tệp + Cho phép Phím tắt thay đổi tệp” trong cài đặt WQ Files.";
+"New Name" = "Tên mới";
+"New folder ${name} in ${folder}" = "Thư mục mới: ${name} → ${folder}";
+"Rename ${path} to ${name}" = "Đổi tên: ${path} → ${name}";
+"Rename File or Folder" = "Đổi tên tệp hoặc thư mục";
+"Replace Existing" = "Thay thế tệp hiện có";
+"Replaces the data of an app or App Group with one of its WQ Files backups, like Restore in Apps, and gives the data folder. It does not ask: the current data is backed up first and put back if anything fails. Close the app first. A backup that is unverified or was changed after it was made is refused. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Thay thế dữ liệu ứng dụng hoặc nhóm bằng bản sao lưu WQ Files mà không hỏi xác nhận và trả về thư mục dữ liệu. Hãy đóng ứng dụng trước. Dữ liệu hiện tại được sao lưu trước và khôi phục nếu có lỗi. Bản sao lưu chưa xác minh hoặc đã thay đổi sẽ bị từ chối. Cần bật “Cho phép Phím tắt thay đổi tệp” trong cài đặt WQ Files.";
+"Restore App Backup" = "Khôi phục bản sao lưu của ứng dụng";
+"Restore the backup ${backup}" = "Khôi phục: ${backup}";
+"Save ${file} in ${folder}" = "Lưu: ${file} → ${folder}";
+"Save File" = "Lưu tệp";
+"Saves a file into a folder of any app's container. Without Replace, a file of the same name is kept and the new one gets a number. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Lưu tệp vào vùng chứa ứng dụng. Nếu tắt thay thế, tệp cũ được giữ lại và tệp mới được thêm số. Cần bật “Cho phép Phím tắt thay đổi tệp” trong cài đặt WQ Files.";
+"The app's bundle identifier or the group's identifier, for example com.example.app or group.com.example.app." = "Mã định danh gói ứng dụng hoặc nhóm, ví dụ com.example.app hoặc group.com.example.app.";
+"The app's bundle identifier, for example com.example.app." = "Mã định danh gói ứng dụng, ví dụ com.example.app.";
+"The backup's folder, as List App Backups or Back Up App Data gives it." = "Thư mục bản sao lưu do tác vụ “Liệt kê bản sao lưu của ứng dụng” hoặc “Sao lưu dữ liệu ứng dụng” trả về.";
+"The file from before is kept in WQ Files' Backups." = "Tệp cũ được giữ trong các bản sao lưu của WQ Files.";
+"The full path of the file or folder." = "Đường dẫn đầy đủ của tệp hoặc thư mục.";
+"The full path of the file." = "Đường dẫn đầy đủ của tệp.";
+"The full path of the folder to copy into." = "Đường dẫn đầy đủ của thư mục.";
+"The full path of the folder to make it in." = "Đường dẫn đầy đủ của thư mục.";
+"The full path of the folder to move into." = "Đường dẫn đầy đủ của thư mục.";
+"The full path of the folder to save into." = "Đường dẫn đầy đủ của thư mục.";
+"The full path of the folder." = "Đường dẫn đầy đủ của thư mục.";
+"The group's identifier, for example group.com.example.app." = "Mã định danh nhóm, ví dụ group.com.example.app.";
+"To Folder" = "Thư mục đích";
 
 /* GPS language selection */
 "Use GPS for Language" = "Dùng GPS để chọn ngôn ngữ";

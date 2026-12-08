@@ -34,7 +34,7 @@ private func wqRun(_ work: @escaping () -> WQShortcutResult) async throws -> WQS
 
 struct WQListFolderIntent: AppIntent {
     static let title: LocalizedStringResource = "List Folder"
-    static let description = IntentDescription("Gives the paths of everything in a folder, in any app's container.",
+    static let description = IntentDescription("Gives the paths of everything in a folder, in any app's container. Needs Allow Shortcuts to Read Files in WQ Files' settings.",
                                                categoryName: "Files")
     static let openAppWhenRun = false
 
@@ -52,7 +52,7 @@ struct WQListFolderIntent: AppIntent {
 
 struct WQGetFileIntent: AppIntent {
     static let title: LocalizedStringResource = "Get File"
-    static let description = IntentDescription("Gives a file from any app's container to the next action.",
+    static let description = IntentDescription("Gives a file from any app's container to the next action. Needs Allow Shortcuts to Read Files in WQ Files' settings.",
                                                categoryName: "Files")
     static let openAppWhenRun = false
 
@@ -112,7 +112,7 @@ struct WQSaveFileIntent: AppIntent {
 struct WQCopyIntent: AppIntent {
     static let title: LocalizedStringResource = "Copy File or Folder"
     static let description = IntentDescription(
-        "Copies a file or folder into another folder, also between apps. A name that is taken is kept and the copy gets a number. Needs Allow Shortcuts to Change Files in WQ Files' settings.",
+        "Copies a file or folder into another folder, also between apps. A name that is taken is kept and the copy gets a number. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings.",
         categoryName: "Files")
     static let openAppWhenRun = false
 
@@ -134,7 +134,7 @@ struct WQCopyIntent: AppIntent {
 struct WQMoveIntent: AppIntent {
     static let title: LocalizedStringResource = "Move File or Folder"
     static let description = IntentDescription(
-        "Moves a file or folder into another folder. Nothing is replaced: if the name is taken there, the move is refused. Needs Allow Shortcuts to Change Files in WQ Files' settings.",
+        "Moves a file or folder into another folder. Nothing is replaced: if the name is taken there, the move is refused. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings.",
         categoryName: "Files")
     static let openAppWhenRun = false
 
@@ -276,7 +276,7 @@ struct WQBackUpAppGroupIntent: AppIntent {
 struct WQListBackupsIntent: AppIntent {
     static let title: LocalizedStringResource = "List App Backups"
     static let description = IntentDescription(
-        "Gives the folders of the backups WQ Files holds for an app or an App Group, newest first. Nothing is changed.",
+        "Gives the folders of the backups WQ Files holds for an app or an App Group, newest first. Nothing is changed. Needs Allow Shortcuts to Read Files in WQ Files' settings.",
         categoryName: "Apps")
     static let openAppWhenRun = false
 

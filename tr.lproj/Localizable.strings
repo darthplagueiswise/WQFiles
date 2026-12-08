@@ -746,8 +746,7 @@
 "Restore Backup…" = "Yedeği Geri Yükle…";
 "Show Item Counts" = "Öğe Sayılarını Göster";
 "There is no complete backup of %@ to restore." = "%@ için geri yüklenecek tam bir yedek yok.";
-"This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "%lu tam yedek ve içindeki her şey kalıcı olarak kaldırılır. Bu işlem geri alınamaz.";
-"This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "%lu tam yedek ve içindeki her şey kalıcı olarak kaldırılır. Bu işlem geri alınamaz.";
+"Selected: %lu. This permanently removes the selection and all its contents. It cannot be undone." = "Seçilen: %lu. Seçilen öğeler ve tüm içerikleri kalıcı olarak silinir. Bu işlem geri alınamaz.";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "Silmek, temizlemek veya boşaltmak için WQ Files'ın ana ekranında Silmeye İzin Ver'i açın.";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
@@ -1151,8 +1150,10 @@
 "\n\nThis data holds no %@ folder. Restoring it leaves the app's %@ as it is." = "\n\nBu veriler %@ klasörünü içermiyor. Geri yüklendiğinde uygulamanın %@ klasörü olduğu gibi kalır.";
 "The connection is not encrypted: others on the same network can read the password and the files. Share only on a network you trust." = "Bağlantı şifrelenmez: aynı ağdaki başkaları parolayı ve dosyaları okuyabilir. Yalnızca güvendiğiniz bir ağda paylaşın.";
 "Allow Shortcuts to Change Files" = "Kestirmelerin Dosyaları Değiştirmesine İzin Ver";
+"Allow Shortcuts to Read Files" = "Kestirmelerin Dosyaları Okumasına İzin Ver";
+"Shortcuts may not read files. Turn on Allow Shortcuts to Read Files in the settings of WQ Files." = "Kestirmeler dosyaları okuyamaz. WQ Files ayarlarında “Kestirmelerin Dosyaları Okumasına İzin Ver” seçeneğini açın.";
 "Shortcuts may not change files. Turn on Allow Shortcuts to Change Files in the settings of WQ Files." = "Kestirmeler dosyaları değiştiremez. WQ Files ayarlarında “Kestirmelerin Dosyaları Değiştirmesine İzin Ver” seçeneğini açın.";
-"Allow Shortcuts to Change Files: WQ Files adds actions to the Shortcuts app. Listing a folder and getting a file always work. When on, shortcuts and automations can also copy, move, rename, save and delete files, clean an app's caches and back up an app, without asking each time. Deleting and cleaning also need Allow Deleting." = "Kestirmelerin Dosyaları Değiştirmesine İzin Ver: WQ Files, Kestirmeler uygulamasına eylemler ekler. Bir klasörü listelemek ve bir dosyayı almak her zaman çalışır. Açıkken kestirmeler ve otomasyonlar her seferinde sormadan dosyaları kopyalayabilir, taşıyabilir, yeniden adlandırabilir, kaydedebilir ve silebilir, bir uygulamanın önbelleklerini temizleyebilir ve bir uygulamayı yedekleyebilir. Silme ve temizleme için “Silmeye İzin Ver” de gerekir.";
+"Allow Shortcuts to Read Files and to Change Files: WQ Files adds actions to the Shortcuts app. They run without opening WQ Files and without asking. Read Files lets shortcuts and automations list folders and backups and get files from any app's data. Change Files lets them copy, move, rename, save and delete files, clean an app's caches, and back up and restore apps; deleting and cleaning also need Allow Deleting. Turn them on only if you run shortcuts you trust: a shortcut that can read files can also send them anywhere." = "Kestirmelerin Dosyaları Okumasına ve Değiştirmesine İzin Ver: WQ Files, Kestirmeler uygulamasına eylemler ekler. Bu eylemler WQ Files açılmadan ve sormadan çalışır. Okuma, kestirmelerin ve otomasyonların klasörleri ve yedekleri listelemesine ve herhangi bir uygulamanın verilerinden dosya almasına izin verir. Değiştirme; dosyaları kopyalamaya, taşımaya, yeniden adlandırmaya, kaydetmeye ve silmeye, bir uygulamanın önbelleklerini temizlemeye ve uygulamaları yedekleyip geri yüklemeye izin verir; silme ve temizleme ayrıca “Silmeye İzin Ver” gerektirir. Bunları yalnızca güvendiğiniz kestirmeleri çalıştırıyorsanız açın: dosyaları okuyabilen bir kestirme onları her yere de gönderebilir.";
 "Choose a ZIP or Apps Manager .adbk file, or a folder that holds Documents or Library." = "Bir ZIP veya Apps Manager .adbk dosyası ya da Documents veya Library içeren bir klasör seçin.";
 "No app with this identifier was found. Use Copy Bundle ID in Apps or Cache Cleaner to get it." = "Bu tanıtıcıya sahip bir uygulama bulunamadı. Almak için Uygulamalar veya Önbellek Temizleyici içinde Bundle ID'yi Kopyala seçeneğini kullanın.";
 "This folder can't be moved or renamed: it holds an app's or the system's data." = "Bu klasör taşınamaz veya yeniden adlandırılamaz: bir uygulamanın veya sistemin verilerini içeriyor.";
@@ -1224,6 +1225,67 @@
 "%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ dosyalarını değiştirmeye devam etti; bu yüzden WQ Files geri yüklemeden önce güncel verilerin temiz bir kopyasını oluşturamadı. Hiçbir şey değiştirilmedi.\n\nUygulamayı kapatın (uygulama değiştiricide yukarı kaydırın), biraz bekleyin ve yeniden deneyin. Ya da yine de geri yükleyin: güncel verilerin kopyası o zaman olduğu gibi alınır ve o anda yazılmakta olan dosyalar kopyada eksik olabilir. Bu kopya yalnızca güncel verileri geri getirmek için gerekir.";
 "The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ Uygulama Grubundaki dosyalar değişmeye devam etti; bu yüzden WQ Files geri yüklemeden önce güncel verilerin temiz bir kopyasını oluşturamadı. Hiçbir şey değiştirilmedi.\n\nGrubu kullanan tüm uygulamaları kapatıp yeniden deneyin. Ya da yine de geri yükleyin: güncel verilerin kopyası o zaman olduğu gibi alınır ve o anda yazılmakta olan dosyalar kopyada eksik olabilir. Bu kopya yalnızca güncel verileri geri getirmek için gerekir.";
 " (taken while the app was writing)" = " (uygulama yazarken oluşturuldu)";
+
+/* Shortcuts action titles, descriptions, parameters, and summaries. */
+"App" = "Uygulama";
+"App or App Group" = "Uygulama veya uygulama grubu";
+"Back Up App Data" = "Uygulama verilerini yedekle";
+"Back Up App Group" = "Uygulama grubunu yedekle";
+"Back up ${bundleID}" = "Uygulama verilerini yedekle: ${bundleID}";
+"Back up the App Group ${groupID}" = "Uygulama grubunu yedekle: ${groupID}";
+"Backs up an App Group's folder like Apps → App Groups… → Back Up Data, and gives the backup's folder. Some apps keep most of their data in a group. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Uygulama grubu klasörünü yedekler ve yedek klasörünü döndürür. Bazı uygulamalar verilerinin çoğunu bir grupta tutar. WQ Files ayarlarında “Kestirmelerin Dosyaları Değiştirmesine İzin Ver” seçeneğinin açık olması gerekir.";
+"Backs up an app's Documents and Library like Apps → Back Up, and gives the backup's folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Uygulamanın Documents ve Library klasörlerini yedekler ve yedek klasörünü döndürür. WQ Files ayarlarında “Kestirmelerin Dosyaları Değiştirmesine İzin Ver” seçeneğinin açık olması gerekir.";
+"Backup" = "Yedek";
+"Clean App Caches" = "Uygulama önbelleğini temizle";
+"Clean the caches of ${bundleID}" = "Uygulama önbelleğini temizle: ${bundleID}";
+"Clears Library/Caches and tmp of one app, like the Cache Cleaner, and gives the number of bytes freed. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "Bir uygulamanın Library/Caches ve tmp klasörlerini temizler ve boşaltılan bayt sayısını döndürür. WQ Files ayarlarında “Kestirmelerin Dosyaları Değiştirmesine İzin Ver” ve “Silmeye İzin Ver” seçeneklerinin açık olması gerekir.";
+"Copies a file or folder into another folder, also between apps. A name that is taken is kept and the copy gets a number. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "Bir dosyayı veya klasörü uygulamalar arasında da kopyalar. Ad kullanımdaysa mevcut öğe korunur ve kopyaya numara eklenir. WQ Files ayarlarında “Kestirmelerin Dosyaları Okumasına İzin Ver + Kestirmelerin Dosyaları Değiştirmesine İzin Ver” seçeneğinin açık olması gerekir.";
+"Copy ${path} to ${folder}" = "Kopyala: ${path} → ${folder}";
+"Copy File or Folder" = "Dosya veya klasörü kopyala";
+"Delete ${path}" = "Sil: ${path}";
+"Delete File or Folder" = "Dosya veya klasörü sil";
+"Deletes a file or a folder with everything in it. Files are kept in WQ Files' Recently Deleted first. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "Dosya veya klasörü tüm içeriğiyle siler. Dosyalar önce WQ Files içindeki “Son Silinenler” bölümüne alınır. WQ Files ayarlarında “Kestirmelerin Dosyaları Değiştirmesine İzin Ver” ve “Silmeye İzin Ver” seçeneklerinin açık olması gerekir.";
+"Get ${path}" = "Dosya al: ${path}";
+"Get File" = "Dosya al";
+"Gives a file from any app's container to the next action. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "Uygulama kapsayıcısındaki bir dosyayı sonraki eyleme verir. WQ Files ayarlarında “Kestirmelerin Dosyaları Okumasına İzin Ver” seçeneğinin açık olması gerekir.";
+"Gives a file or folder a new name. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Dosya veya klasöre yeni bir ad verir. WQ Files ayarlarında “Kestirmelerin Dosyaları Değiştirmesine İzin Ver” seçeneğinin açık olması gerekir.";
+"Gives the folders of the backups WQ Files holds for an app or an App Group, newest first. Nothing is changed. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "Uygulama veya grup yedeklerinin klasörlerini en yeniden başlayarak döndürür. Hiçbir şeyi değiştirmez. WQ Files ayarlarında “Kestirmelerin Dosyaları Okumasına İzin Ver” seçeneğinin açık olması gerekir.";
+"Gives the paths of everything in a folder, in any app's container. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "Bir uygulamanın kapsayıcısındaki bir klasörün tüm öğelerinin yollarını döndürür. WQ Files ayarlarında “Kestirmelerin Dosyaları Okumasına İzin Ver” seçeneğinin açık olması gerekir.";
+"In Folder" = "Klasör içinde";
+"Item" = "Öğe";
+"Leave empty to keep the file's name." = "Dosya adını korumak için boş bırakın.";
+"List ${folder}" = "Klasör içeriğini listele: ${folder}";
+"List App Backups" = "Uygulama yedeklerini listele";
+"List Folder" = "Klasör içeriğini listele";
+"List the backups of ${identifier}" = "Uygulama yedeklerini listele: ${identifier}";
+"Makes a folder inside a folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Bir klasörün içinde yeni bir klasör oluşturur. WQ Files ayarlarında “Kestirmelerin Dosyaları Değiştirmesine İzin Ver” seçeneğinin açık olması gerekir.";
+"Move ${path} to ${folder}" = "Taşı: ${path} → ${folder}";
+"Move File or Folder" = "Dosya veya klasörü taşı";
+"Moves a file or folder into another folder. Nothing is replaced: if the name is taken there, the move is refused. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "Bir dosyayı veya klasörü taşır. Hedef klasörde ad zaten kullanılıyorsa taşıma reddedilir. WQ Files ayarlarında “Kestirmelerin Dosyaları Okumasına İzin Ver + Kestirmelerin Dosyaları Değiştirmesine İzin Ver” seçeneğinin açık olması gerekir.";
+"New Name" = "Yeni ad";
+"New folder ${name} in ${folder}" = "Yeni Klasör: ${name} → ${folder}";
+"Rename ${path} to ${name}" = "Yeniden Adlandır: ${path} → ${name}";
+"Rename File or Folder" = "Dosya veya klasörü yeniden adlandır";
+"Replace Existing" = "Var olan dosyayı değiştir";
+"Replaces the data of an app or App Group with one of its WQ Files backups, like Restore in Apps, and gives the data folder. It does not ask: the current data is backed up first and put back if anything fails. Close the app first. A backup that is unverified or was changed after it was made is refused. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Bir uygulama veya grubun verilerini onay istemeden WQ Files yedeğiyle değiştirir ve veri klasörünü döndürür. Önce uygulamayı kapatın. Geçerli veriler önce yedeklenir ve hata olursa geri konur. Doğrulanmamış veya sonradan değiştirilmiş yedekler reddedilir. WQ Files ayarlarında “Kestirmelerin Dosyaları Değiştirmesine İzin Ver” seçeneğinin açık olması gerekir.";
+"Restore App Backup" = "Uygulama yedeğini geri yükle";
+"Restore the backup ${backup}" = "Geri Yükle: ${backup}";
+"Save ${file} in ${folder}" = "Kaydet: ${file} → ${folder}";
+"Save File" = "Dosyayı kaydet";
+"Saves a file into a folder of any app's container. Without Replace, a file of the same name is kept and the new one gets a number. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "Bir dosyayı uygulama kapsayıcısına kaydeder. Değiştirme kapalıysa mevcut dosya kalır ve yeni dosyaya numara eklenir. WQ Files ayarlarında “Kestirmelerin Dosyaları Değiştirmesine İzin Ver” seçeneğinin açık olması gerekir.";
+"The app's bundle identifier or the group's identifier, for example com.example.app or group.com.example.app." = "Uygulamanın paket kimliği veya grubun kimliği, örneğin com.example.app ya da group.com.example.app.";
+"The app's bundle identifier, for example com.example.app." = "Uygulamanın paket kimliği, örneğin com.example.app.";
+"The backup's folder, as List App Backups or Back Up App Data gives it." = "“Uygulama yedeklerini listele” veya “Uygulama verilerini yedekle” eyleminin döndürdüğü yedek klasörü.";
+"The file from before is kept in WQ Files' Backups." = "Önceki dosya WQ Files yedeklerinde saklanır.";
+"The full path of the file or folder." = "Dosyanın veya klasörün tam yolu.";
+"The full path of the file." = "Dosyanın tam yolu.";
+"The full path of the folder to copy into." = "Klasörün tam yolu.";
+"The full path of the folder to make it in." = "Klasörün tam yolu.";
+"The full path of the folder to move into." = "Klasörün tam yolu.";
+"The full path of the folder to save into." = "Klasörün tam yolu.";
+"The full path of the folder." = "Klasörün tam yolu.";
+"The group's identifier, for example group.com.example.app." = "Grubun kimliği, örneğin group.com.example.app.";
+"To Folder" = "Hedef klasör";
 
 /* GPS language selection */
 "Use GPS for Language" = "Dil için GPS kullan";

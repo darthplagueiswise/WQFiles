@@ -21,6 +21,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.9.50",
+          "buildVersion": "124",
+          "date": "2026-12-07",
+          "size": 3618141,
+          "downloadURL": "https://github.com/kolbicz/WQFiles/releases/download/v0.9.50/WQFiles.ipa",
+          "localizedDescription": "Folder sizes are back where 0.9.40 showed \"size unavailable\", 30 new languages, a separate switch for Shortcuts that read files (shortcuts that list folders or get files need it turned on), and restores that go through when you chose Restore Anyway.",
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "0.9.40",
           "buildVersion": "122",
           "date": "2026-12-04",

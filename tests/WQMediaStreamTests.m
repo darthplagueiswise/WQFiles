@@ -137,6 +137,17 @@ static void TestReader(NSString *dir)
     for (NSUInteger i = 0; i < bytes.length; i++) ((uint8_t *)bytes.mutableBytes)[i] = (uint8_t)(i * 7);
     [bytes writeToFile:path atomically:NO];
 
+    // A reader that could not be made owns no descriptor: it must not close
+    // descriptor 0 (zeroed storage) when it is released.
+    int probe = open("/dev/null", O_RDONLY);
+    CHECK(probe >= 0);
+    int low = dup2(probe, 0);
+    CHECK(low == 0);
+    @autoreleasepool { CHECK([[WQMediaFileReader alloc] initWithDescriptor:-1] == nil); }
+    CHECK(fcntl(0, F_GETFD) != -1);
+    @autoreleasepool { CHECK([[WQMediaFileReader alloc] initWithDescriptor:open(dir.fileSystemRepresentation, O_RDONLY)] == nil); }
+    CHECK(fcntl(0, F_GETFD) != -1);
+    close(probe);
     CHECK([[WQMediaFileReader alloc] initWithDescriptor:-1] == nil);
     CHECK([[WQMediaFileReader alloc] initWithDescriptor:open(dir.fileSystemRepresentation, O_RDONLY)] == nil);
 

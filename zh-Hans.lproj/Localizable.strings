@@ -746,8 +746,7 @@
 "Restore Backup…" = "还原备份…";
 "Show Item Counts" = "显示项目数量";
 "There is no complete backup of %@ to restore." = "没有可还原的 %@ 完整备份。";
-"This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "这会永久删除 %lu 个完整备份及其中的所有内容，且无法撤销。";
-"This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "这会永久删除 %lu 个完整备份及其中的所有内容，且无法撤销。";
+"Selected: %lu. This permanently removes the selection and all its contents. It cannot be undone." = "已选择：%lu。所选项目及其全部内容将被永久删除。此操作无法撤销。";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "请在 WQ Files 首页开启“允许删除”后，才能删除、清除或清理。";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
@@ -1151,8 +1150,10 @@
 "\n\nThis data holds no %@ folder. Restoring it leaves the app's %@ as it is." = "\n\n此数据不含 %@ 文件夹。恢复它时，App 的 %@ 保持不变。";
 "The connection is not encrypted: others on the same network can read the password and the files. Share only on a network you trust." = "连接未加密：同一网络中的其他人可以读取密码和文件。请只在你信任的网络中共享。";
 "Allow Shortcuts to Change Files" = "允许快捷指令更改文件";
+"Allow Shortcuts to Read Files" = "允许快捷指令读取文件";
+"Shortcuts may not read files. Turn on Allow Shortcuts to Read Files in the settings of WQ Files." = "快捷指令不能读取文件。请在 WQ Files 的设置中打开“允许快捷指令读取文件”。";
 "Shortcuts may not change files. Turn on Allow Shortcuts to Change Files in the settings of WQ Files." = "快捷指令不能更改文件。请在 WQ Files 的设置中打开“允许快捷指令更改文件”。";
-"Allow Shortcuts to Change Files: WQ Files adds actions to the Shortcuts app. Listing a folder and getting a file always work. When on, shortcuts and automations can also copy, move, rename, save and delete files, clean an app's caches and back up an app, without asking each time. Deleting and cleaning also need Allow Deleting." = "允许快捷指令更改文件：WQ Files 会向“快捷指令”App 添加操作。列出文件夹和获取文件始终可用。打开后，快捷指令和自动化还可以复制、移动、重命名、保存和删除文件，清理某个 App 的缓存以及备份某个 App，且不会每次询问。删除和清理还需要打开“允许删除”。";
+"Allow Shortcuts to Read Files and to Change Files: WQ Files adds actions to the Shortcuts app. They run without opening WQ Files and without asking. Read Files lets shortcuts and automations list folders and backups and get files from any app's data. Change Files lets them copy, move, rename, save and delete files, clean an app's caches, and back up and restore apps; deleting and cleaning also need Allow Deleting. Turn them on only if you run shortcuts you trust: a shortcut that can read files can also send them anywhere." = "允许快捷指令读取和更改文件：WQ Files 会向“快捷指令”App 添加操作。这些操作运行时不会打开 WQ Files，也不会询问。读取可让快捷指令和自动化列出文件夹和备份，并从任何 App 的数据中获取文件。更改可让它们复制、移动、重命名、保存和删除文件，清理 App 的缓存，以及备份和恢复 App；删除和清理还需要打开“允许删除”。只有在你只运行可信的快捷指令时才打开：能读取文件的快捷指令也能把文件发送到任何地方。";
 "Choose a ZIP or Apps Manager .adbk file, or a folder that holds Documents or Library." = "选择 ZIP 或 Apps Manager 的 .adbk 文件，或包含 Documents 或 Library 的文件夹。";
 "No app with this identifier was found. Use Copy Bundle ID in Apps or Cache Cleaner to get it." = "未找到使用此标识符的 App。请在“App”或“缓存清理”中使用“复制 Bundle ID”获取。";
 "This folder can't be moved or renamed: it holds an app's or the system's data." = "无法移动或重命名此文件夹：其中包含某个 App 或系统的数据。";
@@ -1224,6 +1225,67 @@
 "%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ 一直在更改其文件，因此 WQ Files 无法在还原前为当前数据制作干净的副本。未做任何更改。\n\n请关闭该应用（在应用切换器中将其上滑），稍等片刻后重试。也可以仍然还原：此时会按现状保存当前数据的副本，其中正在写入的文件可能不完整。该副本仅用于把当前数据恢复回来。";
 "The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "应用组 %@ 中的文件一直在变化，因此 WQ Files 无法在还原前为当前数据制作干净的副本。未做任何更改。\n\n请关闭所有使用该应用组的应用后重试。也可以仍然还原：此时会按现状保存当前数据的副本，其中正在写入的文件可能不完整。该副本仅用于把当前数据恢复回来。";
 " (taken while the app was writing)" = "（在应用写入期间创建）";
+
+/* Shortcuts action titles, descriptions, parameters, and summaries. */
+"App" = "应用";
+"App or App Group" = "应用或应用组";
+"Back Up App Data" = "备份应用数据";
+"Back Up App Group" = "备份应用组";
+"Back up ${bundleID}" = "备份应用数据：${bundleID}";
+"Back up the App Group ${groupID}" = "备份应用组：${groupID}";
+"Backs up an App Group's folder like Apps → App Groups… → Back Up Data, and gives the backup's folder. Some apps keep most of their data in a group. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "备份应用组的文件夹，并返回备份文件夹。某些应用将大部分数据存储在应用组中。 需要在 WQ Files 的设置中开启“允许快捷指令更改文件”。";
+"Backs up an app's Documents and Library like Apps → Back Up, and gives the backup's folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "备份应用的 Documents 和 Library，并返回备份文件夹。 需要在 WQ Files 的设置中开启“允许快捷指令更改文件”。";
+"Backup" = "备份";
+"Clean App Caches" = "清理应用缓存";
+"Clean the caches of ${bundleID}" = "清理应用缓存：${bundleID}";
+"Clears Library/Caches and tmp of one app, like the Cache Cleaner, and gives the number of bytes freed. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "清理单个应用的 Library/Caches 和 tmp，并返回释放的字节数。 需要在 WQ Files 的设置中开启“允许快捷指令更改文件”和“允许删除”。";
+"Copies a file or folder into another folder, also between apps. A name that is taken is kept and the copy gets a number. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "拷贝文件或文件夹，也可跨应用拷贝。有同名项目时会保留现有项目，并为副本添加编号。 需要在 WQ Files 的设置中开启“允许快捷指令读取文件 + 允许快捷指令更改文件”。";
+"Copy ${path} to ${folder}" = "复制：${path} → ${folder}";
+"Copy File or Folder" = "拷贝文件或文件夹";
+"Delete ${path}" = "删除：${path}";
+"Delete File or Folder" = "删除文件或文件夹";
+"Deletes a file or a folder with everything in it. Files are kept in WQ Files' Recently Deleted first. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "删除文件或文件夹及其全部内容。文件会先移入 WQ Files 的“最近删除”。 需要在 WQ Files 的设置中开启“允许快捷指令更改文件”和“允许删除”。";
+"Get ${path}" = "获取文件：${path}";
+"Get File" = "获取文件";
+"Gives a file from any app's container to the next action. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "将应用容器中的文件传递给下一个操作。 需要在 WQ Files 的设置中开启“允许快捷指令读取文件”。";
+"Gives a file or folder a new name. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "为文件或文件夹指定新名称。 需要在 WQ Files 的设置中开启“允许快捷指令更改文件”。";
+"Gives the folders of the backups WQ Files holds for an app or an App Group, newest first. Nothing is changed. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "返回应用或应用组的备份文件夹，最新的在前。不会修改任何内容。 需要在 WQ Files 的设置中开启“允许快捷指令读取文件”。";
+"Gives the paths of everything in a folder, in any app's container. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "返回任意应用容器内某个文件夹中所有项目的路径。 需要在 WQ Files 的设置中开启“允许快捷指令读取文件”。";
+"In Folder" = "在文件夹中";
+"Item" = "项目";
+"Leave empty to keep the file's name." = "留空以保留文件名。";
+"List ${folder}" = "列出文件夹内容：${folder}";
+"List App Backups" = "列出应用备份";
+"List Folder" = "列出文件夹内容";
+"List the backups of ${identifier}" = "列出应用备份：${identifier}";
+"Makes a folder inside a folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "在另一个文件夹中创建文件夹。 需要在 WQ Files 的设置中开启“允许快捷指令更改文件”。";
+"Move ${path} to ${folder}" = "移动：${path} → ${folder}";
+"Move File or Folder" = "移动文件或文件夹";
+"Moves a file or folder into another folder. Nothing is replaced: if the name is taken there, the move is refused. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "移动文件或文件夹。目标文件夹中已有同名项目时会拒绝移动。 需要在 WQ Files 的设置中开启“允许快捷指令读取文件 + 允许快捷指令更改文件”。";
+"New Name" = "新名称";
+"New folder ${name} in ${folder}" = "新建文件夹：${name} → ${folder}";
+"Rename ${path} to ${name}" = "重命名：${path} → ${name}";
+"Rename File or Folder" = "重命名文件或文件夹";
+"Replace Existing" = "替换现有文件";
+"Replaces the data of an app or App Group with one of its WQ Files backups, like Restore in Apps, and gives the data folder. It does not ask: the current data is backed up first and put back if anything fails. Close the app first. A backup that is unverified or was changed after it was made is refused. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "无需确认就用 WQ Files 的备份替换应用或应用组的数据，并返回数据文件夹。请先关闭应用。当前数据会先备份，失败时会还原。未经验证或创建后有改动的备份会被拒绝。 需要在 WQ Files 的设置中开启“允许快捷指令更改文件”。";
+"Restore App Backup" = "还原应用备份";
+"Restore the backup ${backup}" = "还原备份：${backup}";
+"Save ${file} in ${folder}" = "保存：${file} → ${folder}";
+"Save File" = "保存文件";
+"Saves a file into a folder of any app's container. Without Replace, a file of the same name is kept and the new one gets a number. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "将文件保存到应用容器。关闭替换时会保留同名文件，并为新文件添加编号。 需要在 WQ Files 的设置中开启“允许快捷指令更改文件”。";
+"The app's bundle identifier or the group's identifier, for example com.example.app or group.com.example.app." = "应用的包标识符或应用组标识符，例如 com.example.app 或 group.com.example.app。";
+"The app's bundle identifier, for example com.example.app." = "应用的包标识符，例如 com.example.app。";
+"The backup's folder, as List App Backups or Back Up App Data gives it." = "由“列出应用备份”或“备份应用数据”返回的备份文件夹。";
+"The file from before is kept in WQ Files' Backups." = "原文件会保留在 WQ Files 的备份中。";
+"The full path of the file or folder." = "文件或文件夹的完整路径。";
+"The full path of the file." = "文件的完整路径。";
+"The full path of the folder to copy into." = "文件夹的完整路径。";
+"The full path of the folder to make it in." = "文件夹的完整路径。";
+"The full path of the folder to move into." = "文件夹的完整路径。";
+"The full path of the folder to save into." = "文件夹的完整路径。";
+"The full path of the folder." = "文件夹的完整路径。";
+"The group's identifier, for example group.com.example.app." = "应用组标识符，例如 group.com.example.app。";
+"To Folder" = "目标文件夹";
 
 /* GPS language selection */
 "Use GPS for Language" = "使用 GPS 选择语言";

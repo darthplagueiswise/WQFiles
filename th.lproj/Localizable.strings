@@ -746,8 +746,7 @@
 "Restore Backup…" = "กู้คืนข้อมูลสำรอง…";
 "Show Item Counts" = "แสดงจำนวนรายการ";
 "There is no complete backup of %@ to restore." = "ไม่มีข้อมูลสำรองที่สมบูรณ์ของ %@ ให้กู้คืน";
-"This permanently removes %lu complete backup and everything inside it. It cannot be undone." = "การดำเนินการนี้จะลบข้อมูลสำรองที่สมบูรณ์ %lu รายการและทุกอย่างในนั้นอย่างถาวร ไม่สามารถเลิกทำได้";
-"This permanently removes %lu complete backups and everything inside them. It cannot be undone." = "การดำเนินการนี้จะลบข้อมูลสำรองที่สมบูรณ์ %lu รายการและทุกอย่างในนั้นอย่างถาวร ไม่สามารถเลิกทำได้";
+"Selected: %lu. This permanently removes the selection and all its contents. It cannot be undone." = "เลือกแล้ว: %lu รายการ รายการที่เลือกและเนื้อหาทั้งหมดภายในจะถูกลบอย่างถาวร การดำเนินการนี้ไม่สามารถย้อนกลับได้";
 "Turn on Allow Deleting on the start screen of WQ Files to delete, clear or clean." = "เปิด อนุญาตให้ลบ ในหน้าจอเริ่มต้นของ WQ Files เพื่อลบ ล้าง หรือทำความสะอาด";
 
 /* 0.9.1: offloaded apps, Import as Backup, Keep Data Before Restore */
@@ -1151,8 +1150,10 @@
 "\n\nThis data holds no %@ folder. Restoring it leaves the app's %@ as it is." = "\n\nข้อมูลนี้ไม่มีโฟลเดอร์ %@ การกู้คืนจะคง %@ ของแอปไว้ตามเดิม";
 "The connection is not encrypted: others on the same network can read the password and the files. Share only on a network you trust." = "การเชื่อมต่อไม่ได้เข้ารหัส ผู้อื่นในเครือข่ายเดียวกันสามารถอ่านรหัสผ่านและไฟล์ได้ โปรดแชร์เฉพาะในเครือข่ายที่คุณไว้ใจ";
 "Allow Shortcuts to Change Files" = "อนุญาตให้คำสั่งลัดเปลี่ยนแปลงไฟล์";
+"Allow Shortcuts to Read Files" = "อนุญาตให้คำสั่งลัดอ่านไฟล์";
+"Shortcuts may not read files. Turn on Allow Shortcuts to Read Files in the settings of WQ Files." = "คำสั่งลัดไม่ได้รับอนุญาตให้อ่านไฟล์ โปรดเปิด “อนุญาตให้คำสั่งลัดอ่านไฟล์” ในการตั้งค่าของ WQ Files";
 "Shortcuts may not change files. Turn on Allow Shortcuts to Change Files in the settings of WQ Files." = "คำสั่งลัดไม่ได้รับอนุญาตให้เปลี่ยนแปลงไฟล์ โปรดเปิด “อนุญาตให้คำสั่งลัดเปลี่ยนแปลงไฟล์” ในการตั้งค่าของ WQ Files";
-"Allow Shortcuts to Change Files: WQ Files adds actions to the Shortcuts app. Listing a folder and getting a file always work. When on, shortcuts and automations can also copy, move, rename, save and delete files, clean an app's caches and back up an app, without asking each time. Deleting and cleaning also need Allow Deleting." = "อนุญาตให้คำสั่งลัดเปลี่ยนแปลงไฟล์: WQ Files เพิ่มการทำงานลงในแอปคำสั่งลัด การแสดงรายการโฟลเดอร์และการรับไฟล์ใช้ได้เสมอ เมื่อเปิด คำสั่งลัดและการทำงานอัตโนมัติจะคัดลอก ย้าย เปลี่ยนชื่อ บันทึก และลบไฟล์ ล้างแคชของแอป และสำรองข้อมูลแอปได้ด้วย โดยไม่ถามทุกครั้ง การลบและการล้างต้องเปิด “อนุญาตให้ลบ” ด้วย";
+"Allow Shortcuts to Read Files and to Change Files: WQ Files adds actions to the Shortcuts app. They run without opening WQ Files and without asking. Read Files lets shortcuts and automations list folders and backups and get files from any app's data. Change Files lets them copy, move, rename, save and delete files, clean an app's caches, and back up and restore apps; deleting and cleaning also need Allow Deleting. Turn them on only if you run shortcuts you trust: a shortcut that can read files can also send them anywhere." = "อนุญาตให้คำสั่งลัดอ่านไฟล์และเปลี่ยนแปลงไฟล์: WQ Files เพิ่มการทำงานลงในแอปคำสั่งลัด การทำงานเหล่านี้ทำงานโดยไม่เปิด WQ Files และไม่ถาม การอ่านทำให้คำสั่งลัดและการทำงานอัตโนมัติแสดงรายการโฟลเดอร์และข้อมูลสำรอง และรับไฟล์จากข้อมูลของแอปใดก็ได้ การเปลี่ยนแปลงทำให้คัดลอก ย้าย เปลี่ยนชื่อ บันทึก และลบไฟล์ ล้างแคชของแอป รวมถึงสำรองและกู้คืนแอปได้ การลบและการล้างต้องเปิด “อนุญาตให้ลบ” ด้วย เปิดเฉพาะเมื่อคุณเรียกใช้คำสั่งลัดที่เชื่อถือได้เท่านั้น: คำสั่งลัดที่อ่านไฟล์ได้ก็ส่งไฟล์ไปที่ใดก็ได้เช่นกัน";
 "Choose a ZIP or Apps Manager .adbk file, or a folder that holds Documents or Library." = "เลือกไฟล์ ZIP หรือ .adbk ของ Apps Manager หรือโฟลเดอร์ที่มี Documents หรือ Library";
 "No app with this identifier was found. Use Copy Bundle ID in Apps or Cache Cleaner to get it." = "ไม่พบแอปที่มีตัวระบุนี้ ใช้ “คัดลอก Bundle ID” ในหน้า “แอป” หรือ “ตัวล้างแคช” เพื่อรับตัวระบุ";
 "This folder can't be moved or renamed: it holds an app's or the system's data." = "ไม่สามารถย้ายหรือเปลี่ยนชื่อโฟลเดอร์นี้ได้ เนื่องจากมีข้อมูลของแอปหรือของระบบ";
@@ -1224,6 +1225,67 @@
 "%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "%@ เปลี่ยนไฟล์ของตัวเองอยู่ตลอด WQ Files จึงไม่สามารถทำสำเนาที่สมบูรณ์ของข้อมูลปัจจุบันก่อนการกู้คืนได้ ไม่มีการเปลี่ยนแปลงใด ๆ\n\nปิดแอป (ปัดขึ้นในตัวสลับแอป) รอสักครู่แล้วลองอีกครั้ง หรือกู้คืนต่อไป: สำเนาของข้อมูลปัจจุบันจะถูกเก็บตามสภาพที่เป็นอยู่ และไฟล์ที่กำลังถูกเขียนในขณะนั้นอาจไม่สมบูรณ์ในสำเนา สำเนานี้จำเป็นเฉพาะเมื่อต้องนำข้อมูลปัจจุบันกลับมา";
 "The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back." = "ไฟล์ใน App Group %@ เปลี่ยนแปลงอยู่ตลอด WQ Files จึงไม่สามารถทำสำเนาที่สมบูรณ์ของข้อมูลปัจจุบันก่อนการกู้คืนได้ ไม่มีการเปลี่ยนแปลงใด ๆ\n\nปิดแอปทั้งหมดที่ใช้กลุ่มนี้แล้วลองอีกครั้ง หรือกู้คืนต่อไป: สำเนาของข้อมูลปัจจุบันจะถูกเก็บตามสภาพที่เป็นอยู่ และไฟล์ที่กำลังถูกเขียนในขณะนั้นอาจไม่สมบูรณ์ในสำเนา สำเนานี้จำเป็นเฉพาะเมื่อต้องนำข้อมูลปัจจุบันกลับมา";
 " (taken while the app was writing)" = " (สร้างขณะที่แอปกำลังเขียน)";
+
+/* Shortcuts action titles, descriptions, parameters, and summaries. */
+"App" = "แอป";
+"App or App Group" = "แอปหรือกลุ่มแอป";
+"Back Up App Data" = "สำรองข้อมูลแอป";
+"Back Up App Group" = "สำรองข้อมูลกลุ่มแอป";
+"Back up ${bundleID}" = "สำรองข้อมูลแอป: ${bundleID}";
+"Back up the App Group ${groupID}" = "สำรองข้อมูลกลุ่มแอป: ${groupID}";
+"Backs up an App Group's folder like Apps → App Groups… → Back Up Data, and gives the backup's folder. Some apps keep most of their data in a group. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "สำรองโฟลเดอร์ของกลุ่มแอปและส่งคืนโฟลเดอร์ข้อมูลสำรอง บางแอปเก็บข้อมูลส่วนใหญ่ไว้ในกลุ่ม ต้องเปิด “อนุญาตให้คำสั่งลัดเปลี่ยนแปลงไฟล์” ในการตั้งค่า WQ Files";
+"Backs up an app's Documents and Library like Apps → Back Up, and gives the backup's folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "สำรอง Documents และ Library ของแอปและส่งคืนโฟลเดอร์ข้อมูลสำรอง ต้องเปิด “อนุญาตให้คำสั่งลัดเปลี่ยนแปลงไฟล์” ในการตั้งค่า WQ Files";
+"Backup" = "ข้อมูลสำรอง";
+"Clean App Caches" = "ล้างแคชของแอป";
+"Clean the caches of ${bundleID}" = "ล้างแคชของแอป: ${bundleID}";
+"Clears Library/Caches and tmp of one app, like the Cache Cleaner, and gives the number of bytes freed. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "ล้าง Library/Caches และ tmp ของแอปหนึ่งแอป และส่งคืนจำนวนไบต์ที่ได้คืน ต้องเปิด “อนุญาตให้คำสั่งลัดเปลี่ยนแปลงไฟล์” และ “อนุญาตให้ลบ” ในการตั้งค่า WQ Files";
+"Copies a file or folder into another folder, also between apps. A name that is taken is kept and the copy gets a number. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "คัดลอกไฟล์หรือโฟลเดอร์ รวมถึงการคัดลอกระหว่างแอป หากชื่อซ้ำ ระบบจะเก็บรายการเดิมไว้และเพิ่มตัวเลขให้สำเนา ต้องเปิด “อนุญาตให้คำสั่งลัดอ่านไฟล์ + อนุญาตให้คำสั่งลัดเปลี่ยนแปลงไฟล์” ในการตั้งค่า WQ Files";
+"Copy ${path} to ${folder}" = "คัดลอก: ${path} → ${folder}";
+"Copy File or Folder" = "คัดลอกไฟล์หรือโฟลเดอร์";
+"Delete ${path}" = "ลบ: ${path}";
+"Delete File or Folder" = "ลบไฟล์หรือโฟลเดอร์";
+"Deletes a file or a folder with everything in it. Files are kept in WQ Files' Recently Deleted first. Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files." = "ลบไฟล์หรือโฟลเดอร์พร้อมเนื้อหาทั้งหมด โดยไฟล์จะถูกย้ายไปที่ “ลบล่าสุด” ใน WQ Files ก่อน ต้องเปิด “อนุญาตให้คำสั่งลัดเปลี่ยนแปลงไฟล์” และ “อนุญาตให้ลบ” ในการตั้งค่า WQ Files";
+"Get ${path}" = "รับไฟล์: ${path}";
+"Get File" = "รับไฟล์";
+"Gives a file from any app's container to the next action. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "ส่งไฟล์จากคอนเทนเนอร์ของแอปให้การทำงานถัดไป ต้องเปิด “อนุญาตให้คำสั่งลัดอ่านไฟล์” ในการตั้งค่า WQ Files";
+"Gives a file or folder a new name. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "เปลี่ยนชื่อไฟล์หรือโฟลเดอร์ ต้องเปิด “อนุญาตให้คำสั่งลัดเปลี่ยนแปลงไฟล์” ในการตั้งค่า WQ Files";
+"Gives the folders of the backups WQ Files holds for an app or an App Group, newest first. Nothing is changed. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "ส่งคืนโฟลเดอร์ข้อมูลสำรองของแอปหรือกลุ่มแอป เรียงจากใหม่ไปเก่า โดยไม่เปลี่ยนแปลงข้อมูล ต้องเปิด “อนุญาตให้คำสั่งลัดอ่านไฟล์” ในการตั้งค่า WQ Files";
+"Gives the paths of everything in a folder, in any app's container. Needs Allow Shortcuts to Read Files in WQ Files' settings." = "แสดงเส้นทางของทุกรายการในโฟลเดอร์ที่อยู่ในคอนเทนเนอร์ของแอป ต้องเปิด “อนุญาตให้คำสั่งลัดอ่านไฟล์” ในการตั้งค่า WQ Files";
+"In Folder" = "ในโฟลเดอร์";
+"Item" = "รายการ";
+"Leave empty to keep the file's name." = "เว้นว่างไว้เพื่อใช้ชื่อไฟล์เดิม";
+"List ${folder}" = "แสดงรายการในโฟลเดอร์: ${folder}";
+"List App Backups" = "แสดงรายการข้อมูลสำรองของแอป";
+"List Folder" = "แสดงรายการในโฟลเดอร์";
+"List the backups of ${identifier}" = "แสดงรายการข้อมูลสำรองของแอป: ${identifier}";
+"Makes a folder inside a folder. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "สร้างโฟลเดอร์ภายในอีกโฟลเดอร์หนึ่ง ต้องเปิด “อนุญาตให้คำสั่งลัดเปลี่ยนแปลงไฟล์” ในการตั้งค่า WQ Files";
+"Move ${path} to ${folder}" = "ย้าย: ${path} → ${folder}";
+"Move File or Folder" = "ย้ายไฟล์หรือโฟลเดอร์";
+"Moves a file or folder into another folder. Nothing is replaced: if the name is taken there, the move is refused. Needs Allow Shortcuts to Read Files + Allow Shortcuts to Change Files in WQ Files' settings." = "ย้ายไฟล์หรือโฟลเดอร์ หากมีชื่อเดียวกันในโฟลเดอร์ปลายทาง ระบบจะปฏิเสธการย้าย ต้องเปิด “อนุญาตให้คำสั่งลัดอ่านไฟล์ + อนุญาตให้คำสั่งลัดเปลี่ยนแปลงไฟล์” ในการตั้งค่า WQ Files";
+"New Name" = "ชื่อใหม่";
+"New folder ${name} in ${folder}" = "โฟลเดอร์ใหม่: ${name} → ${folder}";
+"Rename ${path} to ${name}" = "เปลี่ยนชื่อ: ${path} → ${name}";
+"Rename File or Folder" = "เปลี่ยนชื่อไฟล์หรือโฟลเดอร์";
+"Replace Existing" = "แทนที่ไฟล์ที่มีอยู่";
+"Replaces the data of an app or App Group with one of its WQ Files backups, like Restore in Apps, and gives the data folder. It does not ask: the current data is backed up first and put back if anything fails. Close the app first. A backup that is unverified or was changed after it was made is refused. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "แทนที่ข้อมูลของแอปหรือกลุ่มด้วยข้อมูลสำรองของ WQ Files โดยไม่ขอคำยืนยัน แล้วส่งคืนโฟลเดอร์ข้อมูล ให้ปิดแอปก่อน ระบบจะสำรองข้อมูลปัจจุบันไว้และนำกลับคืนหากล้มเหลว ข้อมูลสำรองที่ยังไม่ได้ตรวจสอบหรือถูกแก้ไขจะถูกปฏิเสธ ต้องเปิด “อนุญาตให้คำสั่งลัดเปลี่ยนแปลงไฟล์” ในการตั้งค่า WQ Files";
+"Restore App Backup" = "กู้คืนข้อมูลสำรองของแอป";
+"Restore the backup ${backup}" = "กู้คืน: ${backup}";
+"Save ${file} in ${folder}" = "บันทึก: ${file} → ${folder}";
+"Save File" = "บันทึกไฟล์";
+"Saves a file into a folder of any app's container. Without Replace, a file of the same name is kept and the new one gets a number. Needs Allow Shortcuts to Change Files in WQ Files' settings." = "บันทึกไฟล์ในคอนเทนเนอร์ของแอป หากปิดการแทนที่ ระบบจะเก็บไฟล์เดิมไว้และเพิ่มตัวเลขให้ชื่อไฟล์ใหม่ ต้องเปิด “อนุญาตให้คำสั่งลัดเปลี่ยนแปลงไฟล์” ในการตั้งค่า WQ Files";
+"The app's bundle identifier or the group's identifier, for example com.example.app or group.com.example.app." = "ตัวระบุชุดของแอปหรือตัวระบุกลุ่ม เช่น com.example.app หรือ group.com.example.app";
+"The app's bundle identifier, for example com.example.app." = "ตัวระบุชุดของแอป เช่น com.example.app";
+"The backup's folder, as List App Backups or Back Up App Data gives it." = "โฟลเดอร์ข้อมูลสำรองที่ได้จาก “แสดงรายการข้อมูลสำรองของแอป” หรือ “สำรองข้อมูลแอป”";
+"The file from before is kept in WQ Files' Backups." = "ไฟล์เดิมจะเก็บไว้ในข้อมูลสำรองของ WQ Files";
+"The full path of the file or folder." = "เส้นทางแบบเต็มของไฟล์หรือโฟลเดอร์";
+"The full path of the file." = "เส้นทางแบบเต็มของไฟล์";
+"The full path of the folder to copy into." = "เส้นทางแบบเต็มของโฟลเดอร์";
+"The full path of the folder to make it in." = "เส้นทางแบบเต็มของโฟลเดอร์";
+"The full path of the folder to move into." = "เส้นทางแบบเต็มของโฟลเดอร์";
+"The full path of the folder to save into." = "เส้นทางแบบเต็มของโฟลเดอร์";
+"The full path of the folder." = "เส้นทางแบบเต็มของโฟลเดอร์";
+"The group's identifier, for example group.com.example.app." = "ตัวระบุกลุ่ม เช่น group.com.example.app";
+"To Folder" = "โฟลเดอร์ปลายทาง";
 
 /* GPS language selection */
 "Use GPS for Language" = "ใช้ GPS เพื่อเลือกภาษา";
