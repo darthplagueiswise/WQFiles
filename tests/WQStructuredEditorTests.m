@@ -115,10 +115,13 @@ static void testNestedBinaryCarriers(void)
     id<WQEditableField> first = items.children[0];
     id<WQEditableField> second = items.children[1];
     id<WQEditableField> third = items.children[2];
-    id<WQEditableField> field = [first.children.firstObject children][0];
+    id<WQEditableField> rawCarrier = first.children.firstObject;
+    id<WQEditableField> encodedCarrier = second.children.firstObject;
+    id<WQEditableField> textCarrier = third.children.firstObject;
+    id<WQEditableField> field = rawCarrier.children.firstObject;
     assert([field.title isEqual:@"sample"] && [[field.children.firstObject text] isEqual:@"1"]);
-    assert([[[second.children.firstObject children][0] title] isEqual:@"sample"]);
-    assert([[[third.children.firstObject children][0] title] isEqual:@"view"]);
+    assert([[encodedCarrier.children.firstObject title] isEqual:@"sample"]);
+    assert([[textCarrier.children.firstObject title] isEqual:@"view"]);
     assert([doc.encodedData isEqual:plist]);
     assert([field.children.firstObject setEditedText:@"128"]);
     NSDictionary *edited = [NSPropertyListSerialization propertyListWithData:doc.encodedData options:0 format:NULL error:NULL];
@@ -131,7 +134,8 @@ static void testNestedBinaryCarriers(void)
     [mp appendData:wire];
     WQMessagePack *pack = [WQMessagePack documentWithData:mp];
     id<WQEditableField> array = pack.fields.firstObject;
-    field = [array.children.firstObject children][0];
+    id<WQEditableField> packedCarrier = array.children.firstObject;
+    field = packedCarrier.children.firstObject;
     assert(pack.singleContainer && [pack.encodedData isEqual:mp] && [field.title isEqual:@"sample"]);
     assert([field.children.firstObject setEditedText:@"128"]);
     NSData *packBytes = pack.encodedData;

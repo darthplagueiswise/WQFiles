@@ -16,7 +16,7 @@
 #import <string.h>
 #import <unistd.h>
 
-enum { WQHexReadSize = 4 * 1024, WQHexRowSize = 8 };
+enum { WQHexReadSize = 4 * 1024, WQHexRowSize = 8, WQHexWindowRows = 4096 };
 static const NSUInteger kSearchChunk = 1024 * 1024;
 
 static BOOL wqh_is_visible(UIViewController *host)
@@ -100,6 +100,8 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
     NSString *_path;
     BOOL _readOnly;
     unsigned long long _size;
+    unsigned long long _firstRow;
+    BOOL _movingWindow;
     NSCache<NSNumber *, NSData *> *_blocks;
     NSMutableSet<NSNumber *> *_pendingBlocks;
     NSUInteger _readGeneration;
@@ -207,12 +209,15 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
     UIAction *discard = [UIAction actionWithTitle:WQLocalizedNullable(@"Discard Changes") image:[UIImage systemImageNamed:@"arrow.uturn.backward"] identifier:nil
                                       handler:^(UIAction *__unused a) { [weakSelf discard]; }];
     if (_editState.saving) discard.attributes = UIMenuElementAttributesDisabled;
+    UIAction *go = [UIAction actionWithTitle:WQLocalizedNullable(@"Go to Offset…") image:[UIImage systemImageNamed:@"arrow.down.to.line"] identifier:nil
+                                    handler:^(UIAction *__unused a) { [weakSelf promptOffset]; }];
+    if (!_size) go.attributes = UIMenuElementAttributesDisabled;
     UIBarButtonItem *find = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch
         target:self action:@selector(promptFind)];
     find.enabled = _size != 0;
     [items addObject:find];
     [items addObject:[[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"]
-        menu:[UIMenu menuWithChildren:@[discard]]]];
+        menu:[UIMenu menuWithChildren:@[go, discard]]]];
     self.navigationItem.rightBarButtonItems = items;
 }
 
@@ -248,7 +253,7 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
             [self->_blocks setObject:data forKey:key];
             NSMutableArray<NSIndexPath *> *rows = [NSMutableArray array];
             for (NSIndexPath *visible in self.tableView.indexPathsForVisibleRows) {
-                unsigned long long offset = (unsigned long long)visible.row * WQHexRowSize;
+                unsigned long long offset = (self->_firstRow + (unsigned long long)visible.row) * WQHexRowSize;
                 if (offset >= start && offset < start + count) [rows addObject:visible];
             }
             [self.tableView reconfigureRowsAtIndexPaths:rows];
@@ -269,9 +274,40 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
     return data;
 }
 
+- (unsigned long long)rowCount
+{
+    return _size / WQHexRowSize + (_size % WQHexRowSize != 0);
+}
+
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
 {
-    return (NSInteger)(_size / WQHexRowSize + (_size % WQHexRowSize != 0));
+    return (NSInteger)MIN(WQHexWindowRows, self.rowCount - _firstRow);
+}
+
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView
+{
+    if (_movingWindow || (!scrollView.dragging && !scrollView.decelerating)) return;
+    unsigned long long count = self.rowCount;
+    if (count <= WQHexWindowRows) return;
+    CGFloat top = scrollView.contentOffset.y + scrollView.adjustedContentInset.top;
+    CGFloat bottom = scrollView.contentOffset.y + scrollView.bounds.size.height - scrollView.adjustedContentInset.bottom;
+    CGFloat threshold = self.tableView.rowHeight * 4;
+    unsigned long long next = _firstRow;
+    if (_firstRow && top < threshold)
+        next -= MIN(next, WQHexWindowRows / 2);
+    else if (bottom + threshold > scrollView.contentSize.height)
+        next = MIN(_firstRow + WQHexWindowRows / 2, count - WQHexWindowRows);
+    if (next == _firstRow) return;
+    // Shift the backing window, keeping the same file offset onscreen.
+    // UIKit never needs to allocate a row for every byte range in a large file.
+    CGPoint position = scrollView.contentOffset;
+    position.y += ((long long)_firstRow - (long long)next) * self.tableView.rowHeight;
+    _movingWindow = YES;
+    _firstRow = next;
+    [self.tableView reloadData];
+    [self.tableView layoutIfNeeded];
+    scrollView.contentOffset = position;
+    _movingWindow = NO;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
@@ -284,7 +320,7 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
 {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"hex"]
         ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"hex"];
-    unsigned long long start = (unsigned long long)indexPath.row * WQHexRowSize;
+    unsigned long long start = (_firstRow + (unsigned long long)indexPath.row) * WQHexRowSize;
     NSData *original = [self originalBytesAtOffset:start];
     NSData *slice = [self displayBytes:original atOffset:start];
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
@@ -308,7 +344,7 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
 {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (_readOnly || _editState.saving || _readFailed) return;
-    unsigned long long start = (unsigned long long)indexPath.row * WQHexRowSize;
+    unsigned long long start = (_firstRow + (unsigned long long)indexPath.row) * WQHexRowSize;
     NSData *original = [self originalBytesAtOffset:start];
     if (!original) return;
     NSString *current = WQHexRowString([self displayBytes:original atOffset:start]);
@@ -463,6 +499,41 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
 
 #pragma mark Navigation and search
 
+- (void)revealOffset:(unsigned long long)offset
+{
+    if (offset >= _size) return;
+    unsigned long long row = offset / WQHexRowSize;
+    if (row < _firstRow || row >= _firstRow + WQHexWindowRows) {
+        unsigned long long count = self.rowCount;
+        unsigned long long start = row - MIN(row, WQHexWindowRows / 2);
+        _firstRow = MIN(start, count - MIN(count, WQHexWindowRows));
+        [self.tableView reloadData];
+    }
+    NSIndexPath *path = [NSIndexPath indexPathForRow:(NSInteger)(row - _firstRow) inSection:0];
+    [self.tableView scrollToRowAtIndexPath:path atScrollPosition:UITableViewScrollPositionMiddle animated:NO];
+}
+
+- (void)promptOffset
+{
+    UIAlertController *alert = wq_alert_controller(@"Go to Offset", nil, UIAlertControllerStyleAlert);
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = @"0x0";
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    }];
+    [alert addAction:wq_alert_action(@"Cancel", UIAlertActionStyleCancel, nil)];
+    __weak UIAlertController *weakAlert = alert;
+    [alert addAction:wq_alert_action(@"Go", UIAlertActionStyleDefault, ^(UIAlertAction *__unused action) {
+        unsigned long long offset = 0;
+        if (!WQHexParseOffset(weakAlert.textFields.firstObject.text, &offset) || offset >= self->_size) {
+            wqh_alert(self, @"Offset out of range", WQVerbatim(WQLocalizedFormat(@"0x0 – 0x%llX", self->_size - 1)));
+            return;
+        }
+        [self revealOffset:offset];
+    })];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
 - (void)promptFind
 {
     UIAlertController *a = wq_alert_controller(@"Find Text", nil, UIAlertControllerStyleAlert);
@@ -549,8 +620,7 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
             self->_matchOffset = found;
             self->_matchLength = needle.length;
             [self.tableView reloadData];
-            NSIndexPath *row = [NSIndexPath indexPathForRow:(NSInteger)(found / WQHexRowSize) inSection:0];
-            [self.tableView scrollToRowAtIndexPath:row atScrollPosition:UITableViewScrollPositionMiddle animated:NO];
+            [self revealOffset:found];
         });
     });
 }
