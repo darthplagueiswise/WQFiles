@@ -1,5 +1,6 @@
 #import "WQMessagePack.h"
 #import "WQPlistEditorSupport.h"
+#import "WQEmbeddedPlist.h"
 
 enum { WQMPMax = 16 * 1024 * 1024, WQMPNodes = 200000, WQMPDepth = 64 };
 typedef NS_ENUM(NSUInteger, MPKind) { MPContainer, MPString, MPBinary, MPExt, MPBool, MPInteger, MPBits, MPNil };
@@ -15,10 +16,26 @@ static BOOL readBE(NSData *d, NSUInteger *p, NSUInteger width, uint64_t *n) {
 }
 static void marker(NSMutableData *d, uint8_t b) { [d appendBytes:&b length:1]; }
 
+static void appendMPBytes(NSMutableData *data, NSData *value, MPKind type, uint8_t extType)
+{
+    NSUInteger length = value.length;
+    if (type == MPString && length < 32) marker(data, 0xa0 | (uint8_t)length);
+    else {
+        uint8_t base = type == MPString ? 0xd9 : type == MPBinary ? 0xc4 : 0xc7;
+        NSUInteger width = length <= UINT8_MAX ? 1 : length <= UINT16_MAX ? 2 : 4;
+        marker(data, base + (width == 1 ? 0 : width == 2 ? 1 : 2));
+        putBE(data, length, width);
+    }
+    if (type == MPExt) marker(data, extType);
+    [data appendData:value];
+}
+
 @interface WQMPField : NSObject <WQEditableField>
 @property(nonatomic,copy) NSString *title, *kind, *text, *initial;
 @property(nonatomic,copy) NSArray<WQMPField *> *children;
 @property(nonatomic,strong) NSData *source, *replacement;
+@property(nonatomic,strong) id<WQFieldDocument> nested;
+@property(nonatomic,copy) id (^reencode)(NSData *);
 @property(nonatomic) NSRange span;
 @property(nonatomic) NSUInteger headerLength;
 @property(nonatomic) MPKind type;
@@ -36,15 +53,7 @@ static void marker(NSMutableData *d, uint8_t b) { [d appendBytes:&b length:1]; }
     } else if (self.type == MPString || self.type == MPBinary || self.type == MPExt) {
         NSData *v = self.type == MPString ? [text dataUsingEncoding:NSUTF8StringEncoding] : [[NSData alloc] initWithBase64EncodedString:text options:0];
         if (!v || v.length > WQMPMax || (self.type != MPString && ![[v base64EncodedStringWithOptions:0] isEqual:text])) return NO;
-        NSUInteger n=v.length;
-        if (self.type == MPString && n<32) marker(d,0xa0|(uint8_t)n);
-        else {
-            uint8_t base = self.type == MPString ? 0xd9 : self.type == MPBinary ? 0xc4 : 0xc7;
-            NSUInteger width=n<=UINT8_MAX?1:n<=UINT16_MAX?2:4;
-            marker(d,base+(width==1?0:width==2?1:2)); putBE(d,n,width);
-        }
-        if (self.type==MPExt) marker(d,self.extType);
-        [d appendData:v];
+        appendMPBytes(d, v, self.type, self.extType);
     } else if (self.type == MPBits) {
         NSUInteger width=self.code==0xca?4:8;
         if (text.length!=2+width*2 || ![text hasPrefix:@"0x"]) return NO;
@@ -114,12 +123,35 @@ static WQMPField *parseMP(NSData *d, NSUInteger *p, NSString *name, NSUInteger d
         NSData *v=[d subdataWithRange:NSMakeRange(*p,(NSUInteger)n)];*p+=(NSUInteger)n;
         if(f.type==MPString){f.kind=@"UTF-8";f.text=[[NSString alloc]initWithData:v encoding:NSUTF8StringEncoding];if(!f.text)return nil;}
         else {f.kind=f.type==MPExt?[NSString stringWithFormat:@"Extension %d (Base64)",(int)(int8_t)f.extType]:@"Binary (Base64)";f.text=[v base64EncodedStringWithOptions:0];}
+        if (f.type == MPString || f.type == MPBinary) {
+            id value = f.type == MPString ? (id)f.text : v;
+            NSString *kind = nil;
+            id (^reencode)(NSData *) = nil;
+            f.nested = WQPlistCarrierDocument(value, WQPDecodedPayload(value), &kind, &reencode);
+            if (f.nested) {
+                f.reencode = reencode;
+                f.headerLength = *p - start - v.length;
+                f.children = WQPlistCarrierFields(f.nested);
+                f.kind = kind;
+                f.text = nil;
+            }
+        }
     }
     (void)hasLength;
     f.initial=f.text;f.span=NSMakeRange(start,*p-start);return f;
 }
 static BOOL encodeMP(WQMPField *f,NSMutableData *d){
     if(f.replacement)[d appendData:f.replacement];
+    else if (f.nested) {
+        NSData *encoded = f.nested.encodedData;
+        id value = encoded ? f.reencode(encoded) : nil;
+        NSData *bytes = f.type == MPString ? [value dataUsingEncoding:NSUTF8StringEncoding] : value;
+        if (!bytes || bytes.length > WQMPMax) return NO;
+        if (bytes.length == f.span.length - f.headerLength) {
+            [d appendData:[f.source subdataWithRange:NSMakeRange(f.span.location, f.headerLength)]];
+            [d appendData:bytes];
+        } else appendMPBytes(d, bytes, f.type, f.extType);
+    }
     else if(f.children){
         [d appendData:[f.source subdataWithRange:NSMakeRange(f.span.location,f.headerLength)]];
         for(WQMPField *c in f.children)if(!encodeMP(c,d))return NO;
@@ -135,7 +167,7 @@ static BOOL encodeMP(WQMPField *f,NSMutableData *d){
         if(!f)return nil;[roots addObject:f];
     }
     WQMessagePack *doc=[self new];WQMPField *first=roots.firstObject;
-    doc->_singleContainer=roots.count==1 && first.children.count>0;
+    doc->_singleContainer=roots.count==1 && first.type==MPContainer && first.children.count>0;
     doc->_fields=roots;return doc;
 }
 - (NSData *)encodedData {

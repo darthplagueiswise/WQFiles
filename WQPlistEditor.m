@@ -274,60 +274,15 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, readonly) id value;
 @property (nonatomic, readonly) NSDictionary *payload;
+@property (nonatomic, readonly) NSString *carrierKind;
 - (void)writeValue:(id)value;
 + (NSArray *)entriesIn:(id)collection;
-@end
-
-@interface WQPlistPayloadField : NSObject <WQEditableField>
-@property (nonatomic, strong) id<WQEditableField> field;
-@property (nonatomic, copy) BOOL (^commit)(void);
-@end
-
-@implementation WQPlistPayloadField {
-    NSArray *_children;
-    BOOL _resolved;
-}
-- (NSString *)title { return self.field.title; }
-- (NSString *)kind { return self.field.kind; }
-- (NSString *)text { return self.field.text; }
-- (NSString *)searchContext
-{
-    return [self.field respondsToSelector:@selector(searchContext)] ? [self.field searchContext] : nil;
-}
-+ (NSArray *)wrap:(NSArray *)fields commit:(BOOL (^)(void))commit
-{
-    if (!fields) return nil;
-    NSMutableArray *rows = [NSMutableArray arrayWithCapacity:fields.count];
-    for (id<WQEditableField> field in fields) {
-        WQPlistPayloadField *row = [self new];
-        row.field = field;
-        row.commit = commit;
-        [rows addObject:row];
-    }
-    return rows;
-}
-- (NSArray *)children
-{
-    if (!_resolved) {
-        _children = [WQPlistPayloadField wrap:self.field.children commit:self.commit];
-        _resolved = YES;
-    }
-    return _children;
-}
-- (BOOL)setEditedText:(NSString *)text
-{
-    if (!self.commit) return NO;
-    NSString *previous = self.field.text;
-    if (![self.field setEditedText:text]) return NO;
-    if (self.commit()) return YES;
-    [self.field setEditedText:previous];
-    return NO;
-}
 @end
 
 @implementation WQPlistEntry {
     NSArray *_children;
     NSDictionary *_payload;
+    NSString *_carrierKind;
     BOOL _resolved;
 }
 
@@ -368,6 +323,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 }
 - (BOOL)setEditedText:(NSString *__unused)text { return NO; }
 - (NSDictionary *)payload { [self children]; return _payload; }
+- (NSString *)carrierKind { [self children]; return _carrierKind; }
 
 - (NSArray *)children
 {
@@ -380,47 +336,31 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     if (type != WQPTypeString && type != WQPTypeData) return nil;
 
     _payload = WQPDecodedPayload(value);
+    id (^reencode)(NSData *) = nil;
     id<WQFieldDocument> document = nil;
-    NSString *source = _payload[@"text"];
-    if ([_payload[@"json"] boolValue] && WQJSONPrefixMayBeContainer([source dataUsingEncoding:NSUTF8StringEncoding])) {
-        document = [WQJSONDocument documentWithData:[source dataUsingEncoding:NSUTF8StringEncoding]];
-    } else if (!_payload && type == WQPTypeString) {
-        document = [WQBase64Document binaryDocumentWithString:value];
-    } else if (!_payload && [value length] > 3) {
-        if (WQBinaryInspectorHeader(value) || WQWebKitCachePrefix(value) || WQLevelDBTableFooter(value))
-            document = [WQBinaryInspector documentWithData:value];
-        if (!document) document = [WQEmbeddedPlist documentWithData:value];
-        if (!document) {
-            WQMessagePack *mp = [WQMessagePack documentWithData:value];
-            if (mp.singleContainer) document = mp;
-            else {
-                WQProtobuf *pb = [WQProtobuf documentWithData:value];
-                if (pb.fields.count >= 2) document = pb;
-            }
-        }
+    if (type == WQPTypeData &&
+        (WQBinaryInspectorHeader(value) || WQWebKitCachePrefix(value) || WQLevelDBTableFooter(value))) {
+        document = [WQBinaryInspector documentWithData:value];
+    }
+    if (!document) {
+        NSString *kind = nil;
+        document = WQPlistCarrierDocument(value, _payload, &kind, &reencode);
+        _carrierKind = kind;
     }
     if (!document) return nil;
-    NSDictionary *payload = _payload;
-    NSArray *fields = [document isKindOfClass:WQProtobuf.class] ?
-        ((WQProtobuf *)document).configurationFields ?: document.fields : document.fields;
-    // Each successful scalar edit is serialized through the original carrier.
-    // On failure the owning plist slot is untouched.
-    __weak typeof(self) weak = self;
-    BOOL (^commit)(void) = ^BOOL {
-        WQPlistEntry *entry = weak;
-        NSData *bytes = document.encodedData;
-        if (!entry || !entry.value || !bytes) return NO;
-        id encoded = bytes;
-        if (payload || type == WQPTypeString) {
-            NSString *text = [[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding];
-            if (!text) return NO;
-            encoded = payload ? WQPEncodePayload(payload, value, source, text) : text;
-        }
-        if (!encoded) return NO;
-        [entry writeValue:encoded];
-        return YES;
-    };
-    if ([document isKindOfClass:WQBinaryInspector.class]) commit = nil;
+    NSArray *fields = WQPlistCarrierFields(document);
+    BOOL (^commit)(void) = nil;
+    if (reencode) {
+        __weak typeof(self) weak = self;
+        commit = ^BOOL {
+            WQPlistEntry *entry = weak;
+            NSData *bytes = document.encodedData;
+            id encoded = bytes ? reencode(bytes) : nil;
+            if (!entry || !encoded) return NO;
+            [entry writeValue:encoded];
+            return YES;
+        };
+    }
     return _children = [WQPlistPayloadField wrap:fields commit:commit];
 }
 @end
@@ -828,7 +768,6 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     cell.accessoryView = nil;
     cell.accessoryType = UITableViewCellAccessoryNone;
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-    cell.indentationWidth = 12;
     NSUInteger index = (NSUInteger)indexPath.row;
     if (index >= _rows.count) {
         cell.indentationLevel = 0;
@@ -878,10 +817,11 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         }
     }
     NSString *kind = entry ? wqp_type_name(type) : WQLocalized(row.kind);
-    if (entry.payload) kind = [NSString stringWithFormat:@"%@ · %@", kind, WQPPayloadKind(entry.payload)];
+    NSString *carrierKind = entry.carrierKind ?: (entry.payload ? WQPPayloadKind(entry.payload) : nil);
+    if (carrierKind) kind = [NSString stringWithFormat:@"%@ · %@", kind, WQLocalized(carrierKind)];
     NSString *summary = WQLocalizedFormat(@"%@ · %@", kind, WQPBoundedStringPreview(text ?: @""));
     cell.contentConfiguration = WQPlistRowContent(row.title, summary);
-    cell.indentationLevel = MIN(6, _levels[index].integerValue);
+    WQPlistRowIndent(cell, _levels[index].integerValue);
     return cell;
 }
 

@@ -1,6 +1,7 @@
 #import "WQProtobuf.h"
 #import "WQMessagePack.h"
 #import "WQBase64Document.h"
+#import "WQEmbeddedPlist.h"
 #import "WQBinaryInspector.h"
 #import "WQStructuredProbe.h"
 #import "WQPlistEditorSupport.h"
@@ -79,6 +80,66 @@ static void testContentRoutingAndWrappers(void) {
     [largeMP increaseLengthBy:4*1024*1024+1];
     assert(detect(largeMP, @"mp3", YES, WQOpenHex) == WQOpenMessagePack);
 }
+static void testNestedBinaryCarriers(void)
+{
+    // Single-entry feature map captured in the editor screenshot.
+    NSString *fitness = @"CgoKBHZpZXcSAgoA";
+    WQBase64Document *feature = [WQBase64Document binaryDocumentWithString:fitness];
+    assert([feature.payloadKind isEqual:@"Base64 Protobuf"]);
+    id<WQEditableField> view = feature.embeddedFields.firstObject;
+    assert([view.title isEqual:@"view"] && view.children.count == 1);
+    assert([feature.encodedData isEqualToData:[fitness dataUsingEncoding:NSUTF8StringEncoding]]);
+
+    // Two encoded layers, with a single field at the start of the message.
+    NSData *wire = Bytes(10, 12, 10, 6, 's','a','m','p','l','e', 18, 2, 24, 1);
+    NSString *inner = [wire base64EncodedStringWithOptions:0];
+    NSData *outer = [[inner dataUsingEncoding:NSUTF8StringEncoding] base64EncodedDataWithOptions:0];
+    NSString *outerString = [[NSString alloc] initWithData:outer encoding:NSUTF8StringEncoding];
+    WQBase64Document *wrapped = [WQBase64Document binaryDocumentWithString:outerString];
+    id<WQEditableField> entry = wrapped.embeddedFields.firstObject;
+    id<WQEditableField> number = entry.children.firstObject;
+    assert([entry.title isEqual:@"sample"] && [number.kind isEqual:@"Varint"] && [number.text isEqual:@"1"]);
+    assert([wrapped.encodedData isEqualToData:outer] && [number setEditedText:@"2"]);
+    NSString *newOuter = [[NSString alloc] initWithData:wrapped.encodedData encoding:NSUTF8StringEncoding];
+    WQBase64Document *reopened = [WQBase64Document binaryDocumentWithString:newOuter];
+    entry = reopened.embeddedFields.firstObject;
+    assert([[entry.children.firstObject text] isEqual:@"2"]);
+    assert([number setEditedText:@"1"] && [wrapped.encodedData isEqualToData:outer]);
+
+    // The same carriers inside a nested binary plist `items` array.
+    NSDictionary *root = @{@"items": @[@[wire], @[outer], @[fitness]]};
+    NSData *plist = [NSPropertyListSerialization dataWithPropertyList:root
+        format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL];
+    WQEmbeddedPlist *doc = [WQEmbeddedPlist documentWithData:plist];
+    id<WQEditableField> items = doc.fields.firstObject;
+    id<WQEditableField> first = items.children[0];
+    id<WQEditableField> second = items.children[1];
+    id<WQEditableField> third = items.children[2];
+    id<WQEditableField> field = [first.children.firstObject children][0];
+    assert([field.title isEqual:@"sample"] && [[field.children.firstObject text] isEqual:@"1"]);
+    assert([[[second.children.firstObject children][0] title] isEqual:@"sample"]);
+    assert([[[third.children.firstObject children][0] title] isEqual:@"view"]);
+    assert([doc.encodedData isEqual:plist]);
+    assert([field.children.firstObject setEditedText:@"128"]);
+    NSDictionary *edited = [NSPropertyListSerialization propertyListWithData:doc.encodedData options:0 format:NULL error:NULL];
+    assert([edited[@"items"][1][0] isEqual:outer] && [edited[@"items"][2][0] isEqual:fitness]);
+    WQProtobuf *saved = [WQProtobuf documentWithData:edited[@"items"][0][0]];
+    assert([[[saved.configurationFields.firstObject children][0] text] isEqual:@"128"]);
+    assert([field.children.firstObject setEditedText:@"1"] && [doc.encodedData isEqual:plist]);
+
+    NSMutableData *mp = [Bytes(0x91, 0xc4, 14) mutableCopy];
+    [mp appendData:wire];
+    WQMessagePack *pack = [WQMessagePack documentWithData:mp];
+    id<WQEditableField> array = pack.fields.firstObject;
+    field = [array.children.firstObject children][0];
+    assert(pack.singleContainer && [pack.encodedData isEqual:mp] && [field.title isEqual:@"sample"]);
+    assert([field.children.firstObject setEditedText:@"128"]);
+    NSData *packBytes = pack.encodedData;
+    const uint8_t *bytes = packBytes.bytes;
+    assert(bytes[0] == 0x91 && bytes[1] == 0xc4 && bytes[2] == 15);
+    assert([field.children.firstObject setEditedText:@"1"] && [pack.encodedData isEqual:mp]);
+}
+
 static void testProtobufTypeDefinitions(void)
 {
     NSData *input = Bytes(0x08,1,0x10,0x81,0x00,0x1a,2,0xff,0x00,0x20,7);
@@ -432,6 +493,7 @@ int main(int argc, const char **argv)
 {
     @autoreleasepool {
         testContentRoutingAndWrappers();
+        testNestedBinaryCarriers();
         testLargeJSONTextEditing();
         testProtobufTypeDefinitions();
         testConfigurationPresentation();

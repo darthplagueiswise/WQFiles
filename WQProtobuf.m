@@ -1,6 +1,7 @@
 #import "WQProtobuf.h"
 #import "WQProductMap.h"
 #import "WQProtobufTypes.h"
+#import "WQBase64Document.h"
 
 enum { WQProtoDepth = 16, WQProtoFields = 65536, WQProtoBytes = 4 * 1024 * 1024 };
 
@@ -85,6 +86,7 @@ static NSData *encodePacked(NSString *text, NSString *type)
 @property (nonatomic, strong) NSData *tag, *original, *payload, *lengthPrefix, *endTag, *replacement;
 @property (nonatomic, strong) NSDictionary *decoded;
 @property (nonatomic, strong) WQJSONDocument *jsonDocument;
+@property (nonatomic, strong) WQBase64Document *base64Document;
 @end
 
 @implementation WQProtoField
@@ -207,7 +209,16 @@ static NSArray *parseFields(NSData *data, NSUInteger *pos, uint32_t group, NSDat
                     f.jsonDocument = [WQJSONDocument documentWithData:[text dataUsingEncoding:NSUTF8StringEncoding]];
                     f.children = f.jsonDocument.fields;
                 }
-                if (f.jsonDocument) f.kind = WQPPayloadKind(f.decoded);
+                if (!f.children && text && ![f.decoded[@"json"] boolValue]) {
+                    NSString *source = WQPReadableUTF8(f.payload);
+                    WQBase64Document *nested = [WQBase64Document binaryDocumentWithString:source];
+                    if (nested.structuredPayload) {
+                        f.base64Document = nested;
+                        f.children = nested.embeddedFields;
+                    }
+                }
+                if (f.base64Document) f.kind = f.base64Document.payloadKind;
+                else if (f.jsonDocument) f.kind = WQPPayloadKind(f.decoded);
                 else if (f.children) f.kind = @"Message";
                 else if (f.decoded) {
                     f.kind = WQPPayloadKind(f.decoded);
@@ -242,7 +253,10 @@ static NSData *encodeFields(NSArray<WQProtoField *> *fields)
     NSMutableData *data = [NSMutableData data];
     for (WQProtoField *f in fields) {
         NSData *payload = f.replacement;
-        if (!payload && f.jsonDocument) {
+        if (!payload && f.base64Document) {
+            payload = f.base64Document.encodedData;
+            if (!payload) return nil;
+        } else if (!payload && f.jsonDocument) {
             NSData *json = f.jsonDocument.encodedData;
             NSString *text = json ? [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding] : nil;
             if (!text) return nil;
@@ -401,7 +415,7 @@ static NSArray<id<WQEditableField>> *configurationFields(NSArray<WQProtoField *>
             hasAssignment = YES;
         } else if (field.number == 1) {
             if (field.wire != 2 || !field.payload.length) return nil;
-            NSArray<WQProtoField *> *members = field.jsonDocument ? nil : field.children;
+            NSArray<WQProtoField *> *members = (field.jsonDocument || field.base64Document) ? nil : field.children;
             if (!members) {
                 NSUInteger pos = 0;
                 members = parseFields(field.payload, &pos, 0, NULL, 1, &budget, nil);
@@ -420,6 +434,7 @@ static NSArray<id<WQEditableField>> *configurationFields(NSArray<WQProtoField *>
         WQProtoField *record = changedRecords[i];
         record.children = decodedMembers[i];
         record.jsonDocument = nil;
+        record.base64Document = nil;
         record.decoded = nil;
         record.kind = @"Message";
         record.text = nil;
@@ -514,6 +529,34 @@ static NSArray *productFields(NSArray<WQProtoField *> *fields)
 - (BOOL)setEditedText:(NSString *)text { return [self.value setEditedText:text]; }
 @end
 
+@interface WQNamedProtoEntry : WQSettingsField
+@end
+@implementation WQNamedProtoEntry
+- (NSArray *)children { return self.value.children; }
+@end
+
+static NSArray *namedEntries(NSArray<WQProtoField *> *fields)
+{
+    // Entries form a repeated #1 message with a string key and a value
+    // envelope. Retain the envelope's wire types and the input order.
+    NSMutableArray *rows = [NSMutableArray arrayWithCapacity:fields.count];
+    for (WQProtoField *record in fields) {
+        if (record.number != 1 || record.wire != 2 || record.children.count != 2 ||
+            record.jsonDocument || record.base64Document || record.declaredType) return nil;
+        WQProtoField *key = record.children[0], *value = record.children[1];
+        if (key.number != 1 || key.wire != 2 || value.number != 2 || value.wire != 2) return nil;
+        NSString *name = WQPReadableUTF8(key.payload);
+        if (!name.length || [name rangeOfCharacterFromSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].location != NSNotFound)
+            return nil;
+        WQNamedProtoEntry *entry = [WQNamedProtoEntry new];
+        entry.title = name;
+        entry.value = value;
+        entry.kind = value.kind;
+        [rows addObject:entry];
+    }
+    return rows.count ? [rows copy] : nil;
+}
+
 static NSArray<WQProtoField *> *settingsEntry(NSData *payload, NSUInteger *budget)
 {
     NSDictionary *types = @{
@@ -554,6 +597,7 @@ static NSArray *settingsFields(NSArray<WQProtoField *> *fields)
     [fields enumerateObjectsUsingBlock:^(WQProtoField *record, NSUInteger i, BOOL *__unused stop) {
         record.children = entries[i];
         record.jsonDocument = nil;
+        record.base64Document = nil;
         record.decoded = nil;
         record.kind = @"Message";
         record.text = nil;
@@ -647,7 +691,7 @@ static WQProductField *rawProductSpan(NSData *data, NSUInteger start, NSUInteger
     if (!fields) return nil;
     WQProtobuf *doc = [self new];
     doc->_fields = fields;
-    doc->_configurationFields = [configurationFields(fields) copy] ?: productFields(fields) ?: settingsFields(fields);
+    doc->_configurationFields = [configurationFields(fields) copy] ?: productFields(fields) ?: settingsFields(fields) ?: namedEntries(fields);
     doc->_framedCapacity = capacity;
     return doc;
 }

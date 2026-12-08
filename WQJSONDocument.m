@@ -47,9 +47,9 @@ static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name);
         if ([self.wrapper[@"json"] boolValue]) {
             WQJSONNode *embedded = WQDeferredEmbedded(_text, self.title);
             if (embedded && embedded.children) { self.embedded = embedded; _children = embedded.children; }
-        } else if (!self.wrapper) {
+        } else {
             self.base64Document = [WQBase64Document binaryDocumentWithString:self.storedString];
-            if (self.base64Document) { _kind = @"Base64 binary (candidate)"; _children = (id)self.base64Document.fields; }
+            if (self.base64Document) { _kind = self.base64Document.payloadKind; _children = (id)self.base64Document.embeddedFields; }
         }
     }
 }
@@ -204,9 +204,9 @@ static WQJSONNode *WQDeferredEmbedded(NSString *source, NSString *name);
                 n.embedded = embedded;
                 n.children = embedded.children;
             }
-        } else if (!n.wrapper) {
+        } else {
             n.base64Document = [WQBase64Document binaryDocumentWithString:value];
-            if (n.base64Document) { n.kind = @"Base64 binary (candidate)"; n.children = (id)n.base64Document.fields; }
+            if (n.base64Document) { n.kind = n.base64Document.payloadKind; n.children = (id)n.base64Document.embeddedFields; }
         }
     } else {
         while (self.pos < self.s.length && !strchr(",]} \t\n\r", (int)self.peek) && self.peek < 128) self.pos++;

@@ -53,11 +53,40 @@
 }
 @end
 
+id<WQFieldDocument> WQDecodeBinaryPayload(NSData *bytes, NSString **kind)
+{
+    static _Thread_local NSUInteger depth;
+    if (!bytes.length || bytes.length > WQPMaxDecodedPayloadBytes || depth >= 8) return nil;
+    depth++;
+    id<WQFieldDocument> document = [WQEmbeddedPlist documentWithData:bytes];
+    NSString *type = @"Binary plist";
+    if (!document) {
+        const uint8_t *raw = bytes.bytes;
+        uint8_t lead = raw[0];
+        BOOL container = (lead >= 0x80 && lead <= 0x9f) || (lead >= 0xdc && lead <= 0xdf);
+        WQMessagePack *mp = container ? [WQMessagePack documentWithData:bytes] : nil;
+        if (mp.singleContainer) { document = mp; type = @"MessagePack"; }
+        else {
+            WQProtobuf *pb = [WQProtobuf documentWithData:bytes];
+            if ((pb.fields.count >= 2 || pb.configurationFields.count || pb.fields.firstObject.children.count) &&
+                [pb.encodedData isEqual:bytes]) {
+                document = pb;
+                type = @"Protobuf";
+            }
+        }
+    }
+    depth--;
+    if (document && kind) *kind = type;
+    return document;
+}
+
 static WQB64Record *decodeRecord(NSString *source)
 {
     NSMutableArray *layers = [NSMutableArray array];
     NSData *bytes = nil;
     NSString *text = source;
+    id<WQFieldDocument> binary = nil;
+    NSString *binaryKind = nil;
     while (text && layers.count < 8) {
         BOOL url = NO, unpadded = NO;
         NSData *decoded = WQPDecodeBase64(text, &url, &unpadded);
@@ -66,35 +95,27 @@ static WQB64Record *decodeRecord(NSString *source)
         // plain words may produce arbitrary bytes, so only accept a binary
         // inner layer when its format is independently recognizable.
         NSString *inner = WQPReadableUTF8(decoded);
-        if (layers.count && !inner &&
-            !(decoded.length >= 8 && !memcmp(decoded.bytes, "bplist00", 8))) break;
+        BOOL json = inner && WQPIsJSONPayload(decoded);
+        if (!json && (!inner || [inner characterAtIndex:0] < 32))
+            binary = WQDecodeBinaryPayload(decoded, &binaryKind);
+        if (layers.count && !inner && !binary) break;
         [layers addObject:@{@"original":text, @"url":@(url), @"unpadded":@(unpadded)}];
         bytes = decoded;
         text = inner;
-        if (text && WQPIsJSONPayload(bytes)) break;
+        if (json || binary) break;
     }
     if (!bytes) return nil;
     WQB64Record *r = [WQB64Record new];
     r.original = source; r.bytes = bytes; r.layers = layers;
-    if (text && WQPIsJSONPayload(bytes)) {
+    if (binary) {
+        r.nested = binary;
+        r.kind = [@"Base64 " stringByAppendingString:binaryKind];
+        r.structured = YES;
+    } else if (text && WQPIsJSONPayload(bytes)) {
         r.nested = [WQJSONDocument documentWithData:bytes];
         r.kind = @"Base64 JSON";
         NSString *trimmed = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         r.structured = r.nested && ([trimmed hasPrefix:@"{"] || [trimmed hasPrefix:@"["]);
-    } else if (!text) {
-        r.nested = [WQEmbeddedPlist documentWithData:bytes];
-        if (r.nested) r.kind = @"Base64 binary plist";
-        else {
-            WQMessagePack *mp = [WQMessagePack documentWithData:bytes];
-            if (mp.singleContainer) { r.nested = mp; r.kind = @"Base64 MessagePack"; }
-            else {
-                WQProtobuf *pb = [WQProtobuf documentWithData:bytes];
-                if (pb.fields.count >= 2 && [pb.encodedData isEqual:bytes]) {
-                    r.nested = pb; r.kind = @"Base64 Protobuf (wire candidate)";
-                }
-            }
-        }
-        r.structured = r.nested != nil;
     }
     if (!r.nested) {
         r.isText = text != nil;
@@ -116,9 +137,17 @@ static WQB64Record *decodeRecord(NSString *source)
     BOOL marked = [value rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"=+/-_"]].location != NSNotFound;
     if (!marked && value.length < 8) return nil;
     NSData *bytes = WQPDecodeBase64(value, NULL, NULL);
-    if (!bytes.length || WQPReadableUTF8(bytes)) return nil;
+    if (!bytes.length) return nil;
     WQBase64Document *doc = [self documentWithData:[value dataUsingEncoding:NSUTF8StringEncoding]];
-    return marked || doc.structuredPayload ? doc : nil;
+    if (doc.structuredPayload && ![doc.payloadKind isEqual:@"Base64 JSON"]) return doc;
+    return marked && !WQPReadableUTF8(bytes) ? doc : nil;
+}
+- (NSString *)payloadKind {
+    return self.multipleRecords ? @"Base64" : [(WQB64Record *)self.fields.firstObject kind];
+}
+- (NSArray *)embeddedFields {
+    WQB64Record *record = self.fields.firstObject;
+    return self.multipleRecords ? self.fields : record.children ?: self.fields;
 }
 + (instancetype)documentWithData:(NSData *)data {
     if (!data.length || data.length > 4*1024*1024) return nil;

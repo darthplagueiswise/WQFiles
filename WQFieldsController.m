@@ -4,7 +4,6 @@
 #import "WQMessagePack.h"
 #import "WQBase64Document.h"
 #import "WQBinaryInspector.h"
-#import "WQTextPages.h"
 #import "WQRowCursor.h"
 #import "WQPlistEditorSupport.h"
 #import "WQPlistRows.h"
@@ -19,10 +18,6 @@
 @property (nonatomic, copy) void (^applied)(void);
 @property (nonatomic, strong) UITextView *editor;
 @property (nonatomic) BOOL readOnly;
-@property (nonatomic, strong) NSMutableArray<NSString *> *pages;
-@property (nonatomic) NSUInteger page;
-- (void)showPage;
-- (void)movePage:(UIBarButtonItem *)sender;
 @end
 
 @implementation WQFieldValueController
@@ -33,8 +28,7 @@
     self.navigationItem.prompt = self.field.kind;
     self.view.backgroundColor = UIColor.systemBackgroundColor;
     self.editor = [UITextView new];
-    if (!self.pages) self.pages = WQTextPages(self.field.text ?: @"", 8192);
-    self.editor.text = self.pages.firstObject;
+    self.editor.text = self.field.text ?: @"";
     self.editor.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     self.editor.adjustsFontForContentSizeCategory = YES;
     self.editor.autocorrectionType = UITextAutocorrectionTypeNo;
@@ -57,36 +51,12 @@
     UIBarButtonItem *done = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(apply)];
     self.navigationItem.rightBarButtonItems = self.readOnly ? @[find] : @[done, find];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(close)];
-    if (self.pages.count > 1) {
-        UIBarButtonItem *prev = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"chevron.left"] style:UIBarButtonItemStylePlain target:self action:@selector(movePage:)];
-        prev.tag = -1;
-        UIBarButtonItem *next = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right"] style:UIBarButtonItemStylePlain target:self action:@selector(movePage:)];
-        next.tag = 1;
-        self.toolbarItems = @[prev, [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil], next];
-        // Page navigation in the navigation bar avoids keyboard/toolbar layout conflicts.
-        self.navigationItem.rightBarButtonItems = [self.navigationItem.rightBarButtonItems arrayByAddingObjectsFromArray:@[next, prev]];
-        [self showPage];
-    }
-}
-- (void)showPage
-{
-    self.editor.text = self.pages[self.page];
-    self.navigationItem.prompt = [NSString stringWithFormat:@"%@ · %lu/%lu · Find in page", self.field.kind, (unsigned long)self.page+1, (unsigned long)self.pages.count];
-}
-- (void)movePage:(UIBarButtonItem *)sender
-{
-    NSInteger next = (NSInteger)self.page + sender.tag;
-    if (next < 0 || (NSUInteger)next >= self.pages.count) return;
-    self.pages[self.page] = self.editor.text ?: @"";
-    self.page = (NSUInteger)next;
-    [self showPage];
 }
 - (void)find { [self.editor.findInteraction presentFindNavigatorShowingReplace:NO]; }
 - (void)close { [self dismissViewControllerAnimated:YES completion:nil]; }
 - (void)apply
 {
-    self.pages[self.page] = self.editor.text ?: @"";
-    NSString *value = [self.pages componentsJoinedByString:@""];
+    NSString *value = self.editor.text ?: @"";
     if (![value isEqualToString:self.field.text]) {
         if (![self.field setEditedText:value]) {
             UIAlertController *a = wq_alert_controller(@"Not a valid value", WQVerbatim(self.field.kind), UIAlertControllerStyleAlert);
@@ -487,10 +457,8 @@ static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BO
     BOOL fullText = cacheRecord || (!_wireOnly && self.protobufDocument.configurationFields != nil) || ([f respondsToSelector:@selector(searchContext)] && [f searchContext].length > 0);
     NSString *summary = unopened ?: WQFieldSummary(f, children, boolean, fullText);
     UIListContentConfiguration *content = WQPlistRowContent(f.title, summary);
-    if (fullText) content.secondaryTextProperties.numberOfLines = 0;
     cell.contentConfiguration = content;
-    cell.indentationWidth = 12;
-    cell.indentationLevel = MIN(6, _levels[(NSUInteger)path.row].integerValue);
+    WQPlistRowIndent(cell, _levels[(NSUInteger)path.row].integerValue);
     cell.accessoryType = UITableViewCellAccessoryNone;
     if (children) cell.selectionStyle = UITableViewCellSelectionStyleNone;
     if (boolean) {
@@ -534,28 +502,13 @@ static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BO
     id<WQEditableField> field = _rows[(NSUInteger)path.row];
     if (field.children || WQFieldIsBoolean(field)) return;
     [_search resignFirstResponder];
-    _selecting = YES;
-    _save.enabled = NO;
-    NSUInteger generation = _rowGeneration;
-    __weak typeof(self) weak = self;
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        NSMutableArray *pages = WQTextPages(field.text ?: @"", 8192);
-        dispatch_async(dispatch_get_main_queue(), ^{
-            WQFieldsController *owner = weak;
-            if (!owner) return;
-            owner->_selecting = NO;
-            if (generation != owner->_rowGeneration || !owner.view.window || owner.presentedViewController) return;
-            owner->_save.enabled = owner->_dirty && !owner->_readOnly;
-            [owner openField:field pages:pages];
-        });
-    });
+    [self openField:field];
 }
 
-- (void)openField:(id<WQEditableField>)field pages:(NSMutableArray *)pages
+- (void)openField:(id<WQEditableField>)field
 {
     WQFieldValueController *editor = [WQFieldValueController new];
     editor.field = field;
-    editor.pages = pages;
     editor.readOnly = _readOnly;
     __weak typeof(self) weakSelf = self;
     editor.applied = ^{

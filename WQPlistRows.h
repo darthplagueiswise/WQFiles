@@ -7,9 +7,15 @@ static inline UIListContentConfiguration *WQPlistRowContent(NSString *name, NSSt
     content.text = name;
     content.textProperties.numberOfLines = 0;
     content.secondaryText = summary;
-    content.secondaryTextProperties.numberOfLines = 3;
+    content.secondaryTextProperties.numberOfLines = 0;
     content.secondaryTextProperties.color = UIColor.secondaryLabelColor;
     return content;
+}
+
+static inline void WQPlistRowIndent(UITableViewCell *cell, NSInteger depth)
+{
+    cell.indentationWidth = 8;
+    cell.indentationLevel = MIN(4, depth);
 }
 
 static inline UISwitch *WQPlistRowToggle(NSString *name, BOOL on, BOOL enabled)

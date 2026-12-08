@@ -1,5 +1,91 @@
 #import "WQEmbeddedPlist.h"
 #import "WQPlistEditorSupport.h"
+#import "WQBase64Document.h"
+#import "WQProtobuf.h"
+#import "WQJSONText.h"
+
+id<WQFieldDocument> WQPlistCarrierDocument(id value, NSDictionary *payload, NSString **kind,
+                                           id (^*reencode)(NSData *))
+{
+    BOOL isData = [value isKindOfClass:NSData.class];
+    NSString *source = payload[@"text"];
+    if ([payload[@"json"] boolValue]) {
+        NSData *json = [source dataUsingEncoding:NSUTF8StringEncoding];
+        if (!WQJSONPrefixMayBeContainer(json)) return nil;
+        WQJSONDocument *doc = [WQJSONDocument documentWithData:json];
+        if (doc) {
+            *kind = WQPPayloadKind(payload);
+            *reencode = ^id(NSData *bytes) {
+                NSString *text = [[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding];
+                return text ? WQPEncodePayload(payload, value, source, text) : nil;
+            };
+        }
+        return doc;
+    }
+
+    NSString *carrier = isData ? WQPReadableUTF8(value) : value;
+    WQBase64Document *base64 = [WQBase64Document binaryDocumentWithString:carrier];
+    if (base64.structuredPayload || (base64 && !payload)) {
+        *kind = base64.payloadKind;
+        *reencode = ^id(NSData *bytes) {
+            return isData ? bytes : [[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding];
+        };
+        return base64;
+    }
+    if (!isData || (carrier.length && [carrier characterAtIndex:0] >= 32)) return nil;
+    id<WQFieldDocument> binary = WQDecodeBinaryPayload(value, kind);
+    if (binary) *reencode = ^id(NSData *bytes) { return bytes; };
+    return binary;
+}
+
+NSArray *WQPlistCarrierFields(id<WQFieldDocument> document)
+{
+    if ([document isKindOfClass:WQBase64Document.class]) return [(WQBase64Document *)document embeddedFields];
+    if ([document isKindOfClass:WQProtobuf.class]) return [(WQProtobuf *)document configurationFields] ?: document.fields;
+    return document.fields;
+}
+
+@implementation WQPlistPayloadField {
+    NSArray *_children;
+    BOOL _resolved;
+}
+- (NSString *)title { return self.field.title; }
+- (NSString *)kind { return self.field.kind; }
+- (NSString *)text { return self.field.text; }
+- (NSString *)searchContext
+{
+    return [self.field respondsToSelector:@selector(searchContext)] ? [self.field searchContext] : nil;
+}
++ (NSArray *)wrap:(NSArray *)fields commit:(BOOL (^)(void))commit
+{
+    if (!fields) return nil;
+    NSMutableArray *rows = [NSMutableArray arrayWithCapacity:fields.count];
+    for (id<WQEditableField> field in fields) {
+        WQPlistPayloadField *row = [self new];
+        row.field = field;
+        row.commit = commit;
+        [rows addObject:row];
+    }
+    return rows;
+}
+- (NSArray *)children
+{
+    if (!_resolved) {
+        _children = [WQPlistPayloadField wrap:self.field.children commit:self.commit];
+        _resolved = YES;
+    }
+    return _children;
+}
+- (BOOL)setEditedText:(NSString *)text
+{
+    if (!self.commit) return NO;
+    NSString *previous = self.field.text;
+    if (![self.field setEditedText:text]) return NO;
+    if (self.commit()) return YES;
+    [self.field setEditedText:previous];
+    return NO;
+}
+@end
 
 @interface WQPlistField : NSObject <WQEditableField>
 @property (nonatomic, strong) id initial, value;
@@ -84,6 +170,24 @@
         if (dirty) [doc->_changed addObject:weakField];
         else [doc->_changed removeObject:weakField];
     };
+    if ([field.kind isEqual:@"String"] || [field.kind isEqual:@"Data"]) {
+        NSString *kind = nil;
+        id (^reencode)(NSData *) = nil;
+        id<WQFieldDocument> nested = WQPlistCarrierDocument(value, WQPDecodedPayload(value), &kind, &reencode);
+        if (nested) {
+            field.kind = kind;
+            field.children = [WQPlistPayloadField wrap:WQPlistCarrierFields(nested) commit:^BOOL {
+                WQPlistField *owner = weakField;
+                NSData *encoded = nested.encodedData;
+                id updated = encoded ? reencode(encoded) : nil;
+                if (!owner || !updated) return NO;
+                BOOL dirty = ![updated isEqual:owner.initial];
+                owner.value = dirty ? updated : owner.initial;
+                owner.apply(owner.value, dirty);
+                return YES;
+            }];
+        }
+    }
     return field;
 }
 + (instancetype)documentWithData:(NSData *)data {
