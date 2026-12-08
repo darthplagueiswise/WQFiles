@@ -308,12 +308,15 @@ static BOOL validDefinitions(id object, NSUInteger depth, NSUInteger *budget)
 
 static NSArray *embeddedConfigurationValue(NSString *source, NSString **kind, BOOL (^apply)(NSString *))
 {
-    WQBase64Document *document = [WQBase64Document binaryDocumentWithString:source];
-    if (!document.structuredPayload) return nil;
-    *kind = document.payloadKind;
-    return [WQPlistPayloadField wrap:document.embeddedFields commit:^BOOL {
+    NSString *type = nil;
+    id (^reencode)(NSData *) = nil;
+    id<WQFieldDocument> document = WQPlistCarrierDocument(source, WQPDecodedPayload(source), &type, &reencode);
+    if (!document || ([document isKindOfClass:WQBase64Document.class] &&
+                      ![(WQBase64Document *)document structuredPayload])) return nil;
+    *kind = type;
+    return [WQPlistPayloadField wrap:WQPlistCarrierFields(document) commit:^BOOL {
         NSData *encoded = document.encodedData;
-        NSString *value = encoded ? [[NSString alloc] initWithData:encoded encoding:NSUTF8StringEncoding] : nil;
+        NSString *value = encoded ? reencode(encoded) : nil;
         return value && apply(value);
     }];
 }

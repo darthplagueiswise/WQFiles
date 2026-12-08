@@ -327,19 +327,29 @@ static void testProductMap(void)
     appendProperty(scalar, 34, [wire base64EncodedDataWithOptions:0]);
     NSMutableData *nestedMap = [NSMutableData data];
     appendMapEntry(nestedMap, @"feature", scalar);
+    NSMutableData *jsonWrapper = [NSMutableData data];
+    NSData *json = [@"{\"enabled\":true}" dataUsingEncoding:NSUTF8StringEncoding];
+    appendProperty(jsonWrapper, 34, [json base64EncodedDataWithOptions:0]);
+    appendMapEntry(nestedMap, @"json", jsonWrapper);
     [nestedMap appendData:metadata];
     WQProtobuf *nestedDoc = [WQProtobuf documentWithData:nestedMap];
     id<WQEditableField> feature = nestedDoc.configurationFields.firstObject;
     id<WQEditableField> entry = feature.children.firstObject;
     id<WQEditableField> number = entry.children.firstObject;
+    id<WQEditableField> jsonRow = nestedDoc.configurationFields.lastObject;
+    id<WQEditableField> toggle = jsonRow.children.firstObject;
     assert([feature.kind isEqual:@"Base64 Protobuf"] && [entry.title isEqual:@"sample"]);
     assert([number.text isEqual:@"1"] && [nestedDoc.encodedData isEqual:nestedMap]);
-    assert([number setEditedText:@"128"]);
+    assert([toggle.kind isEqual:@"Boolean"] && [toggle.text isEqual:@"true"]);
+    assert([number setEditedText:@"128"] && [toggle setEditedText:@"false"]);
     WQProtobuf *saved = [WQProtobuf documentWithData:nestedDoc.encodedData];
     feature = saved.configurationFields.firstObject;
     entry = feature.children.firstObject;
     assert([[entry.children.firstObject text] isEqual:@"128"]);
-    assert([number setEditedText:@"1"] && [nestedDoc.encodedData isEqual:nestedMap]);
+    jsonRow = saved.configurationFields.lastObject;
+    assert([[jsonRow.children.firstObject text] isEqual:@"false"]);
+    assert([number setEditedText:@"1"] && [toggle setEditedText:@"true"] &&
+           [nestedDoc.encodedData isEqual:nestedMap]);
 }
 
 static void testExpandedRows(void)
