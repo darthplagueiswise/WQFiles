@@ -291,6 +291,19 @@ static void testExpandedRows(void)
     NSData *expected = [@"{\"settings\":{\"enabled\":true,\"items\":[1,2]},\"tail\":9}"
         dataUsingEncoding:NSUTF8StringEncoding];
     assert([doc.encodedData isEqual:expected]);
+
+    root = [WQWalkFrame new];
+    root.items = doc.fields;
+    cursor.stack = [NSMutableArray arrayWithObject:root];
+    cursor.query = @"settings";
+    [rows removeAllObjects];
+    [levels removeAllObjects];
+    [cursor readPage:rows levels:levels operation:op];
+    assert(([[rows valueForKey:@"title"] isEqual:@[@"settings", @"enabled", @"items"]]));
+    [rows removeAllObjects];
+    [levels removeAllObjects];
+    [cursor readPage:rows levels:levels operation:op];
+    assert(([[rows valueForKey:@"title"] isEqual:@[@"[0]", @"[1]"]]));
 }
 
 static void testSettingsRecords(void)

@@ -442,6 +442,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     WQRowCursor *_cursor;
     NSUInteger _generation;
     BOOL _walking, _more;
+    NSNumber *_archiveTarget;
     BOOL _scalarRoot;
 }
 
@@ -578,6 +579,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
             owner->_more = more;
             [owner updateBar];
             [owner.tableView reloadData];
+            [owner revealArchiveTarget];
         });
     }];
     [_walkQueue addOperation:task];
@@ -585,6 +587,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 
 - (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText
 {
+    _archiveTarget = nil;
     self.searchQuery = searchText;
     [self refresh];
 }
@@ -794,6 +797,23 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     return WQLocalizedFormat(@"%@ property list. Tap a value to edit it, swipe to delete or rename, + to add.", fmt);
 }
 
+- (void)revealArchiveTarget
+{
+    if (!_archiveTarget || _walking) return;
+    NSArray *objects = self.doc.root[@"$objects"];
+    NSUInteger i = [_rows indexOfObjectPassingTest:^BOOL(id<WQEditableField> row, NSUInteger __unused index, BOOL *__unused stop) {
+        if (![row isKindOfClass:WQPlistEntry.class]) return NO;
+        WQPlistEntry *entry = (WQPlistEntry *)row;
+        return entry.collection == objects && [entry.slot isEqual:self->_archiveTarget];
+    }];
+    if (i != NSNotFound) {
+        _archiveTarget = nil;
+        [self.tableView scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:(NSInteger)i inSection:0]
+                         atScrollPosition:UITableViewScrollPositionMiddle animated:YES];
+    } else if (_more) [self loadPage:NO];
+    else _archiveTarget = nil;
+}
+
 - (void)writeValue:(id)value toEntry:(WQPlistEntry *)entry
 {
     if (!self.canEdit) return;
@@ -888,9 +908,14 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     if (type == WQPTypeUID) {
         NSNumber *uid = WQPlistArchiveUIDIndex(value);
         NSArray *objects = self.doc.keyedArchive ? self.doc.root[@"$objects"] : nil;
-        if (uid && uid.unsignedLongLongValue < objects.count)
-            wqp_alert(self, WQVerbatim([NSString stringWithFormat:@"$objects[%@]", uid]), wqp_summary(objects[uid.unsignedIntegerValue]));
-        else wqp_alert(self, @"Reference value", @"Unable to resolve this keyed-archive reference safely.");
+        if (uid && uid.unsignedLongLongValue < objects.count) {
+            _archiveTarget = uid;
+            if (self.searchQuery.length) {
+                self.searchQuery = @"";
+                self.plistSearchBar.text = @"";
+                [self refresh];
+            } else [self revealArchiveTarget];
+        } else wqp_alert(self, @"Reference value", @"Unable to resolve this keyed-archive reference safely.");
         return;
     }
     if (entry.payload) { [self editDecodedEntry:entry]; return; }

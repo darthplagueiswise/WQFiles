@@ -1107,6 +1107,7 @@ static int wq_sqlite_edit_authorizer(void *__unused context, int action, const c
                     if (owner->_shownGeneration != snapshot.generation) {
                         owner->_shownGeneration = snapshot.generation;
                         [owner->_counts removeAllObjects];
+                        [owner countRows];
                     }
                     [owner updateButtons];
                     [owner.tableView reloadData];
