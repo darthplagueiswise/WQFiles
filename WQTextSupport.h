@@ -38,7 +38,7 @@ static inline NSRange WQEditorMatchRange(NSString *_Nullable text, NSString *_Nu
 {
     if (!text || !query.length || range.location > text.length || range.length > text.length - range.location)
         return NSMakeRange(NSNotFound, 0);
-    return [text rangeOfString:query options:NSLiteralSearch | NSCaseInsensitiveSearch range:range];
+    return [text rangeOfString:query options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch range:range];
 }
 
 NS_ASSUME_NONNULL_END

@@ -57,9 +57,11 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
     // Only strip an incomplete trailing UTF-8 character from a partial sample.
     NSUInteger textLength = head.length < size ? WQUTF8CompletePrefixLength(head) : head.length;
     NSString *text = [[NSString alloc] initWithBytes:bytes length:textLength encoding:NSUTF8StringEncoding];
-    NSMutableCharacterSet *controls = [NSCharacterSet.controlCharacterSet mutableCopy];
-    [controls removeCharactersInString:@"\t\r\n\f\uFEFF"];
-    BOOL readable = text && [text rangeOfCharacterFromSet:controls].location == NSNotFound;
+    BOOL readable = text != nil;
+    for (NSUInteger i = 0; readable && i < textLength; i++) {
+        uint8_t c = bytes[i];
+        readable = (c >= 0x20 && c != 0x7f) || c == '\t' || c == '\r' || c == '\n' || c == '\f';
+    }
     WQOpenMode fallback = readable ? WQOpenText : WQOpenHex;
 
     BOOL plist = WQProbePlist(head, text, ext);

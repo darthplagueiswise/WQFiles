@@ -98,6 +98,8 @@ static void testMisleadingExtensionsAndLiteralSearch(void)
         assert(detect(plist, @"json") == WQOpenPlist);
     }
 
+    assert(detect([@"{\"label\":\"👩‍💻\"}" dataUsingEncoding:NSUTF8StringEncoding], @"data") == WQOpenJSON);
+    assert(WQPTextMatches(@"ios_café", @"IOS_CAFE"));
     NSString *identifier = @"other_IOS_Feature_v2";
     NSRange match = WQEditorMatchRange(identifier, @"ios_feature", NSMakeRange(0, identifier.length));
     assert(NSEqualRanges(match, NSMakeRange(6, 11)));
