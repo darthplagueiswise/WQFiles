@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Выбирать автоматически";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Выбирать всегда: выбирается после каждого сканирования и кнопкой «Выбрать все», как кэш. Выбирать вручную: вы выбираете это каждый раз. Позже это можно изменить, нажав и удерживая элемент в очистке кэша.\n\nДобавляйте только то, без чего приложение обойдётся: всё, что оно там хранит (черновики, загрузки, входы), после очистки пропадёт.";
 "App Store Icons" = "Значки из App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "Значки из App Store: значки других приложений нельзя прочитать с помощью worse_query. Если включено, WQ Files запрашивает их в App Store Apple, при этом Apple получает идентификаторы ваших приложений и ваш регион. Приложения, установленные в обход App Store, сохраняют заглушку.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Значки из App Store: значки других приложений нельзя прочитать с помощью worse_query. Если включено, WQ Files запрашивает их в App Store Apple, отправляя в Apple идентификаторы ваших приложений вместе с вашим регионом и предпочитаемыми языками. Для приложения, установленного через sideload, коснитесь его и удерживайте, затем выберите «Выбрать значок».";
 "Another app is using this file and has locked it. Quit that app and try again." = "Этот файл использует и заблокировало другое приложение. Закройте это приложение и повторите попытку.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Не изменено: %@ относится к той же базе данных SQLite, и её использует другое приложение. Её файлы изменяются только вместе. Закройте это приложение и повторите попытку.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Не изменено: не удалось обработать %@ той же базы данных SQLite, а её файлы изменяются только вместе.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Полный путь к папке.";
 "The group's identifier, for example group.com.example.app." = "Идентификатор группы, например group.com.example.app.";
 "To Folder" = "В папку";
+"Choose Icon" = "Выбрать значок";
+"Choose Icon…" = "Выбрать значок…";
+"Reset Icon" = "Сбросить значок";
+"Search the App Store" = "Поиск в App Store";
+"Couldn't reach the App Store." = "Не удалось связаться с App Store.";
+"No apps found." = "Приложения не найдены.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Выберите приложение из App Store, значок которого будет показывать это приложение. Текст поиска отправляется в Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Инспекторы не могут работать в этой версии iOS: JavaScriptCore не позволяет остановить скрипт.";
+"%@ (line %@)" = "%@ (строка %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Не изменено: в %@ есть изменения той же базы данных SQLite, которых ещё нет в %@. Если переместить или переименовать только один из её файлов, они будут потеряны.";
+"This folder changed while it was being read. Reload the page." = "Эта папка изменилась во время чтения. Перезагрузите страницу.";
+"%@ (%lu unreadable items left out)" = "%@ (пропущено нечитаемых объектов: %lu)";
+"Replace Existing Files" = "Заменять существующие файлы";
+"Replace Existing Files is off. Reload the page." = "«Заменять существующие файлы» выключено. Перезагрузите страницу.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Перетащите файлы сюда или используйте «Загрузить файлы». Файл с тем же именем заменяется; старый сохраняется в «Резервные копии файлов» на устройстве.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Разрешить загрузку: браузер может добавлять файлы в эту папку и её подпапки. «Заменять существующие файлы» включено: загруженный файл заменяет файл с тем же именем, а старый сохраняется в «Резервные копии файлов». Папки никогда не заменяются, и ничего не удаляется.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Использовать GPS для выбора языка";

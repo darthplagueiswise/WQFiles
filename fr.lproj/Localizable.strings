@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Sélectionner automatiquement";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Toujours sélectionner : cet élément est sélectionné après chaque analyse et avec Tout sélectionner, comme les caches. Sélectionner manuellement : vous le choisissez à chaque fois. Vous pourrez modifier ce réglage plus tard en maintenant le doigt sur l’élément dans le Nettoyeur de cache.\n\nN’ajoutez que ce dont l’app peut se passer : tout ce qu’elle y conserve (brouillons, téléchargements, identifiants) sera perdu après le nettoyage.";
 "App Store Icons" = "Icônes de l’App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "Icônes de l’App Store : worse_query ne permet pas de lire les icônes des autres apps. Lorsque cette option est activée, WQ Files les demande à l’App Store d’Apple, ce qui transmet à Apple les identifiants de vos apps et votre région. Les apps installées par sideload conservent l’icône générique.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Icônes de l’App Store : les icônes des autres apps ne peuvent pas être lues avec worse_query. Lorsque l’option est activée, WQ Files les demande à l’App Store d’Apple, ce qui envoie à Apple les identifiants de vos apps ainsi que votre région et vos langues préférées. Pour une app installée par sideload, maintenez le doigt dessus et utilisez « Choisir l’icône ».";
 "Another app is using this file and has locked it. Quit that app and try again." = "Une autre app utilise ce fichier et l’a verrouillé. Fermez cette app et réessayez.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Non modifié : %@ appartient à la même base de données SQLite et une autre app l’utilise. Ses fichiers ne peuvent être modifiés qu’ensemble. Fermez cette app et réessayez.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Non modifié : %@ de la même base de données SQLite a échoué ; ses fichiers ne peuvent être modifiés qu’ensemble.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Le chemin complet du dossier.";
 "The group's identifier, for example group.com.example.app." = "L’identifiant du groupe, par exemple group.com.example.app.";
 "To Folder" = "Vers le dossier";
+"Choose Icon" = "Choisir l’icône";
+"Choose Icon…" = "Choisir l’icône…";
+"Reset Icon" = "Réinitialiser l’icône";
+"Search the App Store" = "Rechercher dans l’App Store";
+"Couldn't reach the App Store." = "Impossible de joindre l’App Store.";
+"No apps found." = "Aucune app trouvée.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Choisissez l’app de l’App Store dont cette app doit afficher l’icône. Le texte recherché est envoyé à Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Les inspecteurs ne peuvent pas s’exécuter sur cette version d’iOS : JavaScriptCore n’offre aucun moyen d’arrêter un script.";
+"%@ (line %@)" = "%@ (ligne %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Non modifié : %@ contient des modifications de la même base de données SQLite qui ne sont pas encore dans %@. Déplacer ou renommer un seul de ses fichiers les perdrait.";
+"This folder changed while it was being read. Reload the page." = "Ce dossier a changé pendant sa lecture. Rechargez la page.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu éléments illisibles omis)";
+"Replace Existing Files" = "Remplacer les fichiers existants";
+"Replace Existing Files is off. Reload the page." = "« Remplacer les fichiers existants » est désactivé. Rechargez la page.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Déposez des fichiers ici ou utilisez « Téléverser des fichiers ». Un fichier du même nom est remplacé ; l’ancien est conservé dans « Sauvegardes de fichiers » sur l’appareil.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Autoriser les téléversements : le navigateur peut ajouter des fichiers à ce dossier et à ses sous-dossiers. « Remplacer les fichiers existants » est activé : un fichier téléversé remplace celui du même nom, et l’ancien est conservé dans « Sauvegardes de fichiers ». Les dossiers ne sont jamais remplacés et rien n’est supprimé.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Utiliser le GPS pour choisir la langue";

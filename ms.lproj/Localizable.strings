@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Pilih Secara Automatik";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Sentiasa Pilih: item dipilih selepas setiap imbasan dan melalui Pilih Semua, seperti cache. Pilih Secara Manual: anda memilihnya setiap kali. Anda boleh mengubah tetapan ini kemudian dengan menyentuh dan menahannya dalam Pembersih Cache.\n\nHanya tambah perkara yang tidak diperlukan oleh aplikasi: apa-apa yang disimpan di situ (draf, muat turun, log masuk) akan hilang selepas dibersihkan.";
 "App Store Icons" = "Ikon App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "Ikon App Store: ikon aplikasi lain tidak dapat dibaca menggunakan worse_query. Apabila dihidupkan, WQ Files meminta ikon daripada App Store Apple, yang menghantar ID aplikasi anda dan rantau anda kepada Apple. Aplikasi yang dipasang melalui sideload kekal menggunakan ikon pemegang tempat.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Ikon App Store: ikon app lain tidak boleh dibaca dengan worse_query. Apabila dihidupkan, WQ Files memintanya daripada App Store Apple, yang menghantar id app anda kepada Apple bersama rantau dan bahasa pilihan anda. Untuk app yang di-sideload, sentuh dan tahan app itu dan gunakan “Pilih Ikon”.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Aplikasi lain sedang menggunakan dan mengunci fail ini. Tutup aplikasi tersebut dan cuba lagi.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Tidak diubah: %@ tergolong dalam pangkalan data SQLite yang sama dan sedang digunakan oleh aplikasi lain. Fail-failnya hanya boleh diubah bersama. Tutup aplikasi tersebut dan cuba lagi.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Tidak diubah: %@ daripada pangkalan data SQLite yang sama gagal, dan fail-failnya hanya boleh diubah bersama.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Laluan penuh folder.";
 "The group's identifier, for example group.com.example.app." = "Pengecam kumpulan, contohnya group.com.example.app.";
 "To Folder" = "Ke Folder";
+"Choose Icon" = "Pilih Ikon";
+"Choose Icon…" = "Pilih Ikon…";
+"Reset Icon" = "Set Semula Ikon";
+"Search the App Store" = "Cari di App Store";
+"Couldn't reach the App Store." = "Tidak dapat menghubungi App Store.";
+"No apps found." = "Tiada app ditemui.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Pilih app App Store yang ikonnya akan ditunjukkan oleh app ini. Teks carian dihantar kepada Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Pemeriksa tidak boleh dijalankan pada versi iOS ini: JavaScriptCore tidak menyediakan cara untuk menghentikan skrip.";
+"%@ (line %@)" = "%@ (baris %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Tidak diubah: %@ menyimpan perubahan pangkalan data SQLite yang sama yang belum ada dalam %@. Mengalihkan atau menamakan semula satu failnya sahaja akan menghilangkannya.";
+"This folder changed while it was being read. Reload the page." = "Folder ini berubah semasa dibaca. Muat semula halaman.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu item yang tidak boleh dibaca ditinggalkan)";
+"Replace Existing Files" = "Gantikan Fail Sedia Ada";
+"Replace Existing Files is off. Reload the page." = "“Gantikan Fail Sedia Ada” dimatikan. Muat semula halaman.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Lepaskan fail di sini atau gunakan “Muat Naik Fail”. Fail dengan nama yang sama akan digantikan; yang lama disimpan dalam “Sandaran Fail” pada peranti.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Benarkan Muat Naik: pelayar boleh menambah fail ke folder ini dan subfoldernya. “Gantikan Fail Sedia Ada” dihidupkan: muat naik menggantikan fail dengan nama yang sama, dan fail lama disimpan dalam “Sandaran Fail”. Folder tidak pernah digantikan, dan tiada apa-apa dipadam.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Gunakan GPS untuk Bahasa";

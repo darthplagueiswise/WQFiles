@@ -43,6 +43,203 @@
 @implementation WQAppItem
 @end
 
+#pragma mark - Choose Icon
+
+// Long-press an app → Choose Icon…: search the App Store by name and pick the
+// app whose icon a sideloaded copy (re-signed under another bundle id) shows.
+@interface WQIconPickerViewController : UITableViewController <UISearchBarDelegate>
+- (instancetype)initWithBundleID:(NSString *)bundleID name:(NSString *)name;
+@end
+
+@implementation WQIconPickerViewController {
+    NSString *_bundleID;
+    NSString *_term;
+    NSArray<NSDictionary *> *_results;
+    NSString *_status;   // shown instead of results: searching, nothing found, offline
+    NSUInteger _generation;
+    NSCache<NSURL *, UIImage *> *_thumbs;
+    NSMutableSet<NSURL *> *_loading;
+    UISearchBar *_searchBar;
+    BOOL _picking, _saving, _closed;
+}
+
+- (instancetype)initWithBundleID:(NSString *)bundleID name:(NSString *)name
+{
+    if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
+        _bundleID = [bundleID copy];
+        // A name that is the bundle id itself says little: search its last part.
+        _term = [name isEqualToString:bundleID] ? [bundleID componentsSeparatedByString:@"."].lastObject : [name copy];
+        _thumbs = [NSCache new];
+        _loading = [NSMutableSet new];
+        self.title = WQLocalized(@"Choose Icon");
+    }
+    return self;
+}
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    // The app's own word, not UIKit's system item (that follows the system language).
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:WQLocalized(@"Cancel") style:UIBarButtonItemStylePlain
+                                                                            target:self action:@selector(cancel)];
+    if (wq_has_chosen_icon(_bundleID))
+        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:WQLocalized(@"Reset Icon") style:UIBarButtonItemStylePlain
+                                                                                 target:self action:@selector(resetIcon)];
+    _searchBar = [UISearchBar new];
+    _searchBar.placeholder = WQLocalized(@"Search the App Store");
+    _searchBar.text = _term;
+    _searchBar.delegate = self;
+    _searchBar.returnKeyType = UIReturnKeySearch;
+    [_searchBar sizeToFit];
+    self.tableView.tableHeaderView = _searchBar;
+    self.tableView.rowHeight = 64;
+    // Nothing is sent before Search is tapped: the footer saying the search
+    // text goes to Apple is on screen first.
+}
+
+- (void)viewDidAppear:(BOOL)animated
+{
+    [super viewDidAppear:animated];
+    if (!_results.count && !_status) [_searchBar becomeFirstResponder];
+}
+
+// Closing drops a download still on its way: it must not pick an icon after
+// Cancel or Reset.
+- (void)close
+{
+    _closed = YES;
+    _generation++;
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)cancel { [self close]; }
+
+- (void)resetIcon { [self apply:nil]; }
+
+// Saves the choice (nil: back to the usual icon) and closes once it is on
+// disk; a failure is shown and the sheet stays.
+- (void)apply:(UIImage *)image
+{
+    if (_closed || _saving) return;
+    _saving = YES;
+    _picking = NO;
+    self.navigationItem.leftBarButtonItem.enabled = NO;
+    self.navigationItem.rightBarButtonItem.enabled = NO;
+    __weak typeof(self) weakSelf = self;
+    wq_set_chosen_icon(_bundleID, image, ^(BOOL saved) {
+        typeof(self) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        strongSelf->_saving = NO;
+        strongSelf.navigationItem.leftBarButtonItem.enabled = YES;
+        strongSelf.navigationItem.rightBarButtonItem.enabled = YES;
+        if (saved) [strongSelf close];
+        else wq_alert(strongSelf, WQLocalized(@"Save failed"), nil);
+    });
+}
+
+- (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar
+{
+    [searchBar resignFirstResponder];
+    [self search:searchBar.text];
+}
+
+- (void)search:(NSString *)term
+{
+    NSString *trimmed = [term stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (!trimmed.length) return;
+    NSUInteger generation = ++_generation;
+    _picking = NO;   // a download for the old results is dropped
+    _results = @[];
+    _status = WQLocalized(@"Searching…");
+    [self.tableView reloadData];
+    __weak typeof(self) weakSelf = self;
+    wq_store_search(trimmed, ^(NSArray<NSDictionary *> *results) {
+        typeof(self) strongSelf = weakSelf;
+        if (!strongSelf || generation != strongSelf->_generation) return;
+        strongSelf->_results = results ?: @[];
+        strongSelf->_status = !results ? WQLocalized(@"Couldn't reach the App Store.")
+                            : !results.count ? WQLocalized(@"No apps found.") : nil;
+        [strongSelf.tableView reloadData];
+    });
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
+{
+    return _status ? 1 : (NSInteger)_results.count;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
+{
+    return WQLocalized(@"Pick the App Store app whose icon this app should show. The search text is sent to Apple.");
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
+{
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"result"]
+        ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"result"];
+    UIListContentConfiguration *content = UIListContentConfiguration.subtitleCellConfiguration;
+    if (_status) {
+        content.text = _status;
+        content.textProperties.color = UIColor.secondaryLabelColor;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        cell.contentConfiguration = content;
+        return cell;
+    }
+    NSDictionary *result = _results[(NSUInteger)indexPath.row];
+    NSURL *art = result[@"artwork"];
+    content.text = result[@"name"];
+    NSString *seller = result[@"seller"];
+    content.secondaryText = seller.length ? [NSString stringWithFormat:@"%@ · %@", seller, result[@"bundleId"]] : result[@"bundleId"];
+    content.secondaryTextProperties.color = UIColor.secondaryLabelColor;
+    content.image = [_thumbs objectForKey:art] ?: [UIImage systemImageNamed:@"app.dashed"];
+    content.imageProperties.maximumSize = CGSizeMake(44, 44);
+    content.imageProperties.reservedLayoutSize = CGSizeMake(44, 44);
+    content.imageProperties.cornerRadius = 10;
+    content.imageProperties.tintColor = UIColor.tertiaryLabelColor;
+    cell.contentConfiguration = content;
+    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+    if (![_thumbs objectForKey:art] && ![_loading containsObject:art]) {
+        [_loading addObject:art];
+        NSUInteger generation = _generation;
+        __weak typeof(self) weakSelf = self;
+        wq_store_download_icon(art, ^(UIImage *image) {
+            typeof(self) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            [strongSelf->_loading removeObject:art];
+            if (!image || generation != strongSelf->_generation) return;
+            [strongSelf->_thumbs setObject:image forKey:art];
+            NSUInteger row = [strongSelf->_results indexOfObjectPassingTest:^BOOL(NSDictionary *r, NSUInteger __unused i, BOOL *__unused stop) {
+                return [r[@"artwork"] isEqual:art];
+            }];
+            if (row != NSNotFound && !strongSelf->_status)
+                [strongSelf.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:(NSInteger)row inSection:0]]
+                                            withRowAnimation:UITableViewRowAnimationNone];
+        });
+    }
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath
+{
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (_status || _picking || _saving || _closed || (NSUInteger)indexPath.row >= _results.count) return;
+    NSURL *art = _results[(NSUInteger)indexPath.row][@"artwork"];
+    UIImage *thumb = [_thumbs objectForKey:art];
+    if (thumb) { [self apply:thumb]; return; }
+    _picking = YES;
+    NSUInteger generation = _generation;   // a new search, Cancel or Reset drops this download
+    __weak typeof(self) weakSelf = self;
+    wq_store_download_icon(art, ^(UIImage *image) {
+        typeof(self) strongSelf = weakSelf;
+        if (!strongSelf || strongSelf->_closed || generation != strongSelf->_generation) return;
+        strongSelf->_picking = NO;
+        if (!image) { wq_alert(strongSelf, WQLocalized(@"Couldn't reach the App Store."), nil); return; }
+        [strongSelf apply:image];
+    });
+}
+
+@end
+
 // What a restore would change: the result of comparing a backup with the
 // live data, grouped by what happened since the backup.
 @interface WQBackupCompareViewController : UITableViewController
@@ -1631,6 +1828,22 @@ static void WQAppScanWatch(WQScanCancellation *cancellation, NSUInteger lastSeri
                 [weakSelf.navigationController pushViewController:[[WQDirViewController alloc] initWithPath:app.container title:app.name]
                                                          animated:YES];
             }]];
+        }
+        if (app.bundleID.length && !app.isGroup) {
+            [actions addObject:[UIAction actionWithTitle:WQLocalizedNullable(@"Choose Icon…") image:[UIImage systemImageNamed:@"photo.badge.plus"] identifier:nil
+                                                  handler:^(UIAction *__unused a) {
+                WQIconPickerViewController *picker = [[WQIconPickerViewController alloc] initWithBundleID:app.bundleID name:app.name ?: app.bundleID];
+                UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:picker];
+                [weakSelf presentViewController:nav animated:YES completion:nil];
+            }]];
+            if (wq_has_chosen_icon(app.bundleID)) {
+                [actions addObject:[UIAction actionWithTitle:WQLocalizedNullable(@"Reset Icon") image:[UIImage systemImageNamed:@"arrow.uturn.backward"] identifier:nil
+                                                      handler:^(UIAction *__unused a) {
+                    wq_set_chosen_icon(app.bundleID, nil, ^(BOOL saved) {
+                        if (!saved && weakSelf) wq_alert(weakSelf, WQLocalized(@"Save failed"), nil);
+                    });
+                }]];
+            }
         }
         // Only where bundle containers open (see the startup check).
         NSString *bundlePath = app.bundleID.length && wq_app_bundles_reachable() && wq_display_names_loaded()

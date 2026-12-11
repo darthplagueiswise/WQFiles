@@ -1132,7 +1132,7 @@
 "Select Automatically" = "التحديد تلقائيًا";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "التحديد دائمًا: يُحدَّد بعد كل فحص وعند تحديد الكل، مثل ذاكرة التخزين المؤقت. التحديد يدويًا: تختاره بنفسك في كل مرة. يمكنك تغيير ذلك لاحقًا بالضغط المطوّل عليه في منظّف ذاكرة التخزين المؤقت.\n\nأضف فقط ما يستغني عنه التطبيق: ما يحفظه هناك (المسودات والتنزيلات وتسجيلات الدخول) يضيع بعد التنظيف.";
 "App Store Icons" = "أيقونات App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "أيقونات App Store: لا يمكن قراءة أيقونات التطبيقات الأخرى باستخدام worse_query. عند التفعيل، يطلبها WQ Files من App Store الخاص بـ Apple، مما يرسل معرّفات تطبيقاتك ومنطقتك إلى Apple. التطبيقات المثبتة بالتحميل الجانبي تحتفظ بالأيقونة البديلة.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "أيقونات App Store: لا يمكن قراءة أيقونات التطبيقات الأخرى باستخدام worse_query. عند التشغيل، يطلبها WQ Files من App Store الخاص بـ Apple، مما يرسل معرّفات تطبيقاتك إلى Apple مع منطقتك ولغاتك المفضلة. للتطبيق المثبّت جانبيًا، اضغط عليه مطولًا واستخدم «اختيار أيقونة».";
 "Another app is using this file and has locked it. Quit that app and try again." = "يستخدم تطبيق آخر هذا الملف وقد قفله. أغلق ذلك التطبيق ثم حاول مجدداً.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "لم يتغيّر: %@ ينتمي إلى قاعدة بيانات SQLite نفسها ويستخدمها تطبيق آخر. لا تُغيَّر ملفاتها إلا معاً. أغلق ذلك التطبيق ثم حاول مجدداً.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "لم يتغيّر: فشل %@ من قاعدة بيانات SQLite نفسها، ولا تُغيَّر ملفاتها إلا معاً.";
@@ -1282,6 +1282,22 @@
 "The full path of the folder." = "المسار الكامل للمجلد.";
 "The group's identifier, for example group.com.example.app." = "معرّف المجموعة، مثل group.com.example.app.";
 "To Folder" = "إلى المجلد";
+"Choose Icon" = "اختيار أيقونة";
+"Choose Icon…" = "اختيار أيقونة…";
+"Reset Icon" = "إعادة تعيين الأيقونة";
+"Search the App Store" = "البحث في App Store";
+"Couldn't reach the App Store." = "تعذّر الوصول إلى App Store.";
+"No apps found." = "لم يتم العثور على تطبيقات.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "اختر تطبيق App Store الذي سيعرض هذا التطبيق أيقونته. يُرسل نص البحث إلى Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "لا يمكن تشغيل أدوات الفحص على إصدار iOS هذا: لا يوفّر JavaScriptCore طريقة لإيقاف البرنامج النصي.";
+"%@ (line %@)" = "%@ (السطر %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "لم يتم التغيير: يحتوي %@ على تغييرات لقاعدة بيانات SQLite نفسها لم تُكتب في %@ بعد. نقل أحد ملفاتها أو إعادة تسميته وحده سيؤدي إلى فقدانها.";
+"This folder changed while it was being read. Reload the page." = "تغيّر هذا المجلد أثناء قراءته. أعد تحميل الصفحة.";
+"%@ (%lu unreadable items left out)" = "%@ (تم استبعاد %lu من العناصر غير القابلة للقراءة)";
+"Replace Existing Files" = "استبدال الملفات الموجودة";
+"Replace Existing Files is off. Reload the page." = "«استبدال الملفات الموجودة» متوقف. أعد تحميل الصفحة.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "أفلت الملفات هنا أو استخدم «رفع ملفات». يُستبدل الملف الذي يحمل الاسم نفسه، ويُحتفظ بالقديم في «نسخ الملفات الاحتياطية» على الجهاز.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "السماح بالرفع: يمكن للمتصفح إضافة ملفات إلى هذا المجلد ومجلداته الفرعية. «استبدال الملفات الموجودة» مفعّل: يستبدل الملف المرفوع الملف الذي يحمل الاسم نفسه، ويُحتفظ بالقديم في «نسخ الملفات الاحتياطية». لا تُستبدل المجلدات أبدًا، ولا يُحذف شيء.";
 
 /* GPS language selection */
 "Use GPS for Language" = "استخدام GPS للغة";

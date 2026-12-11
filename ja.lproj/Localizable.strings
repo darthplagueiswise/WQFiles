@@ -1132,7 +1132,7 @@
 "Select Automatically" = "自動で選択";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "常に選択: キャッシュと同じように、スキャンのたびに、また「すべて選択」で選択されます。手動で選択: 毎回自分で選びます。あとでキャッシュクリーナーで長押しして変更できます。\n\nApp がなくても困らないものだけを追加してください。そこに保存されているもの（下書き、ダウンロード、ログイン）はクリーン後に失われます。";
 "App Store Icons" = "App Store のアイコン";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store のアイコン: 他の App のアイコンは worse_query では読み取れません。オンにすると、WQ Files が Apple の App Store からアイコンを取得します。その際、App の ID と地域が Apple に送信されます。サイドロードした App はプレースホルダのままです。";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "App Store のアイコン: 他の App のアイコンは worse_query では読み取れません。オンにすると、WQ Files が Apple の App Store に問い合わせ、App の ID を地域や優先する言語とともに Apple に送信します。サイドロードした App は、長押しして「アイコンを選択」を使ってください。";
 "Another app is using this file and has locked it. Quit that app and try again." = "別のアプリがこのファイルを使用中で、ロックしています。そのアプリを終了してからもう一度お試しください。";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "変更されていません: %@ は同じ SQLite データベースのファイルで、別のアプリが使用中です。データベースのファイルはまとめてのみ変更されます。そのアプリを終了してからもう一度お試しください。";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "変更されていません: 同じ SQLite データベースの %@ が失敗しました。データベースのファイルはまとめてのみ変更されます。";
@@ -1282,6 +1282,22 @@
 "The full path of the folder." = "フォルダのフルパスです。";
 "The group's identifier, for example group.com.example.app." = "グループの識別子です。例：group.com.example.app。";
 "To Folder" = "宛先フォルダ";
+"Choose Icon" = "アイコンを選択";
+"Choose Icon…" = "アイコンを選択…";
+"Reset Icon" = "アイコンをリセット";
+"Search the App Store" = "App Store を検索";
+"Couldn't reach the App Store." = "App Store に接続できません。";
+"No apps found." = "App が見つかりません。";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "この App に表示するアイコンの App Store の App を選んでください。検索テキストは Apple に送信されます。";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "この iOS バージョンではインスペクタを実行できません: JavaScriptCore にスクリプトを停止する手段がありません。";
+"%@ (line %@)" = "%@（%@ 行目）";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "変更されていません: %@ には、まだ %@ に書き込まれていない同じ SQLite データベースの変更があります。ファイルの一つだけを移動または名前変更すると失われます。";
+"This folder changed while it was being read. Reload the page." = "読み込み中にこのフォルダが変更されました。ページを再読み込みしてください。";
+"%@ (%lu unreadable items left out)" = "%@（読み取れない項目 %lu 個を除外）";
+"Replace Existing Files" = "既存のファイルを置き換える";
+"Replace Existing Files is off. Reload the page." = "「既存のファイルを置き換える」はオフです。ページを再読み込みしてください。";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "ここにファイルをドロップするか「ファイルをアップロード」を使ってください。同じ名前のファイルは置き換えられ、古いファイルはデバイスの「ファイルのバックアップ」に保持されます。";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "アップロードを許可：ブラウザはこのフォルダとそのサブフォルダにファイルを追加できます。「既存のファイルを置き換える」がオンです：アップロードは同じ名前のファイルを置き換え、古いファイルは「ファイルのバックアップ」に保持されます。フォルダが置き換えられることはなく、何も削除されません。";
 
 /* GPS language selection */
 "Use GPS for Language" = "GPSで言語を選択";

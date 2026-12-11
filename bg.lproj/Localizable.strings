@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Избирай автоматично";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Винаги избирай: елементът се избира след всяко сканиране и чрез „Избиране на всички“, както кешовете. Избирай ръчно: избирате го всеки път. Можете да промените това по-късно, като го натиснете продължително в почистването на кеша.\n\nДобавяйте само данни, без които приложението може да работи: всичко съхранявано там (чернови, изтегляния, данни за вход) се губи при почистване.";
 "App Store Icons" = "Икони от App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "Икони от App Store: иконите на други приложения не могат да бъдат прочетени чрез worse_query. Когато функцията е включена, WQ Files ги заявява от App Store на Apple, като изпраща на Apple идентификаторите на приложенията ви и региона ви. Странично инсталираните приложения запазват иконата заместител.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Икони от App Store: иконите на други приложения не могат да се четат с worse_query. Когато е включено, WQ Files ги изисква от App Store на Apple, като изпраща идентификаторите на приложенията ви до Apple заедно с региона и предпочитаните ви езици. За приложение, инсталирано чрез sideload, задръжте го и изберете „Избор на икона“.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Друго приложение използва този файл и го е заключило. Затворете приложението и опитайте отново.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Няма промяна: %@ принадлежи към същата SQLite база данни и друго приложение я използва. Файловете ѝ могат да се променят само заедно. Затворете приложението и опитайте отново.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Няма промяна: операцията за %@ от същата SQLite база данни е неуспешна; файловете ѝ могат да се променят само заедно.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Пълният път до папката.";
 "The group's identifier, for example group.com.example.app." = "Идентификаторът на групата, например group.com.example.app.";
 "To Folder" = "Към папка";
+"Choose Icon" = "Избор на икона";
+"Choose Icon…" = "Избор на икона…";
+"Reset Icon" = "Нулиране на иконата";
+"Search the App Store" = "Търсене в App Store";
+"Couldn't reach the App Store." = "Няма връзка с App Store.";
+"No apps found." = "Няма намерени приложения.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Изберете приложението от App Store, чиято икона да показва това приложение. Текстът за търсене се изпраща на Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Инспекторите не могат да работят на тази версия на iOS: JavaScriptCore не предлага начин за спиране на скрипт.";
+"%@ (line %@)" = "%@ (ред %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Без промяна: %@ съдържа промени в същата SQLite база данни, които още не са в %@. Преместването или преименуването само на един от файловете ѝ ще ги загуби.";
+"This folder changed while it was being read. Reload the page." = "Тази папка се промени, докато се четеше. Презаредете страницата.";
+"%@ (%lu unreadable items left out)" = "%@ (пропуснати %lu нечетими елемента)";
+"Replace Existing Files" = "Замяна на съществуващи файлове";
+"Replace Existing Files is off. Reload the page." = "„Замяна на съществуващи файлове“ е изключено. Презаредете страницата.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Пуснете файлове тук или използвайте „Качване на файлове“. Файл със същото име се заменя; старият се пази в „Резервни копия на файлове“ на устройството.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Разрешаване на качването: браузърът може да добавя файлове в тази папка и подпапките ѝ. „Замяна на съществуващи файлове“ е включено: каченият файл заменя файла със същото име, а старият се пази в „Резервни копия на файлове“. Папките никога не се заменят и нищо не се изтрива.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Използване на GPS за избор на език";

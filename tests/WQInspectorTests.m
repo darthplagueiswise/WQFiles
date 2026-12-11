@@ -97,6 +97,15 @@ int main(void)
                  " return {sections:[{rows}, {text:'x'.repeat(30000)}]} }", json, NO, &error, NULL);
         check(r.capped && r.sections[0].rows.count == WQInspectorMaxRows && r.sections[1].text.length == WQInspectorMaxText + 1,
               @"rows and text are capped");
+        r = run(@"function inspect(){ const rows=[]; for (let i=0;i<6000;i++) rows.push({label:''+i, value:i});"
+                 " return {sections:[{rows}, {rows:[{label:'late', value:1}]}]} }", json, NO, &error, NULL);
+        check(r.capped && r.sections.count == 1, @"a rows-only section emptied by the cap is dropped, not refused");
+        error = nil;
+        check(!run(@"function inspect(){ return {sections:[{rows:[{label:'x', value:{toJSON(){ throw new Error('bad value'); }}}]}]} }",
+                   json, NO, &error, NULL) && [error containsString:@"bad value"], @"a value that throws is reported, not fatal");
+        r = run(@"function inspect(){ console.log({toJSON(){ throw 1; }, toString(){ throw 2; }}); return {sections:[{text:'ok'}]} }",
+                json, NO, &error, NULL);
+        check(r || error.length, @"logging a value that throws doesn't crash");
 
         // The time limit stops an endless loop.
         NSDate *start = NSDate.date;
@@ -160,6 +169,26 @@ int main(void)
         left = [fm contentsOfDirectoryAtPath:inspectors error:nil];
         check(left.count == 2 && ![[left componentsJoinedByString:@","] containsString:@".wq-install"], @"the failed replacement leaves nothing behind");
         check(wq_inspector_install_zip(newerZip, inspectors, &replaced, &error) && replaced, @"the replacement installs once it loads");
+
+        // A name with a space before its dot still gets a listed folder, and
+        // two names that map to the same folder don't replace each other.
+        NSString *namesDir = [base stringByAppendingPathComponent:@"Names"];
+        NSArray *names = @[@" .Notes", @"A/B", @"A:B"];
+        for (NSUInteger i = 0; i < names.count; i++) {
+            NSString *one = makeInspector([NSString stringWithFormat:@"zip-names/%lu", (unsigned long)i],
+                                          @{@"name": names[i], @"api": @1, @"extensions": @[@"*"]},
+                                          @"function inspect(){return {sections:[{text:'x'}]}}", nil);
+            NSString *zip = [base stringByAppendingPathComponent:[NSString stringWithFormat:@"names%lu.zip", (unsigned long)i]];
+            check(wq_zip_write(@[one], zip, wq_archive_posix_io(), nil, nil, NULL, &error), @"make a names ZIP");
+            replaced = YES;
+            check(wq_inspector_install_zip(zip, namesDir, &replaced, &error) && !replaced,
+                  [@"install a name that needs cleaning " stringByAppendingString:names[i]]);
+        }
+        NSArray<WQInspector *> *listed = wq_inspectors_in(namesDir, NULL);
+        NSArray *listedNames = [[listed valueForKey:@"name"] sortedArrayUsingSelector:@selector(compare:)];
+        check([listedNames isEqualToArray:@[@" .Notes", @"A/B", @"A:B"]], @"all three inspectors are listed");
+        NSArray *folders = [[listed valueForKeyPath:@"folder.lastPathComponent"] sortedArrayUsingSelector:@selector(compare:)];
+        check([folders isEqualToArray:@[@"A-B", @"A-B 2", @"Notes"]], @"folders are Notes, A-B and A-B 2");
 
         [NSFileManager.defaultManager removeItemAtPath:base error:nil];
         printf("All inspector tests passed.\n");

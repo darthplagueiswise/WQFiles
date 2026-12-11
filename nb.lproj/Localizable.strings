@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Velg automatisk";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Velg alltid: Det velges etter hver skanning og med Velg alle, på samme måte som cacher. Velg manuelt: Du velger det hver gang. Du kan endre dette senere ved å trykke og holde på det i Cache-opprydding.\n\nLegg bare til det appen kan klare seg uten: Alt den lagrer der (utkast, nedlastinger, pålogginger) forsvinner når det ryddes.";
 "App Store Icons" = "App Store-ikoner";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store-ikoner: Ikonene til andre apper kan ikke leses med worse_query. Når dette er slått på, ber WQ Files Apples App Store om dem, og sender app-ID-ene dine og regionen din til Apple. Sideinnlastede apper beholder plassholderen.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "App Store-ikoner: andre appers ikoner kan ikke leses med worse_query. Når dette er på, henter WQ Files dem fra Apples App Store, som sender ID-ene til appene dine til Apple sammen med regionen og de foretrukne språkene dine. For en sideloadet app holder du fingeren på den og bruker «Velg ikon».";
 "Another app is using this file and has locked it. Quit that app and try again." = "En annen app bruker denne filen og har låst den. Avslutt den appen og prøv igjen.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Ikke endret: %@ tilhører den samme SQLite-databasen, og en annen app bruker den. Filene kan bare endres samlet. Avslutt den appen og prøv igjen.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Ikke endret: %@ i den samme SQLite-databasen mislyktes, og filene kan bare endres samlet.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Hele mappebanen.";
 "The group's identifier, for example group.com.example.app." = "Gruppens ID, for eksempel group.com.example.app.";
 "To Folder" = "Til mappe";
+"Choose Icon" = "Velg ikon";
+"Choose Icon…" = "Velg ikon…";
+"Reset Icon" = "Tilbakestill ikon";
+"Search the App Store" = "Søk i App Store";
+"Couldn't reach the App Store." = "Kunne ikke nå App Store.";
+"No apps found." = "Fant ingen apper.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Velg App Store-appen hvis ikon denne appen skal vise. Søketeksten sendes til Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Inspektører kan ikke kjøre på denne iOS-versjonen: JavaScriptCore har ingen måte å stoppe et skript på.";
+"%@ (line %@)" = "%@ (linje %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Ikke endret: %@ inneholder endringer i den samme SQLite-databasen som ennå ikke er i %@. Flyttes eller gis bare én av filene et nytt navn, går de tapt.";
+"This folder changed while it was being read. Reload the page." = "Denne mappen endret seg mens den ble lest. Last inn siden på nytt.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu uleselige objekter utelatt)";
+"Replace Existing Files" = "Erstatt eksisterende filer";
+"Replace Existing Files is off. Reload the page." = "«Erstatt eksisterende filer» er av. Last inn siden på nytt.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Slipp filer her, eller bruk «Last opp filer». En fil med samme navn erstattes; den gamle beholdes i «Filsikkerhetskopier» på enheten.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Tillat opplasting: Nettleseren kan legge til filer i denne mappen og undermappene. «Erstatt eksisterende filer» er på: En opplasting erstatter filen med samme navn, og den gamle filen beholdes i «Filsikkerhetskopier». Mapper erstattes aldri, og ingenting slettes.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Bruk GPS for språk";

@@ -1136,7 +1136,7 @@
 "Select Automatically" = "স্বয়ংক্রিয়ভাবে নির্বাচন করুন";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "সবসময় নির্বাচন করুন: প্রতিটি স্ক্যানের পরে এবং ক্যাশের মতো সব নির্বাচন করুন চাপলে এটি নির্বাচিত হয়। নিজে নির্বাচন করুন: প্রতিবার আপনাকে বেছে নিতে হবে। পরে ক্যাশ ক্লিনারে এটি স্পর্শ করে ধরে রেখে পরিবর্তন করতে পারবেন।\n\nশুধু এমন জিনিস যোগ করুন যা ছাড়া অ্যাপ চলতে পারে: সেখানে রাখা যেকোনো কিছু (খসড়া, ডাউনলোড, লগইন) পরিষ্কার করলে হারিয়ে যাবে।";
 "App Store Icons" = "App Store আইকন";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store আইকন: worse_query দিয়ে অন্য অ্যাপের আইকন পড়া যায় না। চালু থাকলে WQ Files Apple-এর App Store থেকে আইকন চায়, ফলে আপনার অ্যাপগুলোর আইডি ও অঞ্চল Apple-কে পাঠানো হয়। sideload করা অ্যাপে placeholder-ই থাকবে।";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "App Store আইকন: worse_query দিয়ে অন্য অ্যাপের আইকন পড়া যায় না। চালু থাকলে WQ Files সেগুলো Apple-এর App Store থেকে চায়, ফলে আপনার অ্যাপগুলোর আইডি আপনার অঞ্চল ও পছন্দের ভাষাসহ Apple-এ পাঠানো হয়। সাইডলোড করা অ্যাপের জন্য সেটি চেপে ধরে \"আইকন বেছে নিন\" ব্যবহার করুন।";
 "Another app is using this file and has locked it. Quit that app and try again." = "অন্য একটি অ্যাপ এই ফাইল ব্যবহার করছে এবং লক করে রেখেছে। সেই অ্যাপ বন্ধ করে আবার চেষ্টা করুন।";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "পরিবর্তন করা হয়নি: %@ একই SQLite ডেটাবেসের অংশ এবং অন্য একটি অ্যাপ এটি ব্যবহার করছে। এর ফাইলগুলো শুধু একসঙ্গে পরিবর্তন করা যায়। সেই অ্যাপ বন্ধ করে আবার চেষ্টা করুন।";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "পরিবর্তন করা হয়নি: একই SQLite ডেটাবেসের %@ ব্যর্থ হয়েছে, এবং এর ফাইলগুলো শুধু একসঙ্গে পরিবর্তন করা যায়।";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "ফোল্ডারের সম্পূর্ণ পথ।";
 "The group's identifier, for example group.com.example.app." = "গ্রুপের আইডি, যেমন group.com.example.app।";
 "To Folder" = "গন্তব্য ফোল্ডার";
+"Choose Icon" = "আইকন বেছে নিন";
+"Choose Icon…" = "আইকন বেছে নিন…";
+"Reset Icon" = "আইকন রিসেট করুন";
+"Search the App Store" = "App Store-এ খুঁজুন";
+"Couldn't reach the App Store." = "App Store-এ সংযোগ করা যায়নি।";
+"No apps found." = "কোনো অ্যাপ পাওয়া যায়নি।";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "যে App Store অ্যাপের আইকন এই অ্যাপ দেখাবে সেটি বেছে নিন। খোঁজার লেখা Apple-এ পাঠানো হয়।";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "এই iOS সংস্করণে ইন্সপেক্টর চলতে পারে না: JavaScriptCore কোনো স্ক্রিপ্ট থামানোর উপায় দেয় না।";
+"%@ (line %@)" = "%@ (লাইন %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "পরিবর্তন করা হয়নি: %@-এ একই SQLite ডেটাবেসের এমন পরিবর্তন আছে যা এখনও %@-এ নেই। এর একটি ফাইল আলাদাভাবে সরালে বা নাম বদলালে সেগুলো হারিয়ে যাবে।";
+"This folder changed while it was being read. Reload the page." = "পড়ার সময় এই ফোল্ডারটি বদলে গেছে। পৃষ্ঠাটি আবার লোড করুন।";
+"%@ (%lu unreadable items left out)" = "%@ (%lu টি পড়া যায় না এমন আইটেম বাদ দেওয়া হয়েছে)";
+"Replace Existing Files" = "বিদ্যমান ফাইল প্রতিস্থাপন করুন";
+"Replace Existing Files is off. Reload the page." = "“বিদ্যমান ফাইল প্রতিস্থাপন করুন” বন্ধ আছে। পৃষ্ঠাটি আবার লোড করুন।";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "ফাইল এখানে ছাড়ুন বা “ফাইল আপলোড করুন” ব্যবহার করুন। একই নামের ফাইল প্রতিস্থাপিত হয়; পুরোনোটি ডিভাইসের “ফাইল ব্যাকআপ”-এ রাখা থাকে।";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "আপলোডের অনুমতি দিন: ব্রাউজার এই ফোল্ডার ও এর সাবফোল্ডারে ফাইল যোগ করতে পারে। “বিদ্যমান ফাইল প্রতিস্থাপন করুন” চালু আছে: আপলোড একই নামের ফাইলটি প্রতিস্থাপন করে, আর পুরোনো ফাইলটি “ফাইল ব্যাকআপ”-এ রাখা থাকে। ফোল্ডার কখনও প্রতিস্থাপিত হয় না, এবং কিছুই মোছা হয় না।";
 
 /* GPS language selection */
 "Use GPS for Language" = "ভাষার জন্য GPS ব্যবহার করুন";

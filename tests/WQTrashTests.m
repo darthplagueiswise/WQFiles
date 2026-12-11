@@ -80,6 +80,12 @@ int main(void)
               @"count tells regular files (backed up) from links and special files (not backed up)");
         WQTreeCount limited = wq_tree_count(tree, 2);
         check(limited.state == WQTreeCountLimited, @"count reports when it stopped at the limit");
+        NSString *flat = [data stringByAppendingPathComponent:@"Flat"];
+        [fm createDirectoryAtPath:flat withIntermediateDirectories:YES attributes:nil error:nil];
+        for (int i = 0; i < 5; i++) put([flat stringByAppendingPathComponent:[NSString stringWithFormat:@"f%d", i]], @"x");
+        WQTreeCount flatCount = wq_tree_count(flat, 2);
+        check(flatCount.state == WQTreeCountLimited && flatCount.regular == 2, @"count stops at the limit inside one folder");
+        [fm removeItemAtPath:flat error:nil];
         WQTreeCount single = wq_tree_count([tree stringByAppendingPathComponent:@"link"], 10);
         check(single.regular == 0 && single.other == 1 && single.state == WQTreeCountExact, @"count of a single link");
         NSString *locked = [data stringByAppendingPathComponent:@"Locked"];

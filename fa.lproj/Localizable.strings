@@ -1136,7 +1136,7 @@
 "Select Automatically" = "انتخاب خودکار";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "همیشه انتخاب شود: پس از هر اسکن و با «انتخاب همه» مانند حافظه‌های نهان انتخاب می‌شود. انتخاب دستی: هر بار خودتان آن را انتخاب می‌کنید. بعداً می‌توانید با لمس طولانی آن در پاک‌کنندهٔ حافظهٔ نهان این گزینه را تغییر دهید.\n\nفقط مواردی را اضافه کنید که برنامه بدون آن‌ها کار می‌کند: هر چیزی که برنامه در آنجا نگه می‌دارد (پیش‌نویس‌ها، بارگیری‌ها، ورودها) پس از پاک‌سازی از بین می‌رود.";
 "App Store Icons" = "نمادهای App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "نمادهای App Store: نماد برنامه‌های دیگر با worse_query قابل خواندن نیستند. اگر این گزینه روشن باشد، WQ Files برای دریافت آن‌ها از App Store اپل درخواست می‌کند و شناسهٔ برنامه‌های شما و منطقه‌تان را برای اپل می‌فرستد. برنامه‌های sideload شده همچنان نماد جایگزین دارند.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "نمادهای App Store: نمادهای برنامه‌های دیگر با worse_query خوانده نمی‌شوند. وقتی روشن باشد، WQ Files آن‌ها را از App Store اپل می‌خواهد و شناسه‌های برنامه‌های شما را همراه با منطقه و زبان‌های ترجیحی‌تان برای Apple می‌فرستد. برای برنامه‌ای که با sideload نصب شده، آن را لمس کنید و نگه دارید و «انتخاب نماد» را بزنید.";
 "Another app is using this file and has locked it. Quit that app and try again." = "برنامهٔ دیگری از این فایل استفاده می‌کند و آن را قفل کرده است. آن برنامه را ببندید و دوباره تلاش کنید.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "تغییری اعمال نشد: %@ متعلق به همان پایگاه دادهٔ SQLite است و برنامهٔ دیگری از آن استفاده می‌کند. فایل‌های آن فقط با هم تغییر می‌کنند. آن برنامه را ببندید و دوباره تلاش کنید.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "تغییری اعمال نشد: تغییر %@ از همان پایگاه دادهٔ SQLite ناموفق بود؛ فایل‌های آن فقط با هم تغییر می‌کنند.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "مسیر کامل پوشه.";
 "The group's identifier, for example group.com.example.app." = "شناسهٔ گروه، مانند group.com.example.app.";
 "To Folder" = "به پوشه";
+"Choose Icon" = "انتخاب نماد";
+"Choose Icon…" = "انتخاب نماد…";
+"Reset Icon" = "بازنشانی نماد";
+"Search the App Store" = "جستجو در App Store";
+"Couldn't reach the App Store." = "اتصال به App Store ممکن نشد.";
+"No apps found." = "هیچ برنامه‌ای پیدا نشد.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "برنامه‌ای از App Store را انتخاب کنید که این برنامه نماد آن را نشان دهد. متن جستجو برای Apple فرستاده می‌شود.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "بازرس‌ها در این نسخهٔ iOS اجرا نمی‌شوند: JavaScriptCore راهی برای متوقف کردن اسکریپت ندارد.";
+"%@ (line %@)" = "%@ (خط %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "تغییر نکرد: %@ تغییراتی از همان پایگاه دادهٔ SQLite دارد که هنوز در %@ نیستند. جابه‌جایی یا تغییر نام تنها یکی از فایل‌های آن باعث از دست رفتنشان می‌شود.";
+"This folder changed while it was being read. Reload the page." = "این پوشه هنگام خواندن تغییر کرد. صفحه را دوباره بارگیری کنید.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu مورد غیرقابل‌خواندن کنار گذاشته شد)";
+"Replace Existing Files" = "جایگزینی فایل‌های موجود";
+"Replace Existing Files is off. Reload the page." = "«جایگزینی فایل‌های موجود» خاموش است. صفحه را دوباره بارگیری کنید.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "فایل‌ها را اینجا رها کنید یا از «بارگذاری فایل‌ها» استفاده کنید. فایلی با همان نام جایگزین می‌شود؛ نسخهٔ قدیمی در «نسخه‌های پشتیبان فایل» روی دستگاه نگه داشته می‌شود.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "اجازهٔ بارگذاری: مرورگر می‌تواند به این پوشه و زیرپوشه‌هایش فایل اضافه کند. «جایگزینی فایل‌های موجود» روشن است: فایل بارگذاری‌شده جایگزین فایل هم‌نام می‌شود و فایل قدیمی در «نسخه‌های پشتیبان فایل» نگه داشته می‌شود. پوشه‌ها هرگز جایگزین نمی‌شوند و چیزی حذف نمی‌شود.";
 
 /* GPS language selection */
 "Use GPS for Language" = "استفاده از GPS برای زبان";

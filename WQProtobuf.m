@@ -726,6 +726,15 @@ static WQProductField *rawProductSpan(NSData *data, NSUInteger start, NSUInteger
     doc->_framedCapacity = capacity;
     return doc;
 }
+- (BOOL)hasWireEvidenceForNamedFile:(BOOL)named
+{
+    if (!self.fields.count) return NO;
+    if (named || self.configurationFields.count || _framedCapacity) return YES;
+    WQProtoField *first = self.fields.firstObject;
+    if (first.number > 64) return NO;
+    return self.fields.count >= 2 || first.children.count ||
+        (first.wire == 2 && first.text.length > 0 && ![first.kind isEqual:@"Bytes (Base64)"]);
+}
 - (BOOL)applyTypeDefinitionsFromJSON:(NSData *)json
 {
     if (_recoveredPreview || !json.length || json.length > 1024 * 1024) return NO;

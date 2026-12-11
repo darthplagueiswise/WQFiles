@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Otomatik Seç";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Her Zaman Seç: her taramadan sonra ve Tümünü Seç ile önbellekler gibi seçilir. Elle Seç: her seferinde siz seçersiniz. Bunu daha sonra Önbellek Temizleyici'de öğeye basılı tutarak değiştirebilirsiniz.\n\nYalnızca uygulamanın vazgeçebileceği şeyleri ekleyin: orada sakladıkları (taslaklar, indirmeler, oturumlar) temizlendikten sonra gider.";
 "App Store Icons" = "App Store Simgeleri";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store Simgeleri: diğer uygulamaların simgeleri worse_query ile okunamaz. Açıkken WQ Files bunları Apple'ın App Store'undan ister; bu, uygulamalarınızın kimliklerini ve bölgenizi Apple'a gönderir. Sideload ile yüklenen uygulamalar yer tutucuyu korur.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "App Store simgeleri: diğer uygulamaların simgeleri worse_query ile okunamaz. Açıkken WQ Files bunları Apple’ın App Store’undan ister; bu sırada uygulamalarınızın kimlikleri bölgeniz ve tercih ettiğiniz dillerle birlikte Apple’a gönderilir. Yandan yüklenen bir uygulama için ona dokunup basılı tutun ve “Simge Seç”i kullanın.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Başka bir uygulama bu dosyayı kullanıyor ve kilitledi. O uygulamadan çıkıp yeniden deneyin.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Değiştirilmedi: %@ aynı SQLite veritabanına ait ve başka bir uygulama onu kullanıyor. Veritabanının dosyaları yalnızca birlikte değiştirilir. O uygulamadan çıkıp yeniden deneyin.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Değiştirilmedi: aynı SQLite veritabanındaki %@ başarısız oldu ve veritabanının dosyaları yalnızca birlikte değiştirilir.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Klasörün tam yolu.";
 "The group's identifier, for example group.com.example.app." = "Grubun kimliği, örneğin group.com.example.app.";
 "To Folder" = "Hedef klasör";
+"Choose Icon" = "Simge Seç";
+"Choose Icon…" = "Simge Seç…";
+"Reset Icon" = "Simgeyi Sıfırla";
+"Search the App Store" = "App Store'da Ara";
+"Couldn't reach the App Store." = "App Store'a ulaşılamadı.";
+"No apps found." = "Uygulama bulunamadı.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Bu uygulamanın simgesini göstereceği App Store uygulamasını seçin. Arama metni Apple'a gönderilir.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Denetçiler bu iOS sürümünde çalışamaz: JavaScriptCore bir betiği durdurmanın yolunu sunmuyor.";
+"%@ (line %@)" = "%@ (satır %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Değiştirilmedi: %@, aynı SQLite veritabanının henüz %@ içinde olmayan değişikliklerini tutuyor. Dosyalarından yalnızca birini taşımak veya yeniden adlandırmak bunları kaybettirir.";
+"This folder changed while it was being read. Reload the page." = "Bu klasör okunurken değişti. Sayfayı yeniden yükleyin.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu okunamayan öge dışarıda bırakıldı)";
+"Replace Existing Files" = "Mevcut Dosyaları Değiştir";
+"Replace Existing Files is off. Reload the page." = "“Mevcut Dosyaları Değiştir” kapalı. Sayfayı yeniden yükleyin.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Dosyaları buraya bırakın veya “Dosya Yükle” seçeneğini kullanın. Aynı adlı dosya değiştirilir; eskisi aygıttaki “Dosya Yedekleri” içinde saklanır.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Yüklemelere İzin Ver: Tarayıcı bu klasöre ve alt klasörlerine dosya ekleyebilir. “Mevcut Dosyaları Değiştir” açık: Yüklenen dosya aynı adlı dosyanın yerini alır ve eski dosya “Dosya Yedekleri” içinde saklanır. Klasörler asla değiştirilmez ve hiçbir şey silinmez.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Dil için GPS kullan";

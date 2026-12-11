@@ -1,61 +1,115 @@
-// Content routing for ordinary files. The caller supplies already permitted
-// bounded reads. Size limits come from each editor, independent of text preview.
+// The caller supplies a prefix and a bounded read of the same file version.
 #import "WQBase64Document.h"
 #import "WQMessagePack.h"
 #import "WQProtobuf.h"
 #import "WQJSONText.h"
 #import "WQBinaryInspector.h"
+#import "WQPlistEditorSupport.h"
+#import "WQTextSupport.h"
 
 typedef NS_ENUM(NSInteger, WQOpenMode) { WQOpenAuto, WQOpenPlist, WQOpenText, WQOpenHex, WQOpenSQLite, WQOpenMedia, WQOpenJSON, WQOpenProtobuf, WQOpenMessagePack, WQOpenBase64, WQOpenInspect, WQOpenJSONText };
 
-static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size, NSString *ext,
-        WQOpenMode fallback, BOOL media, NSData *(^readFile)(NSUInteger), id<WQFieldDocument> *result)
+static inline BOOL WQProbeMagic(NSData *data, NSUInteger offset, const char *magic, NSUInteger length)
 {
-    const uint8_t *b = head.bytes;
-    NSUInteger n = head.length;
-    if (!n) return fallback;
+    return offset <= data.length && length <= data.length - offset &&
+        memcmp((const uint8_t *)data.bytes + offset, magic, length) == 0;
+}
+
+static inline BOOL WQProbeSQLiteHeader(NSData *head)
+{
+    return WQProbeMagic(head, 0, "SQLite format 3\0", 16);
+}
+
+static inline BOOL WQProbePlist(NSData *head, NSString *text, NSString *ext)
+{
+    if (WQProbeMagic(head, 0, "bplist00", 8)) return YES;
+    BOOL utf16 = WQProbeMagic(head, 0, "\xff\xfe", 2) || WQProbeMagic(head, 0, "\xfe\xff", 2);
+    NSString *xml = utf16 ? [[NSString alloc] initWithData:head encoding:NSUTF16StringEncoding] : text;
+    NSString *trimmed = [xml stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return [trimmed hasPrefix:@"<plist"] || [trimmed hasPrefix:@"<!DOCTYPE plist"] ||
+        ([trimmed hasPrefix:@"<?xml"] && ([trimmed containsString:@"<plist"] || [trimmed containsString:@"<!DOCTYPE plist"])) ||
+        ([ext isEqual:@"plist"] && [trimmed hasPrefix:@"{"]);
+}
+
+static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size, NSString *ext,
+        BOOL levelDB, NSData *(^readFile)(NSUInteger), id<WQFieldDocument> *result)
+{
+    *result = nil;
+    if (!head.length) return WQOpenText;
+    if (WQProbeSQLiteHeader(head)) return WQOpenSQLite;
+
+    const uint8_t *bytes = head.bytes;
+    BOOL bmff = WQProbeMagic(head, 4, "ftyp", 4);
+    BOOL bmffImage = bmff && (WQProbeMagic(head, 8, "avif", 4) || WQProbeMagic(head, 8, "avis", 4) ||
+        WQProbeMagic(head, 8, "heic", 4) || WQProbeMagic(head, 8, "heix", 4) || WQProbeMagic(head, 8, "mif1", 4));
+    if (bmffImage || WQProbeMagic(head, 0, "\x89PNG\r\n\x1a\n", 8) || WQProbeMagic(head, 0, "\xff\xd8\xff", 3) ||
+        WQProbeMagic(head, 0, "GIF87a", 6) || WQProbeMagic(head, 0, "GIF89a", 6) ||
+        (WQProbeMagic(head, 0, "RIFF", 4) && WQProbeMagic(head, 8, "WEBP", 4))) return WQOpenText;
+    BOOL id3 = head.length >= 10 && WQProbeMagic(head, 0, "ID3", 3) && bytes[3] >= 2 && bytes[3] <= 4 &&
+        !((bytes[6] | bytes[7] | bytes[8] | bytes[9]) & 0x80);
+    if ((bmff && head.length >= 12) || (head.length >= 27 && WQProbeMagic(head, 0, "OggS\0", 5)) ||
+        (head.length >= 8 && WQProbeMagic(head, 0, "fLaC", 4)) || id3 ||
+        WQProbeMagic(head, 0, "caff", 4) || WQProbeMagic(head, 0, "MThd", 4) ||
+        (WQProbeMagic(head, 0, "RIFF", 4) && (WQProbeMagic(head, 8, "WAVE", 4) || WQProbeMagic(head, 8, "AVI ", 4))) ||
+        (WQProbeMagic(head, 0, "FORM", 4) && (WQProbeMagic(head, 8, "AIFF", 4) || WQProbeMagic(head, 8, "AIFC", 4))))
+        return WQOpenMedia;
+
+    // Only strip an incomplete trailing UTF-8 character from a partial sample.
+    NSUInteger textLength = head.length < size ? WQUTF8CompletePrefixLength(head) : head.length;
+    NSString *text = [[NSString alloc] initWithBytes:bytes length:textLength encoding:NSUTF8StringEncoding];
+    NSMutableCharacterSet *controls = [NSCharacterSet.controlCharacterSet mutableCopy];
+    [controls removeCharactersInString:@"\t\r\n\f\uFEFF"];
+    BOOL readable = text && [text rangeOfCharacterFromSet:controls].location == NSNotFound;
+    WQOpenMode fallback = readable ? WQOpenText : WQOpenHex;
+
+    BOOL plist = WQProbePlist(head, text, ext);
+    BOOL jsonContainer = WQJSONPrefixMayBeContainer(head);
+    BOOL jsonName = [ext isEqual:@"json"];
+    BOOL json = readable && (jsonContainer || jsonName);
     BOOL mpName = [@[@"msgpack", @"mpack"] containsObject:ext];
     BOOL pbName = [@[@"pb", @"protobuf", @"pbf"] containsObject:ext];
-    BOOL b64Name = [@[@"b64", @"base64", @"properties"] containsObject:ext];
-    BOOL jsonName = [ext isEqual:@"json"];
-    BOOL json = jsonName || WQJSONPrefixMayBeContainer(head);
-    BOOL mp = mpName || (b[0]>=0x80 && b[0]<=0x9f) || (b[0]>=0xdc && b[0]<=0xdf);
-    BOOL possible64 = fallback == WQOpenText;
-    BOOL control = NO;
-    for (NSUInteger j=0; j<n; j++) {
-        uint8_t c=b[j];
-        if (c==' ' || c=='\t' || c=='\n' || c=='\r') continue;
-        if (c<32 || c==127) control=YES;
-        if (!((c>='a' && c<='z') || (c>='A' && c<='Z') || (c>='0' && c<='9') ||
-              c=='+' || c=='/' || c=='_' || c=='-' || c=='=')) possible64=NO;
+    BOOL b64Name = [@[@"base64", @"b64"] containsObject:ext];
+    BOOL mp = mpName || (bytes[0] >= 0x80 && bytes[0] <= 0x9f) || (bytes[0] >= 0xdc && bytes[0] <= 0xdf);
+    BOOL inspector = levelDB || WQBinaryInspectorHeader(head) || WQWebKitCachePrefix(head);
+    BOOL base64 = readable;
+    for (NSUInteger i = 0; base64 && i < head.length; i++) {
+        uint8_t c = bytes[i];
+        base64 = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+            c == '+' || c == '/' || c == '_' || c == '-' || c == '=' || c == ' ' || c == '\t' || c == '\n' || c == '\r';
     }
-    BOOL pb = pbName || control || fallback == WQOpenHex;
-    BOOL cache = WQWebKitCachePrefix(head);
-    NSUInteger limit = cache ? WQInspectorMaxBytes : json ? WQJSONMaxBytes : mp ? 16*1024*1024 : pb || possible64 ? 4*1024*1024 : 0;
-    if (limit && size && size<=limit) {
-        NSData *data = readFile((NSUInteger)size+1);
-        if (data.length == size) {
-            if (cache && (*result = [WQBinaryInspector documentWithData:data])) return WQOpenInspect;
-            if (json) {
-                *result = [WQJSONDocument documentWithData:data];
-                if (*result) return WQOpenJSON;
-                if (jsonName || WQJSONValidateText(data, NULL)) return WQOpenJSONText;
-            }
-            WQMessagePack *sequence = nil;
-            if (mp && size <= 16*1024*1024) {
-                WQMessagePack *doc = [WQMessagePack documentWithData:data];
-                if (doc.singleContainer) { *result=doc; return WQOpenMessagePack; }
-                if (mpName) sequence=doc;
-            }
-            if (possible64 && size<=4*1024*1024) {
-                WQBase64Document *doc = [WQBase64Document documentWithData:data];
-                if (doc && (doc.structuredPayload || b64Name)) { *result=doc; return WQOpenBase64; }
-            }
-            if (pb && size<=4*1024*1024 && (*result=[WQProtobuf documentWithData:data])) return WQOpenProtobuf;
-            if (pb && (*result = [WQProtobuf productMapPreviewWithData:data])) return WQOpenProtobuf;
-            if (sequence) { *result=sequence; return WQOpenMessagePack; }
+    if (!readable && !inspector && !plist &&
+        (WQProbeMagic(head, 0, "PK\x03\x04", 4) || WQProbeMagic(head, 0, "\x1f\x8b", 2) ||
+         WQProbeMagic(head, 0, "\x7f" "ELF", 4) || WQProbeMagic(head, 0, "\xcf\xfa\xed\xfe", 4)))
+        return WQOpenHex;
+
+    NSUInteger limit = plist || json || inspector ? WQJSONMaxBytes :
+        mp ? 16 * 1024 * 1024 : (pbName || !readable || base64) ? 4 * 1024 * 1024 : 0;
+    if (!limit || !size || size > limit) return fallback;
+    NSData *data = readFile((NSUInteger)size + 1);
+    if (data.length != size) return fallback;
+
+    if (json) {
+        *result = [WQJSONDocument documentWithData:data];
+        if (*result) return WQOpenJSON;
+        if (WQJSONValidateText(data, NULL)) return WQOpenJSONText;
+    }
+    if (plist && [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL])
+        return WQOpenPlist;
+    // Keep validation available for malformed JSON that still has a JSON-shaped prefix.
+    if (json && jsonName && jsonContainer) return WQOpenJSONText;
+    if (inspector && (*result = [WQBinaryInspector documentWithData:data])) return WQOpenInspect;
+    WQMessagePack *pack = mp && size <= 16 * 1024 * 1024 ? [WQMessagePack documentWithData:data] : nil;
+    if (pack.singleContainer) { *result = pack; return WQOpenMessagePack; }
+
+    if (size <= 4 * 1024 * 1024) {
+        WQBase64Document *wrapped = base64 ? [WQBase64Document documentWithData:data] : nil;
+        if (wrapped && (wrapped.structuredPayload || b64Name)) { *result = wrapped; return WQOpenBase64; }
+        if (pbName || !readable) {
+            WQProtobuf *pb = [WQProtobuf documentWithData:data];
+            if ([pb hasWireEvidenceForNamedFile:pbName]) { *result = pb; return WQOpenProtobuf; }
+            if ((*result = [WQProtobuf productMapPreviewWithData:data])) return WQOpenProtobuf;
         }
     }
-    if (jsonName) return WQOpenJSONText;
-    return media ? WQOpenMedia : fallback;
+    if (mpName && pack) { *result = pack; return WQOpenMessagePack; }
+    return fallback;
 }

@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Odaberi automatski";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Uvijek odaberi: odabire se nakon svakog skeniranja i pomoću Odaberi sve, poput predmemorije. Odaberi ručno: svaki put ga odabirete sami. To poslije možete promijeniti tako da dodirnete i držite stavku u Čistaču predmemorije.\n\nDodajte samo ono bez čega aplikacija može: sve što ondje čuva (skice, preuzimanja, prijave) nestaje nakon čišćenja.";
 "App Store Icons" = "Ikone App Storea";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "Ikone App Storea: ikone drugih aplikacija nije moguće pročitati pomoću worse_query. Kada je uključeno, WQ Files traži ih od Appleova App Storea, čime Appleu šalje ID-jeve vaših aplikacija i vašu regiju. Aplikacije instalirane sa strane zadržavaju rezervnu ikonu.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Ikone iz App Storea: ikone drugih aplikacija ne mogu se pročitati s worse_query. Kad je uključeno, WQ Files ih traži od Appleova App Storea, čime se Appleu šalju ID-ovi vaših aplikacija zajedno s vašom regijom i željenim jezicima. Za aplikaciju instaliranu sideloadom zadržite prst na njoj i upotrijebite „Odaberi ikonu”.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Druga aplikacija upotrebljava ovu datoteku i zaključala ju je. Zatvorite tu aplikaciju i pokušajte ponovno.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Nije promijenjeno: %@ pripada istoj SQLite bazi podataka koju upotrebljava druga aplikacija. Njezine se datoteke mijenjaju samo zajedno. Zatvorite tu aplikaciju i pokušajte ponovno.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Nije promijenjeno: %@ iste SQLite baze podataka nije uspjelo, a njezine se datoteke mijenjaju samo zajedno.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Puna putanja mape.";
 "The group's identifier, for example group.com.example.app." = "Identifikator grupe, primjerice group.com.example.app.";
 "To Folder" = "U odredišnu mapu";
+"Choose Icon" = "Odaberi ikonu";
+"Choose Icon…" = "Odaberi ikonu…";
+"Reset Icon" = "Vrati ikonu";
+"Search the App Store" = "Traži u App Storeu";
+"Couldn't reach the App Store." = "Nije moguće pristupiti App Storeu.";
+"No apps found." = "Nije pronađena nijedna aplikacija.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Odaberite aplikaciju iz App Storea čiju će ikonu prikazivati ova aplikacija. Tekst pretraživanja šalje se Appleu.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Inspektori se ne mogu pokrenuti na ovoj verziji iOS-a: JavaScriptCore ne nudi način zaustavljanja skripte.";
+"%@ (line %@)" = "%@ (redak %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Nije promijenjeno: %@ sadrži promjene iste SQLite baze podataka koje još nisu u %@. Premještanjem ili preimenovanjem samo jedne njezine datoteke one bi se izgubile.";
+"This folder changed while it was being read. Reload the page." = "Ova se mapa promijenila tijekom čitanja. Ponovno učitajte stranicu.";
+"%@ (%lu unreadable items left out)" = "%@ (izostavljeno nečitljivih stavki: %lu)";
+"Replace Existing Files" = "Zamijeni postojeće datoteke";
+"Replace Existing Files is off. Reload the page." = "„Zamijeni postojeće datoteke” je isključeno. Ponovno učitajte stranicu.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Ispustite datoteke ovdje ili upotrijebite „Prenesi datoteke”. Datoteka istog naziva zamjenjuje se; stara se čuva u „Sigurnosne kopije datoteka” na uređaju.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Dopusti prijenose: preglednik može dodavati datoteke u ovu mapu i njezine podmape. „Zamijeni postojeće datoteke” je uključeno: prenesena datoteka zamjenjuje datoteku istog naziva, a stara se čuva u „Sigurnosne kopije datoteka”. Mape se nikad ne zamjenjuju i ništa se ne briše.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Upotrijebi GPS za odabir jezika";

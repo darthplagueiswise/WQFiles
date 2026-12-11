@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Atlasīt automātiski";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Vienmēr atlasīt: tas tiek atlasīts pēc katras skenēšanas un ar Atlasīt visu, tāpat kā kešatmiņas. Atlasīt manuāli: jūs to izvēlaties katru reizi. Vēlāk to var mainīt, pieskaroties un turot to kešatmiņas tīrītājā.\n\nPievienojiet tikai to, bez kā lietotne var iztikt: viss, ko tā tur glabā (melnraksti, lejupielādes, pieteikšanās dati), pēc tīrīšanas pazudīs.";
 "App Store Icons" = "App Store ikonas";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store ikonas: citu lietotņu ikonas nevar nolasīt ar worse_query. Ja šī opcija ir ieslēgta, WQ Files pieprasa tās Apple App Store, nosūtot Apple jūsu lietotņu ID un reģionu. Sānu ielādes lietotnēm paliek viettura ikona.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "App Store ikonas: citu lietotņu ikonas nevar nolasīt ar worse_query. Kad ieslēgts, WQ Files tās pieprasa Apple App Store, nosūtot Apple jūsu lietotņu ID kopā ar jūsu reģionu un vēlamajām valodām. Ar sideload instalētai lietotnei turiet to nospiestu un izmantojiet “Izvēlēties ikonu”.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Cita lietotne izmanto šo failu un ir to bloķējusi. Aizveriet šo lietotni un mēģiniet vēlreiz.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Nav mainīts: %@ pieder tai pašai SQLite datubāzei, ko izmanto cita lietotne. Tās faili tiek mainīti tikai kopā. Aizveriet šo lietotni un mēģiniet vēlreiz.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Nav mainīts: tās pašas SQLite datubāzes %@ neizdevās, un tās faili tiek mainīti tikai kopā.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Pilns mapes ceļš.";
 "The group's identifier, for example group.com.example.app." = "Grupas identifikators, piemēram, group.com.example.app.";
 "To Folder" = "Mērķa mape";
+"Choose Icon" = "Izvēlēties ikonu";
+"Choose Icon…" = "Izvēlēties ikonu…";
+"Reset Icon" = "Atiestatīt ikonu";
+"Search the App Store" = "Meklēt App Store";
+"Couldn't reach the App Store." = "Nevar sazināties ar App Store.";
+"No apps found." = "Lietotnes netika atrastas.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Izvēlieties App Store lietotni, kuras ikonu rādīs šī lietotne. Meklēšanas teksts tiek nosūtīts Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Inspektori nevar darboties šajā iOS versijā: JavaScriptCore nepiedāvā veidu, kā apturēt skriptu.";
+"%@ (line %@)" = "%@ (%@. rinda)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Nav mainīts: %@ satur tās pašas SQLite datubāzes izmaiņas, kas vēl nav %@. Pārvietojot vai pārdēvējot tikai vienu tās failu, tās tiktu zaudētas.";
+"This folder changed while it was being read. Reload the page." = "Šī mape lasīšanas laikā mainījās. Pārlādējiet lapu.";
+"%@ (%lu unreadable items left out)" = "%@ (izlaisti nelasāmi vienumi: %lu)";
+"Replace Existing Files" = "Aizstāt esošos failus";
+"Replace Existing Files is off. Reload the page." = "“Aizstāt esošos failus” ir izslēgts. Pārlādējiet lapu.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Nometiet failus šeit vai izmantojiet “Augšupielādēt failus”. Fails ar tādu pašu nosaukumu tiek aizstāts; vecais tiek saglabāts “Failu dublējumi” ierīcē.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Atļaut augšupielādi: pārlūks var pievienot failus šai mapei un tās apakšmapēm. “Aizstāt esošos failus” ir ieslēgts: augšupielāde aizstāj failu ar tādu pašu nosaukumu, un vecais fails tiek saglabāts “Failu dublējumi”. Mapes nekad netiek aizstātas, un nekas netiek dzēsts.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Izmantot GPS valodas izvēlei";

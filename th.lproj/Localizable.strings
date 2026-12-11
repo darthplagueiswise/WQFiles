@@ -1136,7 +1136,7 @@
 "Select Automatically" = "เลือกอัตโนมัติ";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "เลือกเสมอ: จะถูกเลือกหลังการสแกนทุกครั้งและเมื่อกดเลือกทั้งหมด เหมือนแคช เลือกเอง: คุณเลือกเองทุกครั้ง เปลี่ยนภายหลังได้โดยกดค้างที่รายการในตัวล้างแคช\n\nเพิ่มเฉพาะสิ่งที่แอปไม่จำเป็นต้องมี: สิ่งที่แอปเก็บไว้ที่นั่น (แบบร่าง ไฟล์ดาวน์โหลด การลงชื่อเข้าใช้) จะหายไปหลังล้าง";
 "App Store Icons" = "ไอคอนจาก App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "ไอคอนจาก App Store: ไม่สามารถอ่านไอคอนของแอปอื่นด้วย worse_query ได้ เมื่อเปิดใช้ WQ Files จะขอไอคอนจาก App Store ของ Apple ซึ่งจะส่ง ID ของแอปของคุณและภูมิภาคของคุณไปยัง Apple แอปที่ติดตั้งแบบไซด์โหลดจะยังใช้ไอคอนแทนที่";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "ไอคอนจาก App Store: ไม่สามารถอ่านไอคอนของแอปอื่นด้วย worse_query ได้ เมื่อเปิดใช้ WQ Files จะขอไอคอนจาก App Store ของ Apple ซึ่งจะส่ง ID ของแอปของคุณพร้อมภูมิภาคและภาษาที่ต้องการไปยัง Apple สำหรับแอปที่ไซด์โหลด ให้แตะค้างที่แอปแล้วใช้ “เลือกไอคอน”";
 "Another app is using this file and has locked it. Quit that app and try again." = "แอปอื่นกำลังใช้ไฟล์นี้และล็อกไว้ ปิดแอปนั้นแล้วลองอีกครั้ง";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "ไม่ได้เปลี่ยน: %@ อยู่ในฐานข้อมูล SQLite เดียวกันและแอปอื่นกำลังใช้อยู่ ไฟล์ของฐานข้อมูลนี้จะเปลี่ยนพร้อมกันเท่านั้น ปิดแอปนั้นแล้วลองอีกครั้ง";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "ไม่ได้เปลี่ยน: %@ ของฐานข้อมูล SQLite เดียวกันล้มเหลว และไฟล์ของฐานข้อมูลนี้จะเปลี่ยนพร้อมกันเท่านั้น";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "เส้นทางแบบเต็มของโฟลเดอร์";
 "The group's identifier, for example group.com.example.app." = "ตัวระบุกลุ่ม เช่น group.com.example.app";
 "To Folder" = "โฟลเดอร์ปลายทาง";
+"Choose Icon" = "เลือกไอคอน";
+"Choose Icon…" = "เลือกไอคอน…";
+"Reset Icon" = "รีเซ็ตไอคอน";
+"Search the App Store" = "ค้นหาใน App Store";
+"Couldn't reach the App Store." = "ไม่สามารถเชื่อมต่อ App Store ได้";
+"No apps found." = "ไม่พบแอป";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "เลือกแอปใน App Store ที่จะใช้ไอคอนสำหรับแอปนี้ ข้อความค้นหาจะถูกส่งไปยัง Apple";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "ไม่สามารถเรียกใช้ตัวตรวจสอบบน iOS เวอร์ชันนี้: JavaScriptCore ไม่มีวิธีหยุดสคริปต์";
+"%@ (line %@)" = "%@ (บรรทัด %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "ไม่ได้เปลี่ยน: %@ มีการเปลี่ยนแปลงของฐานข้อมูล SQLite เดียวกันที่ยังไม่อยู่ใน %@ การย้ายหรือเปลี่ยนชื่อไฟล์เพียงไฟล์เดียวจะทำให้การเปลี่ยนแปลงเหล่านั้นหายไป";
+"This folder changed while it was being read. Reload the page." = "โฟลเดอร์นี้เปลี่ยนไปขณะกำลังอ่าน โปรดโหลดหน้านี้ใหม่";
+"%@ (%lu unreadable items left out)" = "%@ (ข้ามรายการที่อ่านไม่ได้ %lu รายการ)";
+"Replace Existing Files" = "แทนที่ไฟล์ที่มีอยู่";
+"Replace Existing Files is off. Reload the page." = "“แทนที่ไฟล์ที่มีอยู่” ปิดอยู่ โปรดโหลดหน้านี้ใหม่";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "วางไฟล์ที่นี่หรือใช้ “อัปโหลดไฟล์” ไฟล์ที่มีชื่อเดียวกันจะถูกแทนที่ ไฟล์เก่าจะเก็บไว้ใน “ข้อมูลสำรองไฟล์” บนอุปกรณ์";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "อนุญาตการอัปโหลด: เบราว์เซอร์สามารถเพิ่มไฟล์ลงในโฟลเดอร์นี้และโฟลเดอร์ย่อยได้ “แทนที่ไฟล์ที่มีอยู่” เปิดอยู่: ไฟล์ที่อัปโหลดจะแทนที่ไฟล์ที่มีชื่อเดียวกัน และไฟล์เก่าจะเก็บไว้ใน “ข้อมูลสำรองไฟล์” โฟลเดอร์จะไม่ถูกแทนที่ และไม่มีสิ่งใดถูกลบ";
 
 /* GPS language selection */
 "Use GPS for Language" = "ใช้ GPS เพื่อเลือกภาษา";

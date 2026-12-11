@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Valitse automaattisesti";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Valitse aina: kohde valitaan jokaisen skannauksen jälkeen ja Valitse kaikki -toiminnolla, kuten välimuistit. Valitse käsin: valitset sen joka kerta itse. Voit muuttaa tätä myöhemmin painamalla kohdetta pitkään Välimuistin puhdistuksessa.\n\nLisää vain sellaista, jota sovellus ei tarvitse: kaikki sinne tallennettu (luonnokset, lataukset, kirjautumistiedot) katoaa puhdistuksen yhteydessä.";
 "App Store Icons" = "App Store -kuvakkeet";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store -kuvakkeet: muiden sovellusten kuvakkeita ei voi lukea worse_queryn avulla. Kun tämä on käytössä, WQ Files pyytää niitä Applen App Storesta, jolloin sovellustesi tunnukset ja alueesi lähetetään Applelle. Sivuladatuille sovelluksille jää paikkamerkki.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "App Store -kuvakkeet: muiden appien kuvakkeita ei voi lukea worse_querylla. Kun asetus on päällä, WQ Files hakee ne Applen App Storesta, jolloin appiesi tunnisteet lähetetään Applelle yhdessä alueesi ja ensisijaisten kieltesi kanssa. Sivuladatussa apissa pidä sitä painettuna ja valitse ”Valitse kuvake”.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Toinen sovellus käyttää tätä tiedostoa ja on lukinnut sen. Sulje kyseinen sovellus ja yritä uudelleen.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Ei muutettu: %@ kuuluu samaan SQLite-tietokantaan, jota toinen sovellus käyttää. Sen tiedostoja voidaan muuttaa vain yhdessä. Sulje kyseinen sovellus ja yritä uudelleen.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Ei muutettu: saman SQLite-tietokannan %@ epäonnistui, ja sen tiedostoja voidaan muuttaa vain yhdessä.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Kansion koko polku.";
 "The group's identifier, for example group.com.example.app." = "Ryhmätunniste, esimerkiksi group.com.example.app.";
 "To Folder" = "Kohdekansio";
+"Choose Icon" = "Valitse kuvake";
+"Choose Icon…" = "Valitse kuvake…";
+"Reset Icon" = "Palauta kuvake";
+"Search the App Store" = "Hae App Storesta";
+"Couldn't reach the App Store." = "App Storeen ei saatu yhteyttä.";
+"No apps found." = "Appeja ei löytynyt.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Valitse App Store -appi, jonka kuvaketta tämä appi näyttää. Hakuteksti lähetetään Applelle.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Tarkastimet eivät toimi tässä iOS-versiossa: JavaScriptCore ei tarjoa tapaa pysäyttää skriptiä.";
+"%@ (line %@)" = "%@ (rivi %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Ei muutettu: %@ sisältää saman SQLite-tietokannan muutoksia, jotka eivät ole vielä tiedostossa %@. Vain yhden sen tiedoston siirtäminen tai nimeäminen uudelleen hävittäisi ne.";
+"This folder changed while it was being read. Reload the page." = "Tämä kansio muuttui luettaessa. Lataa sivu uudelleen.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu lukukelvotonta kohdetta jätetty pois)";
+"Replace Existing Files" = "Korvaa olemassa olevat tiedostot";
+"Replace Existing Files is off. Reload the page." = "”Korvaa olemassa olevat tiedostot” on pois päältä. Lataa sivu uudelleen.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Pudota tiedostot tähän tai käytä toimintoa ”Lataa tiedostoja”. Samanniminen tiedosto korvataan; vanha säilyy laitteella kohdassa ”Tiedostojen varmuuskopiot”.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Salli palvelimelle lataaminen: selain voi lisätä tiedostoja tähän kansioon ja sen alikansioihin. ”Korvaa olemassa olevat tiedostot” on päällä: ladattu tiedosto korvaa samannimisen tiedoston, ja vanha säilyy kohdassa ”Tiedostojen varmuuskopiot”. Kansioita ei koskaan korvata, eikä mitään poisteta.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Käytä GPS:ää kielen valintaan";

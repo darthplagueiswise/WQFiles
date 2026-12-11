@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Vali automaatselt";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Vali alati: see valitakse pärast iga skannimist ja käsuga Vali kõik, nagu vahemälud. Vali käsitsi: valite selle iga kord ise. Saate seda hiljem muuta, puudutades ja hoides seda vahemälu puhastajas.\n\nLisage ainult seda, milleta rakendus saab hakkama: kõik, mida see seal hoiab (mustandid, allalaadimised, sisselogimised), kaob puhastamisel.";
 "App Store Icons" = "App Store'i ikoonid";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store'i ikoonid: teiste rakenduste ikoone ei saa worse_query abil lugeda. Kui see on sisse lülitatud, küsib WQ Files neid Apple'i App Store'ist, saates Apple'ile teie rakenduste ID-d ja piirkonna. Kõrvalt installitud rakendused säilitavad kohatäitja.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "App Store’i ikoonid: teiste rakenduste ikoone ei saa worse_query abil lugeda. Kui see on sees, küsib WQ Files neid Apple’i App Store’ist, mis saadab Apple’ile sinu rakenduste ID-d koos sinu piirkonna ja eelistatud keeltega. Külglaaditud rakenduse puhul hoia sellel sõrme ja kasuta valikut „Vali ikoon”.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Teine rakendus kasutab seda faili ja on selle lukustanud. Sulgege see rakendus ja proovige uuesti.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Ei muudetud: %@ kuulub samasse SQLite-andmebaasi, mida kasutab teine rakendus. Selle faile muudetakse ainult koos. Sulgege see rakendus ja proovige uuesti.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Ei muudetud: sama SQLite-andmebaasi %@ nurjus ning selle faile muudetakse ainult koos.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Kausta täielik tee.";
 "The group's identifier, for example group.com.example.app." = "Rühma identifikaator, näiteks group.com.example.app.";
 "To Folder" = "Sihtkaust";
+"Choose Icon" = "Vali ikoon";
+"Choose Icon…" = "Vali ikoon…";
+"Reset Icon" = "Lähtesta ikoon";
+"Search the App Store" = "Otsi App Store'ist";
+"Couldn't reach the App Store." = "App Store'iga ei saa ühendust.";
+"No apps found." = "Rakendusi ei leitud.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Vali App Store'i rakendus, mille ikooni see rakendus näitab. Otsingutekst saadetakse Apple'ile.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Inspektorid ei saa selles iOS-i versioonis töötada: JavaScriptCore ei paku võimalust skripti peatada.";
+"%@ (line %@)" = "%@ (rida %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Ei muudetud: %@ sisaldab sama SQLite’i andmebaasi muudatusi, mis pole veel failis %@. Ainult ühe selle faili teisaldamine või ümbernimetamine kaotaks need.";
+"This folder changed while it was being read. Reload the page." = "See kaust muutus lugemise ajal. Laadi leht uuesti.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu loetamatut üksust jäeti välja)";
+"Replace Existing Files" = "Asenda olemasolevad failid";
+"Replace Existing Files is off. Reload the page." = "„Asenda olemasolevad failid“ on välja lülitatud. Laadi leht uuesti.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Lohista failid siia või kasuta nuppu „Laadi failid üles“. Sama nimega fail asendatakse; vana jääb seadmes alles kausta „Failide varukoopiad“.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Luba üleslaadimine: brauser saab lisada faile sellesse kausta ja selle alamkaustadesse. „Asenda olemasolevad failid“ on sisse lülitatud: üleslaaditud fail asendab sama nimega faili ja vana jääb alles kausta „Failide varukoopiad“. Kaustu ei asendata kunagi ja midagi ei kustutata.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Kasuta keele valimiseks GPS-i";

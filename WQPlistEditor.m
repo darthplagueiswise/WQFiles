@@ -156,7 +156,6 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 @property (nonatomic, strong) UITextView *textView;
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, strong) UIBarButtonItem *applyButton;
-@property (nonatomic, strong) UISegmentedControl *mode;
 @property (nonatomic) BOOL readOnly;
 @end
 
@@ -175,15 +174,11 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     self.initialText = WQPDisplayPayload(self.payload);
     self.draft = self.initialText;
     self.candidate = self.original;
-    self.mode = [[UISegmentedControl alloc] initWithItems:@[@"Decoded", @"Raw"]];
-    self.mode.selectedSegmentIndex = 0;
-    [self.mode addTarget:self action:@selector(changeMode) forControlEvents:UIControlEventValueChanged];
     self.statusLabel = [UILabel new];
     self.statusLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     self.statusLabel.numberOfLines = 0;
     self.textView = [UITextView new];
-    self.textView.font = [UIFont monospacedSystemFontOfSize:14 weight:UIFontWeightRegular];
-    self.textView.adjustsFontForContentSizeCategory = YES;
+    self.textView.font = WQEditorFont(UIFontWeightRegular, YES, NO);
     self.textView.autocorrectionType = UITextAutocorrectionTypeNo;
     self.textView.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.textView.smartQuotesType = UITextSmartQuotesTypeNo;
@@ -196,12 +191,22 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
             style:UIBarButtonItemStylePlain target:self action:@selector(findText)];
         self.navigationItem.rightBarButtonItems = self.readOnly ? @[find] : @[self.applyButton, find];
     }
+    __weak typeof(self) weak = self;
+    UIAction *copy = [UIAction actionWithTitle:WQLocalized(@"Copy Encoded Value") image:[UIImage systemImageNamed:@"doc.on.doc"]
+        identifier:nil handler:^(UIAction *__unused action) {
+            id value = weak.candidate;
+            if (value) UIPasteboard.generalPasteboard.string = [value isKindOfClass:NSData.class] ? [value base64EncodedStringWithOptions:0] : value;
+        }];
+    UIMenu *font = WQEditorFontMenu(^{ weak.textView.font = WQEditorFont(UIFontWeightRegular, YES, NO); });
+    UIBarButtonItem *options = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"]
+        menu:[UIMenu menuWithChildren:@[copy, font]]];
+    self.navigationItem.rightBarButtonItems = [self.navigationItem.rightBarButtonItems arrayByAddingObject:options];
     self.textView.editable = !self.readOnly;
     self.textView.text = self.draft;
     self.textView.backgroundColor = UIColor.secondarySystemBackgroundColor;
     self.textView.layer.cornerRadius = 12;
     self.textView.textContainerInset = UIEdgeInsetsMake(12, 10, 12, 10);
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[self.mode, self.statusLabel, self.textView]];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[self.statusLabel, self.textView]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.spacing = 10;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
@@ -233,25 +238,10 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
 
 - (void)textViewDidChange:(UITextView *)textView
 {
-    if (self.readOnly || self.mode.selectedSegmentIndex != 0) return;
+    if (self.readOnly) return;
     self.draft = textView.text ?: @"";
     self.candidate = WQPEncodePayload(self.payload, self.original, self.initialText, self.draft);
     [self updateStatus];
-}
-
-- (void)changeMode
-{
-    [self.textView resignFirstResponder];
-    BOOL raw = self.mode.selectedSegmentIndex == 1;
-    self.textView.editable = !raw && !self.readOnly;
-    if (raw) {
-        id value = self.candidate;
-        // For NSData show its actual serialized XML <data> representation.
-        self.textView.text = !value ? @"Invalid draft — no encoded value" :
-            ([value isKindOfClass:NSData.class] ? [value base64EncodedStringWithOptions:0] : value);
-    } else {
-        self.textView.text = self.draft;
-    }
 }
 
 - (void)close
@@ -407,9 +397,8 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     self.plistSearchBar.placeholder = WQLocalizedNullable(@"Search");
     self.plistSearchBar.delegate = self;
     self.plistSearchBar.text = self.searchQuery;
-    self.plistSearchBar.autocorrectionType = UITextAutocorrectionTypeNo;
-    self.plistSearchBar.autocapitalizationType = UITextAutocapitalizationTypeNone;
-    self.plistSearchBar.searchBarStyle = UISearchBarStyleMinimal;
+    WQEditorSearchInput(self.plistSearchBar);
+    self.tableView.estimatedRowHeight = 40;
     if (self.searchQuery.length) self.tableView.tableHeaderView = self.plistSearchBar;
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     __weak typeof(self) weakSelf = self;
@@ -570,8 +559,8 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
                                                          identifier:nil handler:^(UIAction *__unused a) { [weakSelf leaveThen:weakSelf.openAsText]; }]];
     if (self.openAsHex) [menu addObject:[UIAction actionWithTitle:WQLocalizedNullable(@"Open in Hex Viewer") image:[UIImage systemImageNamed:@"number"]
                                                         identifier:nil handler:^(UIAction *__unused a) { [weakSelf leaveThen:weakSelf.openAsHex]; }]];
-    if (menu.count)
-        [items addObject:[[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"]
+    [menu addObject:WQEditorFontMenu(^{ [weakSelf.tableView reloadData]; })];
+    [items addObject:[[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"]
                                                            menu:[UIMenu menuWithChildren:menu]]];
     self.navigationItem.rightBarButtonItems = items;
 }
@@ -772,7 +761,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     if (index >= _rows.count) {
         cell.indentationLevel = 0;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
-        cell.contentConfiguration = WQPlistRowContent(WQLocalized(@"Loading…"), nil);
+        cell.contentConfiguration = WQPlistRowContent(WQLocalized(@"Loading…"), nil, NO, nil);
         return cell;
     }
 
@@ -787,7 +776,7 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
         WQLocalizedFormat(@"%lu items", (unsigned long)row.children.count)) : row.text;
     if (boolean) {
         BOOL on = entry ? [value boolValue] : [text isEqual:@"true"];
-        text = WQLocalized(on ? @"YES" : @"NO");
+        text = on ? @"true" : @"false";
         BOOL editable = self.canEdit && (entry || [(WQPlistPayloadField *)row commit] != nil);
         UISwitch *toggle = WQPlistRowToggle(row.title, on, editable);
         __weak typeof(self) weak = self;
@@ -819,8 +808,11 @@ static void wqp_alert(UIViewController *host, NSString *title, NSString *message
     NSString *kind = entry ? wqp_type_name(type) : WQLocalized(row.kind);
     NSString *carrierKind = entry.carrierKind ?: (entry.payload ? WQPPayloadKind(entry.payload) : nil);
     if (carrierKind) kind = [NSString stringWithFormat:@"%@ · %@", kind, WQLocalized(carrierKind)];
-    NSString *summary = WQLocalizedFormat(@"%@ · %@", kind, WQPBoundedStringPreview(text ?: @""));
-    cell.contentConfiguration = WQPlistRowContent(row.title, summary);
+    NSString *query = self.searchQuery;
+    NSString *preview = WQEditorValuePreview(text, query);
+    NSString *summary = boolean ? (query.length && WQPTextMatches(text, query) ? text : nil) :
+        WQLocalizedFormat(@"%@ · %@", preview.length ? preview : WQLocalized(@"(empty)"), kind);
+    cell.contentConfiguration = WQPlistRowContent(row.title, summary, group, query);
     WQPlistRowIndent(cell, _levels[index].integerValue);
     return cell;
 }

@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Automatikus kijelölés";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Mindig kijelölve: minden vizsgálat után és az Összes kijelölése művelettel is ki lesz jelölve, a gyorsítótárakhoz hasonlóan. Kézi kijelölés: minden alkalommal Ön választja ki. Ezt később a Gyorsítótár-tisztítóban az elem hosszan nyomva tartásával módosíthatja.\n\nCsak olyasmit adjon hozzá, amely nélkül az alkalmazás működni tud: a benne tárolt adatok (piszkozatok, letöltések, bejelentkezések) tisztításkor elvesznek.";
 "App Store Icons" = "App Store-ikonok";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store-ikonok: más alkalmazások ikonjai nem olvashatók a worse_query segítségével. Bekapcsolt állapotban a WQ Files az Apple App Store-tól kéri le őket, ami elküldi az alkalmazások azonosítóit és az Ön régióját az Apple-nek. Az oldalról telepített alkalmazásoknál a helyőrző marad.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "App Store-ikonok: más appok ikonjai nem olvashatók a worse_query segítségével. Bekapcsolva a WQ Files az Apple App Store-jától kéri le őket, így az appjaid azonosítói a régióddal és az előnyben részesített nyelveiddel együtt az Apple-höz kerülnek. Sideloaddal telepített appnál tartsd lenyomva, és használd az „Ikon kiválasztása” lehetőséget.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Egy másik alkalmazás használja és zárolta ezt a fájlt. Lépjen ki abból az alkalmazásból, majd próbálja újra.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Nem változott: %@ ugyanahhoz az SQLite-adatbázishoz tartozik, amelyet egy másik alkalmazás használ. A fájljai csak együtt módosíthatók. Lépjen ki abból az alkalmazásból, majd próbálja újra.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Nem változott: ugyanazon SQLite-adatbázis %@ művelete nem sikerült, a fájlok pedig csak együtt módosíthatók.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "A mappa teljes elérési útja.";
 "The group's identifier, for example group.com.example.app." = "A csoport azonosítója, például group.com.example.app.";
 "To Folder" = "Célmappa";
+"Choose Icon" = "Ikon kiválasztása";
+"Choose Icon…" = "Ikon kiválasztása…";
+"Reset Icon" = "Ikon visszaállítása";
+"Search the App Store" = "Keresés az App Store-ban";
+"Couldn't reach the App Store." = "Az App Store nem érhető el.";
+"No apps found." = "Nincs találat.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Válaszd ki azt az App Store-appot, amelynek ikonját ez az app mutassa. A keresett szöveg az Apple-hez kerül.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Az inspektorok nem futtathatók ezen az iOS-verzión: a JavaScriptCore nem teszi lehetővé egy szkript leállítását.";
+"%@ (line %@)" = "%@ (%@. sor)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Nem változott: a(z) %@ olyan módosításokat tartalmaz ugyanabból az SQLite-adatbázisból, amelyek még nincsenek a(z) %@ fájlban. Ha csak az egyik fájlját helyezed át vagy nevezed át, elvesznek.";
+"This folder changed while it was being read. Reload the page." = "Ez a mappa olvasás közben megváltozott. Töltsd be újra az oldalt.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu olvashatatlan elem kihagyva)";
+"Replace Existing Files" = "Meglévő fájlok cseréje";
+"Replace Existing Files is off. Reload the page." = "A(z) „Meglévő fájlok cseréje” ki van kapcsolva. Töltse újra az oldalt.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Húzza ide a fájlokat, vagy használja a(z) „Fájlok feltöltése” gombot. Az azonos nevű fájl lecserélődik; a régi megmarad a(z) „Fájlmentések” részben az eszközön.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Feltöltés engedélyezése: a böngésző fájlokat adhat ehhez a mappához és almappáihoz. A(z) „Meglévő fájlok cseréje” be van kapcsolva: a feltöltött fájl lecseréli az azonos nevűt, a régi pedig megmarad a(z) „Fájlmentések” részben. Mappák soha nem cserélődnek, és semmi nem törlődik.";
 
 /* GPS language selection */
 "Use GPS for Language" = "GPS használata a nyelv kiválasztásához";

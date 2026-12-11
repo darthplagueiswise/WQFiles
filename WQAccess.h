@@ -74,6 +74,13 @@ BOOL wq_write_from_file_with_backup(NSString *path, NSString *source, NSString *
 BOOL wq_backup_local_copy(NSString *originalPath, NSString *source, NSString *_Nullable *_Nonnull backupUnit,
                           NSString *_Nullable *_Nullable errorText);
 BOOL wq_create_file_from(NSString *path, NSString *source, NSString *_Nullable *_Nullable errorText);
+// Wi-Fi Sharing's Replace Existing Files: overwrites the regular file at path
+// with source as wq_write_from_file_if_unchanged does (same inode, owner and
+// xattrs; the previous contents go to File Backups). Refuses a database with
+// pending -wal/-journal changes. NO with *replaceable = NO when there is no
+// regular file at path (nothing, a folder, a link): the caller saves the
+// upload under a new name instead.
+BOOL wq_replace_file_from(NSString *path, NSString *source, BOOL *replaceable, NSString *_Nullable *_Nullable errorText);
 // Streams a regular file into a staged local path, then replaces the destination.
 // Same-file aliases are refused; failed streaming leaves the destination intact.
 BOOL wq_copy_to_local(NSString *path, NSString *dest, NSString *_Nullable *_Nullable errorText);
@@ -132,6 +139,7 @@ NSString *_Nullable wq_sqlite_family_locked_member(NSString *path);
 // when lockedName is nil.
 NSString *_Nullable wq_sqlite_family_refusal_text(NSString *name, NSString *_Nullable lockedName);
 NSString *_Nullable wq_sqlite_family_refusal(NSString *path);
+NSString *_Nullable wq_sqlite_family_pending_refusal(NSString *path);
 // Why a file is skipped after `failedName` of its set could not be changed.
 NSString *wq_sqlite_family_skipped_text(NSString *failedName);
 
@@ -191,6 +199,10 @@ BOOL wq_chmod_expecting(NSString *path, mode_t mode, NSDictionary<NSString *, NS
 BOOL wq_move(NSString *path, NSString *destDir, NSString *_Nullable *_Nullable errorText);
 BOOL wq_move_expecting(NSString *path, NSString *destDir, NSDictionary<NSString *, NSNumber *> *_Nullable identity,
                        NSString *_Nullable *_Nullable errorText);
+// As wq_move_expecting, for one file of a SQLite set whose main file and
+// -wal/-journal are all being moved: committed -wal rows don't hold it back.
+BOOL wq_move_set_member_expecting(NSString *path, NSString *destDir, NSDictionary<NSString *, NSNumber *> *_Nullable identity,
+                                  NSString *_Nullable *_Nullable errorText);
 // Read-only descriptor for a regular file (asks for access when refused), or -1.
 int wq_open_for_reading(NSString *path);
 
@@ -246,6 +258,10 @@ BOOL wq_purge_contents(NSString *dir, unsigned long long *freed);
 // Cancellable variant for long cache cleans; returns NO when cancelled.
 BOOL wq_purge_contents_cancellable(NSString *dir, unsigned long long *freed,
                                    WQScanCancellation *_Nullable cancellation);
+// As wq_purge_contents_cancellable, only when the folder opened at `dir` is
+// the object (device, inode) that was scanned; otherwise nothing is removed.
+BOOL wq_purge_contents_expecting(NSString *dir, dev_t device, ino_t inode, unsigned long long *_Nullable freed,
+                                 WQScanCancellation *_Nullable cancellation);
 // Like wq_purge_contents, but leaves a container's own metadata file
 // (.com.apple.mobile_container_manager.metadata.plist) directly inside dir in
 // place: for emptying an App Group folder, whose identity that file holds.

@@ -68,7 +68,7 @@ id<WQFieldDocument> WQDecodeBinaryPayload(NSData *bytes, NSString **kind)
         if (mp.singleContainer) { document = mp; type = @"MessagePack"; }
         else {
             WQProtobuf *pb = [WQProtobuf documentWithData:bytes];
-            if ((pb.fields.count >= 2 || pb.configurationFields.count || pb.fields.firstObject.children.count) &&
+            if ([pb hasWireEvidenceForNamedFile:NO] &&
                 [pb.encodedData isEqual:bytes]) {
                 document = pb;
                 type = @"Protobuf";

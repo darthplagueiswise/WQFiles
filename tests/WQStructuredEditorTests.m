@@ -24,18 +24,18 @@ static NSUInteger addBlock(NSMutableData *file,NSData *payload,uint8_t compressi
     crc=~crc;[file appendData:body];addLE(file,((crc>>15)|(crc<<17))+0xa282ead8u,4);
     return pos;
 }
-static WQOpenMode detect(NSData *data, NSString *extension, BOOL media, WQOpenMode fallback) {
+static WQOpenMode detect(NSData *data, NSString *extension) {
     NSData *head = [data subdataWithRange:NSMakeRange(0, MIN(4096, data.length))];
     id<WQFieldDocument> doc = nil;
-    return WQProbeStructured(head, data.length, extension, fallback, media,
+    return WQProbeStructured(head, data.length, extension, WQLevelDBTableFooter(data),
         ^NSData *(NSUInteger limit) { assert(limit > data.length); return data; }, &doc);
 }
 static void testContentRoutingAndWrappers(void) {
     // Fold the canonical encoding at a non-record boundary, including a tab.
     NSString *wrapped = [@"eyJhIjp0cnVlfQ==" stringByReplacingOccurrencesOfString:@"Ijp" withString:@"Ij\r\n\tp"];
     NSData *data = [wrapped dataUsingEncoding:NSUTF8StringEncoding];
-    assert(detect(data, @"mp4", YES, WQOpenText) == WQOpenBase64);
-    assert(detect(data, @"msgpack", NO, WQOpenText) == WQOpenBase64);
+    assert(detect(data, @"mp4") == WQOpenBase64);
+    assert(detect(data, @"msgpack") == WQOpenBase64);
     WQBase64Document *doc = [WQBase64Document documentWithData:data];
     id<WQEditableField> record = doc.fields.firstObject;
     id<WQEditableField> inner = record.children.firstObject;
@@ -44,9 +44,9 @@ static void testContentRoutingAndWrappers(void) {
     assert([encoded containsString:@"\r\n\t"]);
     assert([[[NSData alloc] initWithBase64EncodedString:encoded options:NSDataBase64DecodingIgnoreUnknownCharacters]
         isEqual:[@"{\"a\":false}" dataUsingEncoding:NSUTF8StringEncoding]]);
-    assert(detect([@"hello world" dataUsingEncoding:NSUTF8StringEncoding], @"mp4", YES, WQOpenText) == WQOpenMedia);
+    assert(detect([@"hello world" dataUsingEncoding:NSUTF8StringEncoding], @"mp4") == WQOpenText);
     NSData *pb = Bytes(8,1,16,2);
-    assert(detect(pb, @"mp4", YES, WQOpenHex) == WQOpenProtobuf);
+    assert(detect(pb, @"mp4") == WQOpenProtobuf);
     WQBase64Document *wire = [WQBase64Document documentWithData:[pb base64EncodedDataWithOptions:0]];
     id<WQEditableField> wireRecord = wire.fields.firstObject;
     id<WQEditableField> varint = wireRecord.children.firstObject;
@@ -78,8 +78,36 @@ static void testContentRoutingAndWrappers(void) {
     // A single extensionless MessagePack container above the 4 MiB text preview limit.
     NSMutableData *largeMP = [Bytes(0x91,0xc6,0,0x40,0,1) mutableCopy];
     [largeMP increaseLengthBy:4*1024*1024+1];
-    assert(detect(largeMP, @"mp3", YES, WQOpenHex) == WQOpenMessagePack);
+    assert(detect(largeMP, @"mp3") == WQOpenMessagePack);
 }
+static void testMisleadingExtensionsAndLiteralSearch(void)
+{
+    assert(detect([@"settings overview" dataUsingEncoding:NSUTF8StringEncoding], @"json") == WQOpenText);
+    assert(detect([@"notes about <plist> entries" dataUsingEncoding:NSUTF8StringEncoding], @"plist") == WQOpenText);
+    assert(detect([@"<plist><broken" dataUsingEncoding:NSUTF8StringEncoding], @"data") == WQOpenText);
+    assert(detect(Bytes(8, 17), @"data") == WQOpenHex);
+    assert(detect(Bytes(8, 17), @"pb") == WQOpenProtobuf);
+    assert(detect(Bytes(0x1f, 0x8b, 0x08, 0x00, 0x00), @"pb") == WQOpenHex);
+    assert(detect(Bytes(0, 0, 0, 24, 'f','t','y','p','i','s','o','m'), @"data") == WQOpenMedia);
+    assert(detect(Bytes(0, 0, 0, 24, 'f','t','y','p','a','v','i','f'), @"mp4") == WQOpenText);
+    const char sqlite[] = "SQLite format 3";
+    assert(detect([NSData dataWithBytes:sqlite length:sizeof(sqlite)], @"plist") == WQOpenSQLite);
+    for (NSNumber *format in @[@(NSPropertyListXMLFormat_v1_0), @(NSPropertyListBinaryFormat_v1_0)]) {
+        NSData *plist = [NSPropertyListSerialization dataWithPropertyList:@{@"ios_feature": @YES}
+            format:format.unsignedIntegerValue options:0 error:NULL];
+        assert(detect(plist, @"json") == WQOpenPlist);
+    }
+
+    NSString *identifier = @"other_IOS_Feature_v2";
+    NSRange match = WQEditorMatchRange(identifier, @"ios_feature", NSMakeRange(0, identifier.length));
+    assert(NSEqualRanges(match, NSMakeRange(6, 11)));
+    assert(WQPTextMatches(identifier, @"ios_feature") && !WQPTextMatches(identifier, @"iosfeature"));
+    NSUInteger page = 0;
+    NSRange range = NSMakeRange(0, 0);
+    assert(WQFindInTextPages(@[@"flag ios_", @"feature_enabled"], @"ios_feature", 0, 0, &page, &range, nil));
+    assert(page == 0 && NSEqualRanges(range, NSMakeRange(5, 4)));
+}
+
 static void testNestedBinaryCarriers(void)
 {
     // Single-entry feature map captured in the editor screenshot.
@@ -236,7 +264,7 @@ static NSData *configurationFixture(BOOL toggled)
 static void testConfigurationPresentation(void)
 {
     NSData *data = configurationFixture(NO);
-    assert(detect(data, @"txt", NO, WQOpenHex) == WQOpenProtobuf);
+    assert(detect(data, @"txt") == WQOpenProtobuf);
     WQProtobuf *doc = [WQProtobuf documentWithData:data];
     assert(doc.configurationFields.count == 4 && [doc.encodedData isEqual:data]);
     NSArray<id<WQEditableField>> *fields = doc.configurationFields;
@@ -318,7 +346,7 @@ static void testProductMap(void)
     WQProtobuf *preview = [WQProtobuf productMapPreviewWithData:damaged];
     assert(preview.recoveredPreview && preview.configurationFields.count == 5);
     assert(!preview.encodedData && ![preview.configurationFields[0] setEditedText:@"0"]);
-    assert(detect(damaged, @"txt", NO, WQOpenHex) == WQOpenProtobuf);
+    assert(detect(damaged, @"txt") == WQOpenProtobuf);
 
     // Product State's typed String row must expose and save the nested wire
     // value through the original Base64 carrier and both Protobuf envelopes.
@@ -407,7 +435,7 @@ static void testSettingsRecords(void)
     NSData *bytes = Bytes(10,10,10,2,10,0,16,6,26,2,16,0,
                          10,11,10,2,10,0,16,11,26,3,24,240,46,
                          10,10,10,2,10,0,16,22,26,2,10,0);
-    assert(detect(bytes, @"", NO, WQOpenHex) == WQOpenProtobuf);
+    assert(detect(bytes, @"") == WQOpenProtobuf);
     WQProtobuf *doc = [WQProtobuf documentWithData:bytes];
     NSArray<id<WQEditableField>> *rows = doc.configurationFields;
     assert(rows.count == 3 && [doc.encodedData isEqual:bytes]);
@@ -434,7 +462,7 @@ static void testWebKitCache(void)
         @"ZXhhbXBsZS50ZXN0L3Jlc291cmNlCgAAAAF0ZXh0L3BsYWluBAAAAAAAAAAFAAAAAXV0Zi04AgAAAAFP"
         @"SwgAAAABSFRUUC8zLjABAAAAAAAAAAwAAAABQ29udGVudC1UeXBlCgAAAAF0ZXh0L3BsYWluyAA=";
     NSData *bytes = [[NSData alloc] initWithBase64EncodedString:fixture options:0];
-    assert(detect(bytes, @"", NO, WQOpenHex) == WQOpenInspect);
+    assert(detect(bytes, @"") == WQOpenInspect);
     WQBinaryInspector *doc = [WQBinaryInspector documentWithData:bytes];
     assert(doc.webKitCacheRecord && !doc.encodedData);
     NSArray<id<WQEditableField>> *rows = doc.fields;
@@ -502,12 +530,12 @@ static void testLargeJSONTextEditing(void)
     for (NSString *page in pages) assert(page.length <= 8192);
     NSData *data = WQJSONTextCandidate(pages, YES, NULL);
     assert(data.length > 4 * 1024 * 1024 && WQJSONHasBOM(data));
-    assert(detect(data, @"bin", NO, WQOpenText) == WQOpenJSON);
+    assert(detect(data, @"bin") == WQOpenJSON);
     NSString *reason = nil;
     assert(!WQJSONTextCandidate(@[@"{\"tag\":", @"}"], NO, &reason) && [reason containsString:@"byte"]);
-    assert(detect([@"{\"tag\":}" dataUsingEncoding:NSUTF8StringEncoding], @"json", NO, WQOpenText) == WQOpenJSONText);
+    assert(detect([@"{\"tag\":}" dataUsingEncoding:NSUTF8StringEncoding], @"json") == WQOpenJSONText);
     NSString *indented = [[@"" stringByPaddingToLength:5000 withString:@" " startingAtIndex:0] stringByAppendingString:@"[]"];
-    assert(detect([indented dataUsingEncoding:NSUTF8StringEncoding], @"data", NO, WQOpenText) == WQOpenJSON);
+    assert(detect([indented dataUsingEncoding:NSUTF8StringEncoding], @"data") == WQOpenJSON);
     NSUInteger page = 0, offset = 0;
     NSRange range = NSMakeRange(0, 0);
     assert(WQFindInTextPages(pages, @"18446744073709551616", 0, 0, &page, &range, nil));
@@ -516,7 +544,7 @@ static void testLargeJSONTextEditing(void)
     NSData *candidate = WQJSONTextCandidate(pages, YES, &reason);
     NSString *expected = [@"\uFEFF" stringByAppendingString:[source stringByReplacingOccurrencesOfString:@"true" withString:@"false"]];
     assert([candidate isEqualToData:[expected dataUsingEncoding:NSUTF8StringEncoding]]);
-    assert(detect(candidate, @"json", NO, WQOpenText) == WQOpenJSON);
+    assert(detect(candidate, @"json") == WQOpenJSON);
     assert(WQFindInTextPages(@[@"zznee", @"dle!"], @"needle", 1, 0, &page, &range, nil));
     assert(page == 0 && NSEqualRanges(range, NSMakeRange(2, 3)));
     assert(WQFindTextLine(@[@"one\r", @"\ntwo\nthree"], 2, &page, &offset) && page == 1 && offset == 1);
@@ -528,6 +556,7 @@ int main(int argc, const char **argv)
 {
     @autoreleasepool {
         testContentRoutingAndWrappers();
+        testMisleadingExtensionsAndLiteralSearch();
         testNestedBinaryCarriers();
         testLargeJSONTextEditing();
         testProtobufTypeDefinitions();

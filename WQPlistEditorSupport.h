@@ -1,3 +1,4 @@
+#import "WQTextSupport.h"
 //
 //  WQPlistEditorSupport.h
 //  WQ Files
@@ -410,8 +411,7 @@ static inline id _Nullable WQPEncodePayload(NSDictionary *payload, id original,
 // keys, scalar values and descendants. Never mutate the model while searching.
 static inline BOOL WQPTextMatches(NSString *text, NSString *query)
 {
-    return query.length == 0 || (text && [text rangeOfString:query
-        options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound);
+    return !query.length || WQEditorMatchRange(text, query, NSMakeRange(0, text.length)).location != NSNotFound;
 }
 
 static inline BOOL WQPValueMatchesSearch(id value, NSString *query)

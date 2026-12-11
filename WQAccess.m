@@ -954,6 +954,26 @@ NSString *wq_sqlite_family_refusal(NSString *path)
     return wq_sqlite_family_refusal_text(path.lastPathComponent, wq_sqlite_family_locked_member(path));
 }
 
+// A database nobody has open can still keep committed rows in its -wal (or
+// a hot -journal) that aren't in the main file yet. Moving or renaming the
+// main file or that companion alone splits them and loses those rows.
+NSString *wq_sqlite_family_pending_refusal(NSString *path)
+{
+    NSString *name = path.lastPathComponent;
+    NSString *base = wq_sqlite_family_base(name);
+    if ([name hasSuffix:@"-shm"]) return nil;   // rebuilt by SQLite, holds no rows
+    NSString *dir = path.stringByDeletingLastPathComponent;
+    struct stat st;
+    if (lstat([dir stringByAppendingPathComponent:base].fileSystemRepresentation, &st) != 0 || !S_ISREG(st.st_mode)) return nil;
+    for (NSString *suffix in @[@"-wal", @"-journal"]) {
+        NSString *companion = [base stringByAppendingString:suffix];
+        if (lstat([dir stringByAppendingPathComponent:companion].fileSystemRepresentation, &st) == 0 &&
+            S_ISREG(st.st_mode) && st.st_size > 0)
+            return WQLocalizedFormat(@"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them.", companion, base);
+    }
+    return nil;
+}
+
 NSString *wq_sqlite_family_skipped_text(NSString *failedName)
 {
     return WQLocalizedFormat(@"Not changed: %@ of the same SQLite database failed, and its files are only changed together.", failedName);
@@ -1293,6 +1313,20 @@ BOOL wq_write_from_file_with_backup(NSString *path, NSString *source, NSString *
 BOOL wq_write_from_file_if_unchanged(NSString *path, NSString *source, NSDictionary *expected, NSString **errorText)
 {
     return wq_write_from_file_checked(path, source, expected, NULL, errorText);
+}
+
+BOOL wq_replace_file_from(NSString *path, NSString *source, BOOL *replaceable, NSString **errorText)
+{
+    *replaceable = NO;
+    NSDictionary *version = wq_file_version(path);   // lstat: a link is not a regular file
+    if (!version) return NO;
+    *replaceable = YES;
+    // New bytes under an old -wal would be read with the old rows applied.
+    NSString *refusal = wq_sqlite_family_pending_refusal(path);
+    if (refusal) { if (errorText) *errorText = refusal; return NO; }
+    BOOL ok = wq_write_from_file_checked(path, source, version, NULL, errorText);
+    wq_log(@"replace upload: %@: %@", path, ok ? @"OK" : errorText && *errorText ? *errorText : @"failed");
+    return ok;
 }
 
 static BOOL wq_write_from_file_checked(NSString *path, NSString *source, NSDictionary *expected,
@@ -2059,6 +2093,11 @@ BOOL wq_delete_tree(NSString *path, BOOL (^cancelled)(void), void (^progress)(NS
     return wq_delete_tree_expecting(path, nil, cancelled, progress, deleted, backupUnit, errorText);
 }
 
+static NSString *wq_dirent_name(const struct dirent *entry)
+{
+    return [NSFileManager.defaultManager stringWithFileSystemRepresentation:entry->d_name length:strlen(entry->d_name)] ?: @"?";
+}
+
 WQTreeCount wq_tree_count(NSString *path, NSUInteger limit)
 {
     WQTreeCount count = { 0, 0, 0, WQTreeCountExact };
@@ -2072,21 +2111,38 @@ WQTreeCount wq_tree_count(NSString *path, NSUInteger limit)
         else count.other = 1;
         return count;
     }
+    // Entries are read one at a time and counting stops at the limit even in
+    // the middle of a folder: a flat folder of a million files costs no more
+    // than `limit` stat calls and is never held in memory as a whole.
     NSMutableArray<NSString *> *pending = [NSMutableArray arrayWithObject:path];
-    while (pending.count) @autoreleasepool {
-        if (count.regular + count.other >= limit) { count.state = WQTreeCountLimited; break; }
+    BOOL limited = NO;
+    while (pending.count && !limited) @autoreleasepool {
+        if (count.regular + count.other >= limit) { limited = YES; break; }
         NSString *dir = pending.lastObject;
         [pending removeLastObject];
-        NSArray<NSString *> *children = wq_list(dir, NULL);
-        if (!children) { count.state = WQTreeCountUnreadable; continue; }
-        for (NSString *child in children) {
-            NSString *p = [dir stringByAppendingPathComponent:child];
-            if (!wq_stat(p, &st)) { if (errno != ENOENT) count.state = WQTreeCountUnreadable; continue; }
-            if (S_ISDIR(st.st_mode)) [pending addObject:p];
-            else if (S_ISREG(st.st_mode)) { count.regular++; count.bytes += (unsigned long long)st.st_size; }
+        DIR *listing = opendir(dir.fileSystemRepresentation);
+        if (!listing && wq_is_denied(errno) && wq_grant(dir)) listing = opendir(dir.fileSystemRepresentation);
+        if (!listing) { count.state = WQTreeCountUnreadable; continue; }
+        struct dirent *entry;
+        errno = 0;
+        while ((entry = readdir(listing))) @autoreleasepool {
+            if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+            if (count.regular + count.other >= limit) { limited = YES; break; }
+            struct stat cs;
+            NSString *p = nil;
+            if (fstatat(dirfd(listing), entry->d_name, &cs, AT_SYMLINK_NOFOLLOW) != 0) {
+                p = [dir stringByAppendingPathComponent:wq_dirent_name(entry)];
+                if (!wq_stat(p, &cs)) { if (errno != ENOENT) count.state = WQTreeCountUnreadable; errno = 0; continue; }
+            }
+            if (S_ISDIR(cs.st_mode)) [pending addObject:p ?: [dir stringByAppendingPathComponent:wq_dirent_name(entry)]];
+            else if (S_ISREG(cs.st_mode)) { count.regular++; count.bytes += (unsigned long long)cs.st_size; }
             else count.other++;
+            errno = 0;
         }
+        if (!entry && errno != 0) count.state = WQTreeCountUnreadable;
+        closedir(listing);
     }
+    if (limited && count.state != WQTreeCountUnreadable) count.state = WQTreeCountLimited;
     // An unreadable part outranks the limit: the totals are not even a lower
     // bound for what the delete will meet there.
     return count;
@@ -2208,6 +2264,10 @@ BOOL wq_rename_expecting(NSString *path, NSString *newName, NSDictionary<NSStrin
         NSString *refusal = wq_sqlite_family_refusal([path.stringByDeletingLastPathComponent stringByAppendingPathComponent:newName]);
         if (refusal) { if (errorText) *errorText = refusal; return NO; }
     }
+    // As for delete and write: renaming one file of a database another app
+    // has open leaves its committed -wal rows behind.
+    NSString *sourceRefusal = wq_sqlite_family_refusal(path) ?: wq_sqlite_family_pending_refusal(path);
+    if (sourceRefusal) { if (errorText) *errorText = sourceRefusal; return NO; }
     NSString *parentPath = path.stringByDeletingLastPathComponent;
     int parent = wq_open_directory_flags(parentPath, O_SEARCH);
     if (parent < 0) { if (errorText) *errorText = wq_errno(errno); return NO; }
@@ -2295,7 +2355,22 @@ BOOL wq_chmod_expecting(NSString *path, mode_t mode, NSDictionary<NSString *, NS
     return ok;
 }
 
+static BOOL wq_move_impl(NSString *path, NSString *destDir, NSDictionary<NSString *, NSNumber *> *identity,
+                         BOOL wholeSet, NSString **errorText);
+
 BOOL wq_move_expecting(NSString *path, NSString *destDir, NSDictionary<NSString *, NSNumber *> *identity, NSString **errorText)
+{
+    return wq_move_impl(path, destDir, identity, NO, errorText);
+}
+
+BOOL wq_move_set_member_expecting(NSString *path, NSString *destDir, NSDictionary<NSString *, NSNumber *> *identity,
+                                  NSString **errorText)
+{
+    return wq_move_impl(path, destDir, identity, YES, errorText);
+}
+
+static BOOL wq_move_impl(NSString *path, NSString *destDir, NSDictionary<NSString *, NSNumber *> *identity,
+                         BOOL wholeSet, NSString **errorText)
 {
     NSString *source = WQCanonicalVarPath(path), *target = WQCanonicalVarPath(destDir);
     NSString *name = source.lastPathComponent;
@@ -2324,6 +2399,10 @@ BOOL wq_move_expecting(NSString *path, NSString *destDir, NSDictionary<NSString 
         NSString *refusal = wq_sqlite_family_refusal([target stringByAppendingPathComponent:name]);
         if (refusal) { if (errorText) *errorText = refusal; return NO; }
     }
+    // As for delete and write: moving one file of a database another app has
+    // open leaves its committed -wal rows behind.
+    NSString *sourceRefusal = wq_sqlite_family_refusal(source) ?: (wholeSet ? nil : wq_sqlite_family_pending_refusal(source));
+    if (sourceRefusal) { if (errorText) *errorText = sourceRefusal; return NO; }
     int from = wq_open_directory_flags(sourceParent, O_SEARCH);
     if (from < 0) { if (errorText) *errorText = wq_errno(errno); return NO; }
     int to = wq_open_directory_flags(target, O_SEARCH);
@@ -4027,6 +4106,30 @@ BOOL wq_purge_contents_cancellable(NSString *dir, unsigned long long *freed, WQS
     if (fd < 0) {
         if (errno == ENOENT) return YES;
         wq_log(@"purge: %@ -> unsafe ancestry or inaccessible (%@)", dir, wq_errno(errno));
+        return NO;
+    }
+    BOOL ok = wq_purge_fd(fd, dir, freed, cancellation);
+    close(fd);
+    return ok;
+}
+
+BOOL wq_purge_contents_expecting(NSString *dir, dev_t device, ino_t inode, unsigned long long *freed,
+                                 WQScanCancellation *cancellation)
+{
+    if (cancellation.isCancelled) return NO;
+    if (!WQAbsolutePathGrammar(WQCanonicalVarPath(dir))) return NO;
+    int fd = wq_open_directory(dir);
+    if (fd < 0) {
+        if (errno == ENOENT) return YES;
+        wq_log(@"purge: %@ -> unsafe ancestry or inaccessible (%@)", dir, wq_errno(errno));
+        return NO;
+    }
+    // The folder opened must be the one that was scanned and validated: a
+    // folder put in its place meanwhile is left alone.
+    struct stat opened;
+    if (fstat(fd, &opened) != 0 || !S_ISDIR(opened.st_mode) || opened.st_dev != device || opened.st_ino != inode) {
+        wq_log(@"purge: %@ -> not the folder that was scanned, left alone", dir);
+        close(fd);
         return NO;
     }
     BOOL ok = wq_purge_fd(fd, dir, freed, cancellation);

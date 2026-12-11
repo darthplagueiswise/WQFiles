@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Vybrať automaticky";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Vždy vybrať: položka sa vyberie po každom skenovaní a pomocou Vybrať všetko, podobne ako vyrovnávacie pamäte. Vybrať ručne: vyberiete ju zakaždým sami. Neskôr to môžete zmeniť podržaním položky v Čistení vyrovnávacej pamäte.\n\nPridávajte iba to, bez čoho sa aplikácia zaobíde: všetko, čo tam uchováva (koncepty, stiahnuté súbory, prihlásenia), sa po vyčistení stratí.";
 "App Store Icons" = "Ikony App Storu";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "Ikony App Storu: ikony iných aplikácií nemožno prečítať pomocou worse_query. Ak je táto možnosť zapnutá, WQ Files si ich vyžiada z App Storu spoločnosti Apple, čím spoločnosti Apple odošle ID vašich aplikácií a váš región. Aplikáciám nainštalovaným mimo App Store zostane zástupná ikona.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Ikony z App Store: ikony iných aplikácií sa nedajú prečítať pomocou worse_query. Keď je voľba zapnutá, WQ Files si ich vyžiada z App Store spoločnosti Apple, čím sa spoločnosti Apple odošlú ID vašich aplikácií spolu s vaším regiónom a preferovanými jazykmi. Pri aplikácii nainštalovanej sideloadom na ňu podržte prst a použite „Vybrať ikonu“.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Tento súbor používa a uzamkla iná aplikácia. Ukončite ju a skúste to znova.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Nezmenené: %@ patrí do tej istej databázy SQLite, ktorú používa iná aplikácia. Jej súbory možno meniť iba spoločne. Ukončite túto aplikáciu a skúste to znova.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Nezmenené: %@ tej istej databázy SQLite zlyhalo a jej súbory možno meniť iba spoločne.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Úplná cesta k priečinku.";
 "The group's identifier, for example group.com.example.app." = "Identifikátor skupiny, napríklad group.com.example.app.";
 "To Folder" = "Do priečinka";
+"Choose Icon" = "Vybrať ikonu";
+"Choose Icon…" = "Vybrať ikonu…";
+"Reset Icon" = "Obnoviť ikonu";
+"Search the App Store" = "Hľadať v App Store";
+"Couldn't reach the App Store." = "Nepodarilo sa pripojiť k App Store.";
+"No apps found." = "Nenašli sa žiadne aplikácie.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Vyberte aplikáciu z App Store, ktorej ikonu má táto aplikácia zobrazovať. Hľadaný text sa odošle spoločnosti Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Inšpektory sa v tejto verzii iOS nedajú spustiť: JavaScriptCore neumožňuje zastaviť skript.";
+"%@ (line %@)" = "%@ (riadok %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Nezmenené: %@ obsahuje zmeny tej istej databázy SQLite, ktoré ešte nie sú v %@. Presunutím alebo premenovaním iba jedného z jej súborov by sa stratili.";
+"This folder changed while it was being read. Reload the page." = "Tento priečinok sa počas čítania zmenil. Načítajte stránku znova.";
+"%@ (%lu unreadable items left out)" = "%@ (vynechané nečitateľné položky: %lu)";
+"Replace Existing Files" = "Nahrádzať existujúce súbory";
+"Replace Existing Files is off. Reload the page." = "„Nahrádzať existujúce súbory“ je vypnuté. Načítajte stránku znova.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Presuňte sem súbory alebo použite „Nahrať súbory“. Súbor s rovnakým názvom sa nahradí; starý zostane v „Zálohy súborov“ v zariadení.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Povoliť nahrávanie: prehliadač môže pridávať súbory do tohto priečinka a jeho podpriečinkov. „Nahrádzať existujúce súbory“ je zapnuté: nahraný súbor nahradí súbor s rovnakým názvom a starý zostane v „Zálohy súborov“. Priečinky sa nikdy nenahrádzajú a nič sa nevymaže.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Použiť GPS na výber jazyka";

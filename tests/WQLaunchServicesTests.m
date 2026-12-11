@@ -253,6 +253,19 @@ static void Test27_3Layout(NSString *path)
 
 #ifdef WQ_LS_TESTING
 extern BOOL wq_ls_test_known_layouts_off;
+extern NSData *wq_ls_store_key(const uint8_t *b, size_t n, size_t heap);
+
+// The worked-out layout is cached per store contents: a same-length change
+// in the middle of the store is a new store.
+static void TestLayoutCacheKeySeesMiddleChanges(void)
+{
+    NSMutableData *store = [NSMutableData dataWithLength:400 * 1024];
+    arc4random_buf(store.mutableBytes, store.length);
+    NSData *before = wq_ls_store_key(store.bytes, store.length, 0);
+    WQCheck([before isEqualToData:wq_ls_store_key(store.bytes, store.length, 0)]);
+    ((uint8_t *)store.mutableBytes)[200 * 1024] ^= 0xff;
+    WQCheck(![before isEqualToData:wq_ls_store_key(store.bytes, store.length, 0)]);
+}
 
 // An unknown layout: 0x60-byte records with the bundle id at +0x0c, a type
 // field that repeats one value at +0x04, the container at +0x18 and the
@@ -418,6 +431,7 @@ int main(void)
             TestStoreHintPublishesSnapshot(path);
             TestLayoutDiagnosticsBudget();
             TestUnknownLayoutGivesNamesOnly(path);
+            TestLayoutCacheKeySeesMiddleChanges();
 #endif
             TestContainerMapping(path);
             Test27_3Layout(path);

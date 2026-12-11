@@ -384,6 +384,43 @@ int main(void)
         files = 7;
         CHECK(wq_zip_extract(empty, tmpdir(@"outE"), io, 1ull << 40, nil, nil, &files, nil, &err) && files == 0, @"empty zip: %@", err);
 
+        // Stored Unix permissions come back, minus special bits; the owner
+        // always keeps read/write, and a private folder is closed only after
+        // its children are written.
+        NSString *permSrc = [tmpdir(@"permsrc") stringByAppendingPathComponent:@"perm"];
+        NSString *script = [permSrc stringByAppendingPathComponent:@"run.sh"];
+        NSString *privateFile = [permSrc stringByAppendingPathComponent:@"key.txt"];
+        NSString *readOnly = [permSrc stringByAppendingPathComponent:@"ro.txt"];
+        NSString *setuid = [permSrc stringByAppendingPathComponent:@"suid"];
+        NSString *privateDir = [permSrc stringByAppendingPathComponent:@"private"];
+        put(script, [@"#!/bin/sh" dataUsingEncoding:NSUTF8StringEncoding]);
+        put(privateFile, [@"k" dataUsingEncoding:NSUTF8StringEncoding]);
+        put(readOnly, [@"r" dataUsingEncoding:NSUTF8StringEncoding]);
+        put(setuid, [@"s" dataUsingEncoding:NSUTF8StringEncoding]);
+        put([privateDir stringByAppendingPathComponent:@"inner.txt"], [@"i" dataUsingEncoding:NSUTF8StringEncoding]);
+        chmod(script.fileSystemRepresentation, 0755);
+        chmod(privateFile.fileSystemRepresentation, 0600);
+        chmod(readOnly.fileSystemRepresentation, 0444);
+        chmod(setuid.fileSystemRepresentation, 04755);
+        chmod(privateDir.fileSystemRepresentation, 0700);
+        NSString *permZip = [tmpdir(@"permzip") stringByAppendingPathComponent:@"perm.zip"];
+        CHECK(wq_zip_write(@[permSrc], permZip, io, nil, nil, nil, &err), @"perm zip: %@", err);
+        NSString *permOut = tmpdir(@"permout");
+        mode_t oldMask = umask(022);
+        CHECK(wq_zip_extract(permZip, permOut, io, 1ull << 40, nil, nil, &files, nil, &err) && files == 5, @"perm extract: %@", err);
+        umask(oldMask);
+        mode_t (^modeOf)(NSString *) = ^mode_t(NSString *rel) {
+            struct stat ps;
+            if (lstat([permOut stringByAppendingPathComponent:rel].fileSystemRepresentation, &ps) != 0) return (mode_t)-1;
+            return ps.st_mode & 07777;
+        };
+        CHECK(modeOf(@"perm/run.sh") == 0755, @"script %o", modeOf(@"perm/run.sh"));
+        CHECK(modeOf(@"perm/key.txt") == 0600, @"private %o", modeOf(@"perm/key.txt"));
+        CHECK(modeOf(@"perm/ro.txt") == 0644, @"read-only %o", modeOf(@"perm/ro.txt"));
+        CHECK(modeOf(@"perm/suid") == 0755, @"setuid %o", modeOf(@"perm/suid"));
+        CHECK(modeOf(@"perm/private") == 0700, @"folder %o", modeOf(@"perm/private"));
+        CHECK(modeOf(@"perm/private/inner.txt") == 0644, @"inner %o", modeOf(@"perm/private/inner.txt"));
+
         // CR-17: entry count and path limits, refused before anything is written.
         NSString *many = [eo stringByAppendingPathComponent:@"many.zip"];
         put(many, manyEntries(kWQZipMaxEntries + 1, ^NSString *(NSUInteger i) { return [NSString stringWithFormat:@"%lu", (unsigned long)i]; }));

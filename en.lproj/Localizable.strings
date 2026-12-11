@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Select Automatically";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned.";
 "App Store Icons" = "App Store Icons";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Another app is using this file and has locked it. Quit that app and try again.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Not changed: %@ of the same SQLite database failed, and its files are only changed together.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "The full path of the folder.";
 "The group's identifier, for example group.com.example.app." = "The group's identifier, for example group.com.example.app.";
 "To Folder" = "To Folder";
+"Choose Icon" = "Choose Icon";
+"Choose Icon…" = "Choose Icon…";
+"Reset Icon" = "Reset Icon";
+"Search the App Store" = "Search the App Store";
+"Couldn't reach the App Store." = "Couldn't reach the App Store.";
+"No apps found." = "No apps found.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Pick the App Store app whose icon this app should show. The search text is sent to Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script.";
+"%@ (line %@)" = "%@ (line %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them.";
+"This folder changed while it was being read. Reload the page." = "This folder changed while it was being read. Reload the page.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu unreadable items left out)";
+"Replace Existing Files" = "Replace Existing Files";
+"Replace Existing Files is off. Reload the page." = "Replace Existing Files is off. Reload the page.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Use GPS for Language";

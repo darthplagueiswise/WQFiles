@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Selecionar automaticamente";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Selecionar sempre: é selecionado após cada análise e com Selecionar tudo, como os caches. Selecionar à mão: você escolhe a cada vez. Dá para mudar depois mantendo-o pressionado na Limpeza de cache.\n\nAdicione apenas o que o app pode dispensar: o que ele guarda ali (rascunhos, downloads, logins) é perdido após a limpeza.";
 "App Store Icons" = "Ícones da App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "Ícones da App Store: os ícones de outros apps não podem ser lidos com o worse_query. Quando ativado, o WQ Files os pede à App Store da Apple, o que envia à Apple os IDs dos seus apps e sua região. Apps instalados por sideload mantêm o ícone provisório.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Ícones da App Store: os ícones de outros apps não podem ser lidos com o worse_query. Quando ativado, o WQ Files os solicita à App Store da Apple, enviando à Apple os ids dos seus apps junto com sua região e idiomas preferidos. Para um app instalado por sideload, toque e segure nele e use “Escolher Ícone”.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Outro app está usando este arquivo e o bloqueou. Feche esse app e tente novamente.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Não alterado: %@ pertence ao mesmo banco de dados SQLite e outro app o está usando. Seus arquivos só são alterados juntos. Feche esse app e tente novamente.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Não alterado: %@ do mesmo banco de dados SQLite falhou, e seus arquivos só são alterados juntos.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "O caminho completo da pasta.";
 "The group's identifier, for example group.com.example.app." = "O identificador do grupo, por exemplo group.com.example.app.";
 "To Folder" = "Pasta de destino";
+"Choose Icon" = "Escolher Ícone";
+"Choose Icon…" = "Escolher Ícone…";
+"Reset Icon" = "Redefinir Ícone";
+"Search the App Store" = "Buscar na App Store";
+"Couldn't reach the App Store." = "Não foi possível acessar a App Store.";
+"No apps found." = "Nenhum app encontrado.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Escolha o app da App Store cujo ícone este app deve mostrar. O texto da busca é enviado à Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Os inspetores não podem ser executados nesta versão do iOS: o JavaScriptCore não oferece como interromper um script.";
+"%@ (line %@)" = "%@ (linha %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Não alterado: %@ contém alterações do mesmo banco de dados SQLite que ainda não estão em %@. Mover ou renomear apenas um de seus arquivos as perderia.";
+"This folder changed while it was being read. Reload the page." = "Esta pasta mudou enquanto era lida. Recarregue a página.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu itens ilegíveis omitidos)";
+"Replace Existing Files" = "Substituir arquivos existentes";
+"Replace Existing Files is off. Reload the page." = "“Substituir arquivos existentes” está desativado. Recarregue a página.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Solte arquivos aqui ou use “Enviar arquivos”. Um arquivo com o mesmo nome é substituído; o antigo fica guardado em “Backups de arquivos” no dispositivo.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Permitir envios: o navegador pode adicionar arquivos a esta pasta e às subpastas. “Substituir arquivos existentes” está ativado: um envio substitui o arquivo com o mesmo nome, e o antigo fica guardado em “Backups de arquivos”. Pastas nunca são substituídas, e nada é apagado.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Usar GPS para escolher o idioma";

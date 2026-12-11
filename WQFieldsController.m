@@ -29,8 +29,7 @@
     self.view.backgroundColor = UIColor.systemBackgroundColor;
     self.editor = [UITextView new];
     self.editor.text = self.field.text ?: @"";
-    self.editor.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
-    self.editor.adjustsFontForContentSizeCategory = YES;
+    self.editor.font = WQEditorFont(UIFontWeightRegular, YES, NO);
     self.editor.autocorrectionType = UITextAutocorrectionTypeNo;
     self.editor.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.editor.smartQuotesType = UITextSmartQuotesTypeNo;
@@ -130,11 +129,11 @@
     _levels = [NSMutableArray array];
     _rowQueue = [NSOperationQueue new];
     _rowQueue.maxConcurrentOperationCount = 1;
-    self.tableView.estimatedRowHeight = 52;
+    self.tableView.estimatedRowHeight = 40;
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     _search = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 48)];
     _search.placeholder = WQLocalized(@"Search");
-    _search.autocapitalizationType = UITextAutocapitalizationTypeNone;
-    _search.autocorrectionType = UITextAutocorrectionTypeNo;
+    WQEditorSearchInput(_search);
     [_search.searchTextField addTarget:self action:@selector(refresh) forControlEvents:UIControlEventEditingChanged];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     UIBarButtonItem *find = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch target:self action:@selector(find)];
@@ -193,17 +192,16 @@
 
 - (void)updateOptions
 {
-    if (_wireOnly) return;
     WQProtobuf *protobuf = [self protobufDocument];
-    BOOL protobufEditor = !protobuf.recoveredPreview && (protobuf || (_path && _format == WQStructuredProtobuf));
-    if (!self.openAsText && !self.openAsHex && !protobufEditor) return;
+    BOOL protobufEditor = !_wireOnly && !protobuf.recoveredPreview && (protobuf || (_path && _format == WQStructuredProtobuf));
     __weak typeof(self) weak = self;
     NSMutableArray *actions = [NSMutableArray array];
-    if (protobuf.configurationFields && !protobuf.recoveredPreview) [actions addObject:[self showWireActionFor:protobuf]];
+    if (protobufEditor && protobuf.configurationFields) [actions addObject:[self showWireActionFor:protobuf]];
     if (protobufEditor) [actions addObject:[self typeImportActionFor:nil]];
     if (self.openAsText) [actions addObject:[UIAction actionWithTitle:@"Open as Text" image:[UIImage systemImageNamed:@"doc.plaintext"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsText]; }]];
     if (self.openAsHex) [actions addObject:[UIAction actionWithTitle:@"Open as Hex" image:[UIImage systemImageNamed:@"number"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsHex]; }]];
-    UIMenu *menu = [UIMenu menuWithTitle:protobufEditor ? @"Protobuf" : @"Open As" children:actions];
+    [actions addObject:WQEditorFontMenu(^{ [weak.tableView reloadData]; })];
+    UIMenu *menu = [UIMenu menuWithChildren:actions];
     if (_options) _options.menu = menu;
     else {
         _options = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"] menu:menu];
@@ -417,7 +415,7 @@ static BOOL WQFieldIsBoolean(id<WQEditableField> field)
         ([field.text isEqual:@"true"] || [field.text isEqual:@"false"]);
 }
 
-static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BOOL boolean, BOOL fullText)
+static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BOOL boolean, NSString *query)
 {
     NSString *kind = boolean ? @"Boolean" : field.kind;
     NSString *value;
@@ -426,14 +424,19 @@ static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BO
         if ([kind isEqual:@"Object"]) kind = @"Dictionary";
         value = WQLocalizedFormat(countFormat, (unsigned long)children.count);
     } else if (boolean) {
-        value = WQLocalized([field.text isEqual:@"true"] ? @"YES" : @"NO");
+        value = WQPTextMatches(field.text, query) && query.length ? field.text : nil;
     } else {
         NSString *text = field.text;
-        value = text.length ? (fullText ? text : WQPBoundedStringPreview(text)) : WQLocalized(@"(empty)");
+        value = text.length ? WQEditorValuePreview(text, query) : WQLocalized(@"(empty)");
     }
-    NSString *summary = WQLocalizedFormat(@"%@ · %@", WQLocalized(kind), value);
+    NSString *summary = boolean ? value : WQLocalizedFormat(@"%@ · %@", value, WQLocalized(kind));
     NSString *context = [field respondsToSelector:@selector(rowContext)] ? [field rowContext] : nil;
-    return context.length ? [summary stringByAppendingFormat:@" · %@", context] : summary;
+    if (query.length && [field respondsToSelector:@selector(searchContext)]) {
+        NSString *searchContext = [field searchContext];
+        if (WQPTextMatches(searchContext, query)) context = searchContext;
+    }
+    if (context.length) return summary.length ? [summary stringByAppendingFormat:@" · %@", context] : context;
+    return summary;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path
@@ -453,10 +456,9 @@ static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BO
     NSString *unopened = [f respondsToSelector:@selector(unopenedPreview)] ? [f unopenedPreview] : nil;
     NSArray *children = unopened ? nil : f.children;
     BOOL boolean = !unopened && !children && WQFieldIsBoolean(f);
-    BOOL cacheRecord = [_document isKindOfClass:WQBinaryInspector.class] && ((WQBinaryInspector *)_document).webKitCacheRecord;
-    BOOL fullText = cacheRecord || (!_wireOnly && self.protobufDocument.configurationFields != nil) || ([f respondsToSelector:@selector(searchContext)] && [f searchContext].length > 0);
-    NSString *summary = unopened ?: WQFieldSummary(f, children, boolean, fullText);
-    UIListContentConfiguration *content = WQPlistRowContent(f.title, summary);
+    NSString *query = _search.text;
+    NSString *summary = unopened ?: WQFieldSummary(f, children, boolean, query);
+    UIListContentConfiguration *content = WQPlistRowContent(f.title, summary, children != nil, query);
     cell.contentConfiguration = content;
     WQPlistRowIndent(cell, _levels[(NSUInteger)path.row].integerValue);
     cell.accessoryType = UITableViewCellAccessoryNone;
@@ -482,9 +484,7 @@ static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BO
     }
     _dirty = YES;
     _save.enabled = YES;
-    UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
-    content.secondaryText = WQFieldSummary(field, nil, YES, NO);
-    cell.contentConfiguration = content;
+    cell.contentConfiguration = WQPlistRowContent(field.title, WQFieldSummary(field, nil, YES, _search.text), NO, _search.text);
     if (_search.text.length) [self refresh];
 }
 

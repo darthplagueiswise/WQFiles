@@ -55,6 +55,18 @@ UIImage *_Nullable wq_app_icon(NSString *_Nullable bundleID);
 extern NSString *const WQStoreIconsChangedNotification;
 BOOL wq_store_icons_enabled(void);
 void wq_set_store_icons_enabled(BOOL enabled);
+// Choose Icon… (long-press an app): an App Store app's icon the user picked
+// for a sideloaded app, shown instead of any other icon (nil image: back to
+// the usual icon). Works with App Store Icons off too; posts
+// WQStoreIconsChangedNotification once the change is on disk, then calls
+// completion on the main thread (saved NO: nothing changed).
+BOOL wq_has_chosen_icon(NSString *bundleID);
+void wq_set_chosen_icon(NSString *bundleID, UIImage *_Nullable image, void (^_Nullable completion)(BOOL saved));
+// App Store search by name (the region's store, then those of the user's
+// languages); results as WQStoreIconsSearchResults, nil when no store answered.
+// Completions run on the main thread.
+void wq_store_search(NSString *term, void (^completion)(NSArray<NSDictionary *> *_Nullable results));
+void wq_store_download_icon(NSURL *artwork, void (^completion)(UIImage *_Nullable image));
 // Redraws the visible rows (not while editing, so a selection survives).
 void wq_reload_visible_rows(UITableView *tableView);
 // WQ Prism: a soft layered backdrop shared by the redesigned screens.

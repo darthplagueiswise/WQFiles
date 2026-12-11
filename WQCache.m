@@ -1384,7 +1384,9 @@ static NSString *WQCacheSelectionKey(WQCacheItem *item)
                 }
                 if (item.customIsFile) {
                     if (!WQCacheDeleteCustomFile(record, &freed)) allOk = NO;
-                } else if (!wq_purge_contents_cancellable(record.path, &freed, cancellation)) {
+                } else if (!(record.identityKnown
+                               ? wq_purge_contents_expecting(record.path, record.device, record.inode, &freed, cancellation)
+                               : wq_purge_contents_cancellable(record.path, &freed, cancellation))) {
                     allOk = NO;
                     if (cancellation.isCancelled) { cancelled = YES; break; }
                 }

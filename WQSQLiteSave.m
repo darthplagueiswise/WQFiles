@@ -257,7 +257,13 @@ BOOL wq_sqlite_restore_sidecars(NSString *original, NSString *backup, NSMutableA
             ok = wq_sqlite_fail(error, WQLocalizedFormat(@"%@ is not a regular file, so the restored database could open with other data. Remove it and restore again.", live.lastPathComponent));
             break;
         }
-        if (st.st_size == 0) continue;
+        if (st.st_size == 0) {
+            // Empty: nothing newer to keep, but a -wal saved with the
+            // database still holds its latest changes (as when none is here).
+            NSString *saved = wq_sqlite_side(backup, suffix);
+            struct stat ss;
+            if (!([suffix isEqualToString:@"-wal"] && wq_stat(saved, &ss) && S_ISREG(ss.st_mode) && ss.st_size > 0)) continue;
+        }
         NSString *source = wq_sqlite_side(backup, suffix);
         struct stat bs;
         if (!(wq_stat(source, &bs) && S_ISREG(bs.st_mode))) {

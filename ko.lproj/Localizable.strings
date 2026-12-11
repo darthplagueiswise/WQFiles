@@ -1136,7 +1136,7 @@
 "Select Automatically" = "자동으로 선택";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "항상 선택: 캐시처럼 스캔할 때마다, 그리고 모두 선택 시 선택됩니다. 직접 선택: 매번 직접 고릅니다. 나중에 캐시 정리기에서 길게 눌러 바꿀 수 있습니다.\n\n앱에 없어도 되는 것만 추가하세요. 앱이 그곳에 보관하는 것(임시 저장본, 다운로드, 로그인)은 정리 후 사라집니다.";
 "App Store Icons" = "App Store 아이콘";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store 아이콘: 다른 앱의 아이콘은 worse_query로 읽을 수 없습니다. 켜면 WQ Files가 Apple의 App Store에서 아이콘을 가져오며, 이때 앱 ID와 지역이 Apple로 전송됩니다. 사이드로드한 앱은 기본 아이콘이 그대로 표시됩니다.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "App Store 아이콘: worse_query로는 다른 앱의 아이콘을 읽을 수 없습니다. 켜면 WQ Files가 Apple의 App Store에 요청하며, 이때 앱 ID가 지역 및 선호 언어와 함께 Apple로 전송됩니다. 사이드로드한 앱은 길게 누른 다음 '아이콘 선택'을 사용하십시오.";
 "Another app is using this file and has locked it. Quit that app and try again." = "다른 앱이 이 파일을 사용 중이며 잠갔습니다. 해당 앱을 종료한 다음 다시 시도하십시오.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "변경되지 않음: %@ 파일이 같은 SQLite 데이터베이스에 속하며 다른 앱이 사용 중입니다. 데이터베이스 파일은 함께만 변경됩니다. 해당 앱을 종료한 다음 다시 시도하십시오.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "변경되지 않음: 같은 SQLite 데이터베이스의 %@ 파일이 실패했으며, 데이터베이스 파일은 함께만 변경됩니다.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "폴더의 전체 경로입니다.";
 "The group's identifier, for example group.com.example.app." = "그룹 식별자입니다. 예: group.com.example.app.";
 "To Folder" = "대상 폴더";
+"Choose Icon" = "아이콘 선택";
+"Choose Icon…" = "아이콘 선택…";
+"Reset Icon" = "아이콘 재설정";
+"Search the App Store" = "App Store 검색";
+"Couldn't reach the App Store." = "App Store에 연결할 수 없습니다.";
+"No apps found." = "앱을 찾을 수 없습니다.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "이 앱에 표시할 아이콘의 App Store 앱을 선택하십시오. 검색어는 Apple로 전송됩니다.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "이 iOS 버전에서는 검사기를 실행할 수 없습니다: JavaScriptCore에 스크립트를 중지하는 방법이 없습니다.";
+"%@ (line %@)" = "%@ (%@행)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "변경되지 않음: %@에 아직 %@에 반영되지 않은 같은 SQLite 데이터베이스의 변경 사항이 있습니다. 파일 하나만 이동하거나 이름을 변경하면 이 변경 사항이 손실됩니다.";
+"This folder changed while it was being read. Reload the page." = "읽는 동안 이 폴더가 변경되었습니다. 페이지를 새로 고치십시오.";
+"%@ (%lu unreadable items left out)" = "%@ (읽을 수 없는 항목 %lu개 제외됨)";
+"Replace Existing Files" = "기존 파일 대치";
+"Replace Existing Files is off. Reload the page." = "‘기존 파일 대치’이(가) 꺼져 있습니다. 페이지를 새로 고치십시오.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "여기에 파일을 놓거나 ‘파일 업로드’을(를) 사용하십시오. 같은 이름의 파일은 대치되며, 이전 파일은 기기의 ‘파일 백업’에 보관됩니다.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "업로드 허용: 브라우저가 이 폴더와 하위 폴더에 파일을 추가할 수 있습니다. ‘기존 파일 대치’이(가) 켜져 있습니다: 업로드한 파일이 같은 이름의 파일을 대치하고, 이전 파일은 ‘파일 백업’에 보관됩니다. 폴더는 대치되지 않으며 아무것도 삭제되지 않습니다.";
 
 /* GPS language selection */
 "Use GPS for Language" = "언어 선택에 GPS 사용";

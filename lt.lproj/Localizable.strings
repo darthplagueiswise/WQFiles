@@ -1132,7 +1132,7 @@
 "Select Automatically" = "Pasirinkti automatiškai";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Visada pasirinkti: pasirenkama po kiekvieno nuskaitymo ir Pasirinkti viską, kaip podėliai. Pasirinkti rankiniu būdu: renkatės kiekvieną kartą. Tai galite pakeisti vėliau ilgai paspaudę Podėlio valiklyje.\n\nPridėkite tik tai, be ko programa gali apsieiti: viskas, ką ji ten saugo (juodraščiai, atsisiuntimai, prisijungimai), dingsta išvalius.";
 "App Store Icons" = "App Store piktogramos";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store piktogramos: kitų programų piktogramų negalima skaityti su worse_query. Kai įjungta, WQ Files prašo jų iš Apple App Store, kas siunčia jūsų programų ID ir regioną Apple. Šoninio diegimo programos išlaiko vietos rezervą.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "„App Store“ piktogramos: kitų programų piktogramų negalima nuskaityti su worse_query. Įjungus WQ Files jų prašo „Apple“ „App Store“, todėl jūsų programų ID kartu su jūsų regionu ir pageidaujamomis kalbomis siunčiami „Apple“. Programai, įdiegtai per sideload, palaikykite ją nuspaudę ir naudokite „Pasirinkti piktogramą“.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Kita programa naudoja šį failą ir jį užrakino. Uždarykite tą programą ir bandykite dar kartą.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Nepakeista: %@ priklauso tai pačiai SQLite duomenų bazei ir ją naudoja kita programa. Jos failai keičiami tik kartu. Uždarykite tą programą ir bandykite dar kartą.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Nepakeista: %@ tos pačios SQLite duomenų bazės nepavyko, ir jos failai keičiami tik kartu.";
@@ -1282,6 +1282,22 @@
 "The full path of the folder." = "Visas aplanko kelias.";
 "The group's identifier, for example group.com.example.app." = "Grupės identifikatorius, pvz., group.com.example.app.";
 "To Folder" = "Į aplanką";
+"Choose Icon" = "Pasirinkti piktogramą";
+"Choose Icon…" = "Pasirinkti piktogramą…";
+"Reset Icon" = "Atkurti piktogramą";
+"Search the App Store" = "Ieškoti App Store";
+"Couldn't reach the App Store." = "Nepavyko pasiekti App Store.";
+"No apps found." = "Programų nerasta.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Pasirinkite App Store programą, kurios piktogramą rodys ši programa. Paieškos tekstas siunčiamas Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Inspektoriai negali veikti šioje „iOS“ versijoje: „JavaScriptCore“ nesuteikia būdo sustabdyti scenarijų.";
+"%@ (line %@)" = "%@ (%@ eilutė)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Nepakeista: %@ yra tos pačios SQLite duomenų bazės pakeitimų, kurių dar nėra %@. Perkėlus ar pervadinus tik vieną jos failą, jie būtų prarasti.";
+"This folder changed while it was being read. Reload the page." = "Šis aplankas pasikeitė jį skaitant. Įkelkite puslapį iš naujo.";
+"%@ (%lu unreadable items left out)" = "%@ (praleista neperskaitomų elementų: %lu)";
+"Replace Existing Files" = "Pakeisti esamus failus";
+"Replace Existing Files is off. Reload the page." = "„Pakeisti esamus failus“ išjungta. Įkelkite puslapį iš naujo.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Numeskite failus čia arba naudokite „Įkelti failus“. To paties pavadinimo failas pakeičiamas; senasis lieka „Failų atsarginės kopijos“ įrenginyje.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Leisti įkėlimus: naršyklė gali pridėti failų į šį aplanką ir jo poaplankius. „Pakeisti esamus failus“ įjungta: įkeltas failas pakeičia to paties pavadinimo failą, o senasis lieka „Failų atsarginės kopijos“. Aplankai niekada nepakeičiami ir niekas neištrinama.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Use GPS for Language";

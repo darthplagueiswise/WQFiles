@@ -1136,7 +1136,7 @@
 "Select Automatically" = "בחירה אוטומטית";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "בחירה תמידית: הפריט נבחר לאחר כל סריקה וגם באמצעות בחירת הכול, כמו מטמונים. בחירה ידנית: אתה בוחר אותו בכל פעם. ניתן לשנות זאת מאוחר יותר בלחיצה ממושכת עליו ב־Cache Cleaner.\n\nהוסף רק דברים שהאפליקציה יכולה להסתדר בלעדיהם: כל דבר שהיא שומרת שם (טיוטות, הורדות, פרטי התחברות) ייעלם לאחר הניקוי.";
 "App Store Icons" = "סמלי App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "סמלי App Store: לא ניתן לקרוא סמלים של אפליקציות אחרות באמצעות worse_query. כאשר האפשרות מופעלת, WQ Files מבקש אותם מ־App Store של Apple, והדבר שולח ל־Apple את מזהי האפליקציות שלך ואת האזור שלך. אפליקציות שהותקנו בטעינה צדדית ישאירו את סמל ברירת המחדל.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "סמלי App Store: לא ניתן לקרוא סמלים של יישומים אחרים עם worse_query. כשהאפשרות פועלת, WQ Files מבקש אותם מה-App Store של Apple, ובכך שולח ל-Apple את מזהי היישומים שלך יחד עם האזור והשפות המועדפות שלך. ליישום שהותקן ב-sideload, לחצו עליו לחיצה ארוכה והשתמשו ב„בחירת סמל”.";
 "Another app is using this file and has locked it. Quit that app and try again." = "אפליקציה אחרת משתמשת בקובץ הזה ונעלה אותו. סגור את האפליקציה הזו ונסה שוב.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "לא השתנה: %@ שייך לאותו מסד נתונים של SQLite ואפליקציה אחרת משתמשת בו. ניתן לשנות את הקבצים שלו רק יחד. סגור את האפליקציה הזו ונסה שוב.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "לא השתנה: %@ של אותו מסד נתונים SQLite נכשל, וניתן לשנות את הקבצים שלו רק יחד.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "הנתיב המלא לתיקייה.";
 "The group's identifier, for example group.com.example.app." = "מזהה הקבוצה, למשל group.com.example.app.";
 "To Folder" = "לתיקייה";
+"Choose Icon" = "בחירת סמל";
+"Choose Icon…" = "בחירת סמל…";
+"Reset Icon" = "איפוס סמל";
+"Search the App Store" = "חיפוש ב-App Store";
+"Couldn't reach the App Store." = "לא ניתן להתחבר ל-App Store.";
+"No apps found." = "לא נמצאו יישומים.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "בחרו את היישום מה-App Store שאת הסמל שלו יציג יישום זה. טקסט החיפוש נשלח ל-Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "לא ניתן להריץ בודקים בגרסת iOS זו: JavaScriptCore לא מספק דרך לעצור סקריפט.";
+"%@ (line %@)" = "%@ (שורה %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "לא שונה: %@ מכיל שינויים של אותו מסד נתונים SQLite שעדיין אינם ב-%@. העברה או שינוי שם של אחד מקבציו בלבד יגרמו לאובדנם.";
+"This folder changed while it was being read. Reload the page." = "התיקייה הזו השתנתה בזמן הקריאה. טענו את הדף מחדש.";
+"%@ (%lu unreadable items left out)" = "%@ (הושמטו %lu פריטים שאינם קריאים)";
+"Replace Existing Files" = "החלפת קבצים קיימים";
+"Replace Existing Files is off. Reload the page." = "„החלפת קבצים קיימים“ כבוי. טען מחדש את הדף.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "שחרר כאן קבצים או השתמש ב„העלאת קבצים“. קובץ באותו שם מוחלף; הישן נשמר ב„גיבויי קבצים“ במכשיר.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "אפשר העלאות: הדפדפן יכול להוסיף קבצים לתיקייה זו ולתיקיות המשנה שלה. „החלפת קבצים קיימים“ פועל: העלאה מחליפה את הקובץ באותו שם, והקובץ הישן נשמר ב„גיבויי קבצים“. תיקיות לעולם אינן מוחלפות, ושום דבר לא נמחק.";
 
 /* GPS language selection */
 "Use GPS for Language" = "שימוש ב־GPS לבחירת שפה";

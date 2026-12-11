@@ -20,13 +20,15 @@ fi
 TEST_TIMEOUT=${WQ_TEST_TIMEOUT:-900}
 
 # Runs "$@" and kills it after $1 seconds. Exit status 124 means it timed out.
+# It runs in a process group of its own, and the whole group is killed, so a
+# child it started (zip, python, a helper) can't outlive the limit.
 run_bounded() {
     local limit=$1
     shift
     local fired
     fired=$(mktemp "${TMPDIR:-/tmp}/wq-timeout.XXXXXX")
     rm -f -- "$fired"
-    "$@" &
+    perl -e 'setpgrp(0, 0); exec @ARGV or die "exec $ARGV[0]: $!\n"' -- "$@" &
     local pid=$!
     (
         sleep "$limit" &
@@ -34,9 +36,9 @@ run_bounded() {
         trap 'kill "$sleeper" 2>/dev/null; exit 0' TERM
         wait "$sleeper" 2>/dev/null || exit 0
         : > "$fired"
-        kill -TERM "$pid" 2>/dev/null || exit 0
+        kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || exit 0
         sleep 5
-        kill -KILL "$pid" 2>/dev/null || true
+        kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
     ) &
     local watchdog=$!
     local status=0
@@ -61,7 +63,13 @@ compile_run() {
             return 1
         }
     local status=0
-    run_bounded "$TEST_TIMEOUT" "$OUT/$name" > "$OUT/$name-run.log" 2>&1 || status=$?
+    local run_env=()
+    # The crash recorder test crashes on purpose and checks how: under
+    # AddressSanitizer its signal handlers must stay out of the way.
+    if [[ -n "$ASAN_FLAG" && "$name" == WQCrashTests ]]; then
+        run_env=(env "ASAN_OPTIONS=$ASAN_OPTIONS:handle_segv=0:handle_sigbus=0:handle_abort=0:handle_sigill=0:handle_sigfpe=0")
+    fi
+    run_bounded "$TEST_TIMEOUT" ${run_env[@]+"${run_env[@]}"} "$OUT/$name" > "$OUT/$name-run.log" 2>&1 || status=$?
     if [[ $status -ne 0 ]]; then
         cat "$OUT/$name-run.log" >&2
         if [[ $status -eq 124 ]]; then
@@ -84,6 +92,7 @@ compile_run WQScanInodeCheckpointTests WQLocalization.m tests/WQScanInodeCheckpo
 compile_run WQAppsCopyTests WQLocalization.m tests/WQAppsCopyTests.m WQCore.m
 compile_run WQAppsSupportTests WQLocalization.m tests/WQAppsSupportTests.m
 compile_run WQStoreIconsTests WQLocalization.m tests/WQStoreIconsTests.m
+compile_run WQTextSupportTests tests/WQTextSupportTests.m
 compile_run WQCacheSafetyTests tests/WQCacheSafetyTests.m
 compile_run WQPlistEditorSupportTests tests/WQPlistEditorSupportTests.m
 compile_run WQHexViewerHelpersTests tests/WQHexViewerHelpersTests.m
@@ -104,10 +113,13 @@ compile_run WQCrashTests WQCrash.m tests/WQCrashTests.m
 compile_run WQLaunchServicesTests -DWQ_LS_TESTING WQLaunchServices.m WQLocalization.m tests/WQLaunchServicesTests.m
 
 printf '\n== WQLocalizationTests (runtime, all languages) ==\n'
-tests/run_localization_tests.sh > "$OUT/localization-runtime.log" 2>&1 || {
+localization_status=0
+run_bounded "$TEST_TIMEOUT" tests/run_localization_tests.sh > "$OUT/localization-runtime.log" 2>&1 || localization_status=$?
+if [[ $localization_status -ne 0 ]]; then
     cat "$OUT/localization-runtime.log" >&2
+    [[ $localization_status -eq 124 ]] && echo "TIMEOUT: localization tests did not finish within ${TEST_TIMEOUT}s" >&2
     exit 1
-}
+fi
 tail -1 "$OUT/localization-runtime.log"
 
 printf '\n== Python release and static UI checks ==\n'
@@ -119,7 +131,13 @@ if [[ $python_status -ne 0 ]]; then
     exit 1
 fi
 tail -5 "$OUT/python-tests.log"
-python3 tests/browser_ui_regressions.py | tee "$OUT/browser-ui.log"
+browser_status=0
+run_bounded "$TEST_TIMEOUT" python3 tests/browser_ui_regressions.py > "$OUT/browser-ui.log" 2>&1 || browser_status=$?
+cat "$OUT/browser-ui.log"
+if [[ $browser_status -ne 0 ]]; then
+    [[ $browser_status -eq 124 ]] && echo "TIMEOUT: browser UI checks did not finish within ${TEST_TIMEOUT}s" >&2
+    exit 1
+fi
 
 if [[ "${WQ_SKIP_IOS_CHECK:-0}" != 1 ]]; then
     printf '\n== Strict iOS arm64 syntax/link checks ==\n'

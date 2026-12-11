@@ -35,6 +35,21 @@ int main(void)
             check(!wq_purge_contents([library stringByAppendingPathComponent:@"missing"], &freed), @"unsafe ancestry not treated as missing success");
             check(!wq_purge_contents(library, &freed) && has(sentinel, @"outside"), @"symlinked final purge target refused");
             check(unlink(library.fileSystemRepresentation) == 0, @"remove fixture symlink");
+            // A scanned folder replaced by another one before cleaning: the
+            // replacement is left alone.
+            NSString *scanned = [base stringByAppendingPathComponent:@"scanned-cache"];
+            mkdirs(scanned);
+            put([scanned stringByAppendingPathComponent:@"old"], @"old");
+            struct stat scannedStat;
+            check(stat(scanned.fileSystemRepresentation, &scannedStat) == 0, @"stat scanned cache");
+            NSString *scannedMoved = [base stringByAppendingPathComponent:@"scanned-cache-scannedMoved"];
+            check(rename(scanned.fileSystemRepresentation, scannedMoved.fileSystemRepresentation) == 0, @"move scanned cache away");
+            mkdirs(scanned);
+            put([scanned stringByAppendingPathComponent:@"keep"], @"replacement");
+            check(!wq_purge_contents_expecting(scanned, scannedStat.st_dev, scannedStat.st_ino, &freed, nil) &&
+                  has([scanned stringByAppendingPathComponent:@"keep"], @"replacement"), @"a replaced cache folder is not purged");
+            check(wq_purge_contents_expecting(scannedMoved, scannedStat.st_dev, scannedStat.st_ino, &freed, nil) &&
+                  ![fm fileExistsAtPath:[scannedMoved stringByAppendingPathComponent:@"old"]], @"the scanned folder itself is purged");
             NSString *cache = [library stringByAppendingPathComponent:@"Caches"];
             mkdirs([cache stringByAppendingPathComponent:@"nested"]);
             put([cache stringByAppendingPathComponent:@"nested/file"], @"12345");

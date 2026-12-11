@@ -7,7 +7,7 @@
 "Restored" = "还原成功";
 "Not restored" = "未能还原";
 "Restore failed" = "还原失败";
-"Restore recovery" = "中断还原";
+"Restore recovery" = "还原中断后的恢复";
 "WQ Files" = "WQ Files";
 "Containers" = "容器";
 "Tools" = "工具";
@@ -327,9 +327,9 @@
 "Automatic recovery of %@ failed: %@. The safety backup is %@; see Log." = "%@ 的自动还原失败：%@。安全备份位于 %@；见日志。";
 "An interrupted restore was found with an unknown recovery state. The journal was retained for manual recovery." = "发现一次中断的还原，其还原状态未知。还原日志已保留，供手动还原。";
 "An interrupted restore was found, but its recovery journal is invalid. The journal was retained for manual recovery%@." = "发现一次中断的还原，但其还原日志无效。还原日志已保留，供手动还原%@。";
-"An interrupted restore of %@ was recovered, but its journal could not be committed (%@). It will be checked again at the next launch." = "%@ 的中断还原已完成，但无法提交其还原日志（%@）。下次启动时会再次检查。";
-"An interrupted restore of %@ was recovered. Its committed journal will be cleaned up at the next launch (%@)." = "%@ 的中断还原已完成。已提交的还原日志将在下次启动时清理（%@）。";
-"An interrupted restore of %@ was recovered from its safety backup." = "%@ 的中断还原已通过其安全备份完成。";
+"An interrupted restore of %@ was recovered, but its journal could not be committed (%@). It will be checked again at the next launch." = "%@ 已恢复到还原前的状态，但无法提交其还原日志（%@）。下次启动时会再次检查。";
+"An interrupted restore of %@ was recovered. Its committed journal will be cleaned up at the next launch (%@)." = "%@ 已恢复到还原前的状态。已提交的还原日志将在下次启动时清理（%@）。";
+"An interrupted restore of %@ was recovered from its safety backup." = "%@ 的还原操作曾中断，现已通过安全备份恢复到还原前的状态。";
 "The backup is not safe to restore (%@). Nothing was changed." = "此备份无法安全还原（%@），未更改任何内容。";
 "%lu of %lu apps" = "%lu / %lu 个 App";
 "%lu apps · %@ of app data" = "%lu 个 App · 应用数据共 %@";
@@ -1136,7 +1136,7 @@
 "Select Automatically" = "自动选择";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "始终选择：像缓存一样，在每次扫描后以及“全选”时被选中。手动选择：每次由你自己选择。之后可在缓存清理中按住它来更改。\n\n只添加 App 可以舍弃的内容：它保存在那里的东西（草稿、下载、登录）清理后将会丢失。";
 "App Store Icons" = "App Store 图标";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store 图标：worse_query 无法读取其他 App 的图标。开启后，WQ Files 会向 Apple 的 App Store 获取图标，这会把你的 App 的 ID 和你所在的地区发送给 Apple。侧载的 App 仍显示占位图标。";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "App Store 图标：worse_query 无法读取其他应用的图标。开启后，WQ Files 会向 Apple 的 App Store 获取这些图标，并将你的应用 ID 连同你的地区和首选语言发送给 Apple。对于侧载的应用，请长按它并使用“选择图标”。";
 "Another app is using this file and has locked it. Quit that app and try again." = "另一个 App 正在使用此文件并已将其锁定。请退出该 App 后重试。";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "未更改：%@ 属于同一个 SQLite 数据库，且另一个 App 正在使用它。数据库的文件只会一起更改。请退出该 App 后重试。";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "未更改：同一个 SQLite 数据库中的 %@ 失败，数据库的文件只会一起更改。";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "文件夹的完整路径。";
 "The group's identifier, for example group.com.example.app." = "应用组标识符，例如 group.com.example.app。";
 "To Folder" = "目标文件夹";
+"Choose Icon" = "选择图标";
+"Choose Icon…" = "选择图标…";
+"Reset Icon" = "还原图标";
+"Search the App Store" = "搜索 App Store";
+"Couldn't reach the App Store." = "无法连接 App Store。";
+"No apps found." = "未找到应用。";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "选择一个 App Store 应用，此应用将显示它的图标。搜索文字会发送给 Apple。";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "此 iOS 版本无法运行检查器：JavaScriptCore 无法停止脚本。";
+"%@ (line %@)" = "%@（第 %@ 行）";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "未更改：%@ 中有同一 SQLite 数据库尚未写入 %@ 的更改。单独移动或重命名其中一个文件会丢失这些更改。";
+"This folder changed while it was being read. Reload the page." = "读取时此文件夹已更改。请重新载入页面。";
+"%@ (%lu unreadable items left out)" = "%@（已略过 %lu 个无法读取的项目）";
+"Replace Existing Files" = "替换现有文件";
+"Replace Existing Files is off. Reload the page." = "“替换现有文件”已关闭。请重新载入页面。";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "将文件拖到此处或使用“上传文件”。同名文件会被替换；旧文件保留在设备上的“文件备份”中。";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "允许上传：浏览器可以向此文件夹及其子文件夹添加文件。“替换现有文件”已开启：上传的文件会替换同名文件，旧文件保留在“文件备份”中。文件夹永远不会被替换，也不会删除任何内容。";
 
 /* GPS language selection */
 "Use GPS for Language" = "使用 GPS 选择语言";

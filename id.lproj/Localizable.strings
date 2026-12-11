@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Pilih Otomatis";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Selalu Pilih: item dipilih setelah setiap pemindaian dan melalui Pilih Semua, seperti cache. Pilih Manual: Anda memilihnya setiap kali. Anda dapat mengubahnya nanti dengan menekan lama item di Pembersih Cache.\n\nHanya tambahkan hal yang tidak diperlukan aplikasi: apa pun yang disimpan di sana (draf, unduhan, login) akan hilang setelah dibersihkan.";
 "App Store Icons" = "Ikon App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "Ikon App Store: ikon aplikasi lain tidak dapat dibaca dengan worse_query. Jika diaktifkan, WQ Files meminta ikon dari App Store Apple, yang mengirim ID aplikasi dan wilayah Anda ke Apple. Aplikasi sideload tetap menggunakan ikon pengganti.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Ikon App Store: ikon app lain tidak dapat dibaca dengan worse_query. Jika dinyalakan, WQ Files memintanya dari App Store Apple, sehingga id app Anda dikirim ke Apple beserta wilayah dan bahasa pilihan Anda. Untuk app yang di-sideload, sentuh dan tahan app tersebut lalu gunakan “Pilih Ikon”.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Aplikasi lain sedang menggunakan dan mengunci file ini. Tutup aplikasi tersebut lalu coba lagi.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Tidak diubah: %@ termasuk dalam database SQLite yang sama dan sedang digunakan aplikasi lain. File-file tersebut hanya dapat diubah bersama. Tutup aplikasi itu lalu coba lagi.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Tidak diubah: %@ dari database SQLite yang sama gagal, dan file-file tersebut hanya dapat diubah bersama.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Jalur lengkap folder.";
 "The group's identifier, for example group.com.example.app." = "Pengenal grup, misalnya group.com.example.app.";
 "To Folder" = "Ke Folder";
+"Choose Icon" = "Pilih Ikon";
+"Choose Icon…" = "Pilih Ikon…";
+"Reset Icon" = "Atur Ulang Ikon";
+"Search the App Store" = "Cari di App Store";
+"Couldn't reach the App Store." = "Tidak dapat menghubungi App Store.";
+"No apps found." = "Tidak ada app yang ditemukan.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Pilih app App Store yang ikonnya akan ditampilkan oleh app ini. Teks pencarian dikirim ke Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Inspektor tidak dapat berjalan di versi iOS ini: JavaScriptCore tidak menyediakan cara untuk menghentikan skrip.";
+"%@ (line %@)" = "%@ (baris %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Tidak diubah: %@ menyimpan perubahan dari database SQLite yang sama yang belum ada di %@. Memindahkan atau mengganti nama salah satu filenya saja akan menghilangkannya.";
+"This folder changed while it was being read. Reload the page." = "Folder ini berubah saat sedang dibaca. Muat ulang halaman.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu item yang tidak terbaca dilewati)";
+"Replace Existing Files" = "Ganti File yang Ada";
+"Replace Existing Files is off. Reload the page." = "“Ganti File yang Ada” nonaktif. Muat ulang halaman.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Letakkan file di sini atau gunakan “Unggah File”. File dengan nama yang sama akan diganti; yang lama disimpan di “Cadangan File” pada perangkat.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Izinkan Unggahan: browser dapat menambahkan file ke folder ini dan subfoldernya. “Ganti File yang Ada” aktif: unggahan mengganti file dengan nama yang sama, dan file lama disimpan di “Cadangan File”. Folder tidak pernah diganti, dan tidak ada yang dihapus.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Gunakan GPS untuk Bahasa";

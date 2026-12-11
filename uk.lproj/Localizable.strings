@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Вибирати автоматично";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Завжди вибирати: елемент вибирається після кожного сканування та командою «Вибрати все», як кеші. Вибирати вручну: ви вибираєте його щоразу. Пізніше це можна змінити, натиснувши й утримуючи елемент в Очищувачі кешу.\n\nДодавайте лише те, без чого програма може працювати: усе, що вона там зберігає (чернетки, завантаження, дані входу), зникне після очищення.";
 "App Store Icons" = "Іконки App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "Іконки App Store: worse_query не може читати іконки інших програм. Якщо ввімкнено, WQ Files запитує їх в App Store від Apple, надсилаючи Apple ідентифікатори ваших програм і ваш регіон. Програми, встановлені стороннім способом, залишаються зі значком-заповнювачем.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Іконки з App Store: іконки інших програм не можна прочитати за допомогою worse_query. Якщо ввімкнено, WQ Files запитує їх в App Store від Apple, надсилаючи Apple ідентифікатори ваших програм разом із вашим регіоном і бажаними мовами. Для програми, встановленої через sideload, торкніться її й утримуйте, а потім виберіть «Вибрати іконку».";
 "Another app is using this file and has locked it. Quit that app and try again." = "Інша програма використовує цей файл і заблокувала його. Закрийте цю програму та спробуйте ще раз.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Не змінено: %@ належить до тієї самої бази даних SQLite, якою користується інша програма. Її файли змінюються лише разом. Закрийте цю програму та спробуйте ще раз.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Не змінено: %@ тієї самої бази даних SQLite завершилося помилкою, а її файли змінюються лише разом.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Повний шлях до папки.";
 "The group's identifier, for example group.com.example.app." = "Ідентифікатор групи, наприклад group.com.example.app.";
 "To Folder" = "До папки";
+"Choose Icon" = "Вибрати іконку";
+"Choose Icon…" = "Вибрати іконку…";
+"Reset Icon" = "Скинути іконку";
+"Search the App Store" = "Пошук в App Store";
+"Couldn't reach the App Store." = "Не вдалося зʼєднатися з App Store.";
+"No apps found." = "Програм не знайдено.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Виберіть програму з App Store, іконку якої показуватиме ця програма. Текст пошуку надсилається Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Інспектори не можуть працювати в цій версії iOS: JavaScriptCore не дає змоги зупинити скрипт.";
+"%@ (line %@)" = "%@ (рядок %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Не змінено: у %@ є зміни тієї самої бази даних SQLite, яких ще немає в %@. Якщо перемістити або перейменувати лише один із її файлів, їх буде втрачено.";
+"This folder changed while it was being read. Reload the page." = "Ця папка змінилася під час читання. Перезавантажте сторінку.";
+"%@ (%lu unreadable items left out)" = "%@ (пропущено нечитабельних елементів: %lu)";
+"Replace Existing Files" = "Замінювати наявні файли";
+"Replace Existing Files is off. Reload the page." = "«Замінювати наявні файли» вимкнено. Перезавантажте сторінку.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Перетягніть файли сюди або скористайтеся «Завантажити файли». Файл із тим самим іменем замінюється; старий зберігається в «Резервні копії файлів» на пристрої.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Дозволити завантаження: браузер може додавати файли в цю папку та її підпапки. «Замінювати наявні файли» увімкнено: завантажений файл замінює файл із тим самим іменем, а старий зберігається в «Резервні копії файлів». Папки ніколи не замінюються, і нічого не видаляється.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Використовувати GPS для вибору мови";

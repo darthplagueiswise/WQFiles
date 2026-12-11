@@ -163,6 +163,25 @@ int main(int argc, const char *argv[])
         [@"y" writeToFile:[plain stringByAppendingString:@"-wal"] atomically:NO encoding:NSUTF8StringEncoding error:nil];
         check(wq_sqlite_restore_sidecars(plain, plain, nil, NULL) && sizeOf([plain stringByAppendingString:@"-wal"]) == 1,
               @"files that aren't SQLite databases keep their -wal namesakes");
+        // A backup whose -wal holds committed rows (database and -wal deleted
+        // together), restored over a database with an empty live -wal: the
+        // saved -wal comes back too, as when no live -wal exists.
+        for (NSNumber *liveWal in @[@NO, @YES]) {
+            NSString *sub = liveWal.boolValue ? @"emptywal" : @"nowal";
+            NSString *saved = [base stringByAppendingPathComponent:[sub stringByAppendingString:@"-saved/app.sqlite"]];
+            NSString *target = [base stringByAppendingPathComponent:[sub stringByAppendingString:@"/app.sqlite"]];
+            [fm createDirectoryAtPath:saved.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+            [fm createDirectoryAtPath:target.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+            makeAppDB(saved);
+            check(sizeOf([saved stringByAppendingString:@"-wal"]) > 0, @"saved -wal holds rows");
+            check([fm copyItemAtPath:saved toPath:target error:nil], @"main file restored");
+            if (liveWal.boolValue) [fm createFileAtPath:[target stringByAppendingString:@"-wal"] contents:[NSData data] attributes:nil];
+            NSString *sideError = nil;
+            check(wq_sqlite_restore_sidecars(target, saved, [NSMutableArray new], &sideError),
+                  [NSString stringWithFormat:@"%@: sidecars restored %@", sub, sideError ?: @""]);
+            check([restoredTexts(target) isEqualToArray:@[@"one", @"two", @"three, only in the WAL"]],
+                  [sub stringByAppendingString:@": restored database has the saved -wal's rows"]);
+        }
         check(after && ![after isEqualToDictionary:state], @"new state returned for the next save");
 
         // A second edit saves against the new state.

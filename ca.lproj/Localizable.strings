@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Selecciona automàticament";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Selecciona sempre: se selecciona després de cada escaneig i amb Selecciona-ho tot, com les memòries cau. Selecciona manualment: ho tries cada vegada. Pots canviar-ho més endavant mantenint-ho premut al Netejador de memòria cau.\n\nAfegeix només allò que l'app pot deixar de tenir: tot el que hi guardi (esborranys, baixades, inicis de sessió) desapareixerà quan es netegi.";
 "App Store Icons" = "Icones de l'App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "Icones de l'App Store: les icones d'altres apps no es poden llegir amb worse_query. Si està activat, WQ Files les demana a l'App Store d'Apple, cosa que envia a Apple els identificadors de les teves apps i la teva regió. Les apps instal·lades lateralment conserven la icona provisional.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Icones de l’App Store: les icones d’altres apps no es poden llegir amb worse_query. Si està activat, el WQ Files les demana a l’App Store d’Apple, cosa que envia a Apple els identificadors de les teves apps juntament amb la teva regió i els teus idiomes preferits. Per a una app instal·lada per sideload, mantén-la premuda i fes servir «Tria la icona».";
 "Another app is using this file and has locked it. Quit that app and try again." = "Una altra app està fent servir aquest fitxer i l'ha bloquejat. Tanca aquesta app i torna-ho a provar.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "No s'ha canviat: %@ pertany a la mateixa base de dades SQLite i una altra app l'està fent servir. Els seus fitxers només es modifiquen conjuntament. Tanca aquesta app i torna-ho a provar.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "No s'ha canviat: ha fallat %@ de la mateixa base de dades SQLite, i els seus fitxers només es modifiquen conjuntament.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "El camí complet de la carpeta.";
 "The group's identifier, for example group.com.example.app." = "L’identificador del grup, com ara group.com.example.app.";
 "To Folder" = "Carpeta de destinació";
+"Choose Icon" = "Tria la icona";
+"Choose Icon…" = "Tria la icona…";
+"Reset Icon" = "Restableix la icona";
+"Search the App Store" = "Cerca a l'App Store";
+"Couldn't reach the App Store." = "No s'ha pogut connectar amb l'App Store.";
+"No apps found." = "No s'ha trobat cap app.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Tria l'app de l'App Store la icona de la qual ha de mostrar aquesta app. El text de cerca s'envia a Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Els inspectors no es poden executar en aquesta versió d’iOS: JavaScriptCore no ofereix cap manera d’aturar un script.";
+"%@ (line %@)" = "%@ (línia %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "No s’ha canviat: %@ conté canvis de la mateixa base de dades SQLite que encara no són a %@. Moure o canviar el nom d’un sol dels seus fitxers els perdria.";
+"This folder changed while it was being read. Reload the page." = "Aquesta carpeta ha canviat mentre es llegia. Torna a carregar la pàgina.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu elements il·legibles omesos)";
+"Replace Existing Files" = "Substitueix els fitxers existents";
+"Replace Existing Files is off. Reload the page." = "«Substitueix els fitxers existents» està desactivat. Torna a carregar la pàgina.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Deixa anar fitxers aquí o fes servir «Puja fitxers». Un fitxer amb el mateix nom se substitueix; l’antic es conserva a «Còpies de seguretat de fitxers» al dispositiu.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Permet les pujades: el navegador pot afegir fitxers a aquesta carpeta i a les seves subcarpetes. «Substitueix els fitxers existents» està activat: una pujada substitueix el fitxer amb el mateix nom, i l’antic es conserva a «Còpies de seguretat de fitxers». Les carpetes no se substitueixen mai i no s’elimina res.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Fes servir el GPS per a l'idioma";

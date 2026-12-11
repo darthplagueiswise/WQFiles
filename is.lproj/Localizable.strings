@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Velja sjálfkrafa";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Velja alltaf: það er valið eftir hverja skönnun og með Velja allt, eins og skyndiminni. Velja handvirkt: þú velur það í hvert sinn. Þú getur breytt þessu síðar með því að halda því inni í Skyndiminnishreinsi.\n\nBættu aðeins við því sem forritið getur verið án: allt sem það geymir þar (drög, niðurhal, innskráningar) hverfur þegar það er hreinsað.";
 "App Store Icons" = "App Store-tákn";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store-tákn: ekki er hægt að lesa tákn annarra forrita með worse_query. Þegar kveikt er á þessu biður WQ Files App Store Apple um þau, sem sendir auðkenni forritanna þinna og landsvæði til Apple. Forrit sem eru hliðaruppsett halda staðgengilstákninu.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Tákn úr App Store: ekki er hægt að lesa tákn annarra forrita með worse_query. Þegar kveikt er á þessu sækir WQ Files þau í App Store frá Apple, sem sendir auðkenni forritanna þinna til Apple ásamt svæði þínu og kjörtungumálum. Fyrir forrit sett upp með sideload skaltu halda fingri á því og nota „Velja tákn“.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Annað forrit notar þessa skrá og hefur læst henni. Lokaðu því forriti og reyndu aftur.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Óbreytt: %@ tilheyrir sama SQLite-gagnagrunni og annað forrit notar hann. Skrám hans er aðeins breytt saman. Lokaðu því forriti og reyndu aftur.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Óbreytt: %@ sama SQLite-gagnagrunns mistókst og skrám hans er aðeins breytt saman.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Full slóð möppunnar.";
 "The group's identifier, for example group.com.example.app." = "Auðkenni hópsins, til dæmis group.com.example.app.";
 "To Folder" = "Í áfangamöppu";
+"Choose Icon" = "Velja tákn";
+"Choose Icon…" = "Velja tákn…";
+"Reset Icon" = "Endurstilla tákn";
+"Search the App Store" = "Leita í App Store";
+"Couldn't reach the App Store." = "Ekki náðist í App Store.";
+"No apps found." = "Engin forrit fundust.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Veldu forritið í App Store sem þetta forrit á að sýna táknið frá. Leitartextinn er sendur til Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Skoðarar geta ekki keyrt á þessari útgáfu iOS: JavaScriptCore býður enga leið til að stöðva skriftu.";
+"%@ (line %@)" = "%@ (lína %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Óbreytt: %@ geymir breytingar á sama SQLite-gagnagrunni sem eru ekki enn í %@. Ef aðeins ein skráa hans er færð eða endurnefnd tapast þær.";
+"This folder changed while it was being read. Reload the page." = "Þessi mappa breyttist meðan hún var lesin. Endurhlaðið síðunni.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu ólæsilegum atriðum sleppt)";
+"Replace Existing Files" = "Skipta út skrám sem fyrir eru";
+"Replace Existing Files is off. Reload the page." = "„Skipta út skrám sem fyrir eru“ er óvirkt. Endurhladdu síðuna.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Slepptu skrám hér eða notaðu „Hlaða upp skrám“. Skrá með sama nafni er skipt út; sú gamla er geymd í „Skráaafrit“ á tækinu.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Leyfa upphleðslur: vafrinn getur bætt skrám í þessa möppu og undirmöppur hennar. „Skipta út skrám sem fyrir eru“ er virkt: upphlaðin skrá kemur í stað skrárinnar með sama nafni og sú gamla er geymd í „Skráaafrit“. Möppum er aldrei skipt út og engu er eytt.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Nota GPS fyrir tungumál";

@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Selectează automat";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Selectează întotdeauna: este selectat după fiecare scanare și prin Selectează tot, la fel ca cache-urile. Selectează manual: îl alegi de fiecare dată. Poți schimba această opțiune ulterior ținând apăsat pe element în Curățare cache.\n\nAdaugă doar ceea ce aplicația poate să nu aibă: orice păstrează acolo (ciorne, descărcări, autentificări) dispare după curățare.";
 "App Store Icons" = "Pictograme App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "Pictograme App Store: pictogramele altor aplicații nu pot fi citite cu worse_query. Când este activată, WQ Files le solicită din App Store de la Apple, ceea ce trimite către Apple ID-urile aplicațiilor tale și regiunea ta. Aplicațiile instalate lateral păstrează substituentul.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Pictograme App Store: pictogramele altor aplicații nu pot fi citite cu worse_query. Când este activat, WQ Files le cere de la App Store-ul Apple, trimițând către Apple ID-urile aplicațiilor tale împreună cu regiunea și limbile preferate. Pentru o aplicație instalată prin sideload, ține apăsat pe ea și folosește „Alege pictograma”.";
 "Another app is using this file and has locked it. Quit that app and try again." = "O altă aplicație folosește și a blocat acest fișier. Închide aplicația respectivă și încearcă din nou.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Nemodificat: %@ aparține aceleiași baze de date SQLite, folosită de o altă aplicație. Fișierele sale pot fi modificate doar împreună. Închide aplicația respectivă și încearcă din nou.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Nemodificat: %@ din aceeași bază de date SQLite a eșuat, iar fișierele sale pot fi modificate doar împreună.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Calea completă a dosarului.";
 "The group's identifier, for example group.com.example.app." = "Identificatorul grupului, de exemplu group.com.example.app.";
 "To Folder" = "Dosar de destinație";
+"Choose Icon" = "Alege pictograma";
+"Choose Icon…" = "Alege pictograma…";
+"Reset Icon" = "Resetează pictograma";
+"Search the App Store" = "Caută în App Store";
+"Couldn't reach the App Store." = "App Store nu poate fi accesat.";
+"No apps found." = "Nu s-au găsit aplicații.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Alege aplicația din App Store a cărei pictogramă o va afișa această aplicație. Textul căutat este trimis către Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Inspectorii nu pot rula pe această versiune de iOS: JavaScriptCore nu oferă o modalitate de a opri un script.";
+"%@ (line %@)" = "%@ (linia %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Nemodificat: %@ conține modificări ale aceleiași baze de date SQLite care nu sunt încă în %@. Mutarea sau redenumirea unui singur fișier al ei le-ar pierde.";
+"This folder changed while it was being read. Reload the page." = "Acest dosar s-a schimbat în timpul citirii. Reîncarcă pagina.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu elemente ilizibile omise)";
+"Replace Existing Files" = "Înlocuiește fișierele existente";
+"Replace Existing Files is off. Reload the page." = "„Înlocuiește fișierele existente” este dezactivat. Reîncărcați pagina.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Plasați fișiere aici sau folosiți „Încarcă fișiere”. Un fișier cu același nume este înlocuit; cel vechi este păstrat în „Copii de rezervă ale fișierelor” pe dispozitiv.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Permite încărcările: browserul poate adăuga fișiere în acest dosar și în subdosarele lui. „Înlocuiește fișierele existente” este activat: o încărcare înlocuiește fișierul cu același nume, iar cel vechi este păstrat în „Copii de rezervă ale fișierelor”. Dosarele nu sunt înlocuite niciodată și nu se șterge nimic.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Folosește GPS pentru limbă";

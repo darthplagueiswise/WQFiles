@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Automatisch selecteren";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Altijd selecteren: het wordt na elke scan en met Alles selecteren gekozen, net als caches. Handmatig selecteren: u kiest het elke keer zelf. U kunt dit later wijzigen door het ingedrukt te houden in Cache opschonen.\n\nVoeg alleen gegevens toe die de app kan missen: alles wat daar wordt bewaard (concepten, downloads, aanmeldingen) is na het opschonen verdwenen.";
 "App Store Icons" = "App Store-pictogrammen";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store-pictogrammen: pictogrammen van andere apps kunnen niet met worse_query worden gelezen. Als dit is ingeschakeld, vraagt WQ Files ze op bij Apple's App Store. Daarbij worden de ID's van uw apps en uw regio naar Apple verzonden. Apps die sideloaded zijn, behouden het tijdelijke pictogram.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "App Store-pictogrammen: pictogrammen van andere apps kunnen niet met worse_query worden gelezen. Als dit aan staat, vraagt WQ Files ze op bij de App Store van Apple, waarbij de id’s van je apps samen met je regio en voorkeurstalen naar Apple worden gestuurd. Houd voor een gesideloade app je vinger erop en gebruik ‘Kies pictogram’.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Een andere app gebruikt dit bestand en heeft het vergrendeld. Sluit die app af en probeer het opnieuw.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Niet gewijzigd: %@ hoort bij dezelfde SQLite-database en een andere app gebruikt deze. De bestanden ervan kunnen alleen gezamenlijk worden gewijzigd. Sluit die app af en probeer het opnieuw.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Niet gewijzigd: %@ van dezelfde SQLite-database is mislukt; de bestanden ervan kunnen alleen gezamenlijk worden gewijzigd.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Het volledige pad van de map.";
 "The group's identifier, for example group.com.example.app." = "De groeps-ID, bijvoorbeeld group.com.example.app.";
 "To Folder" = "Naar map";
+"Choose Icon" = "Kies pictogram";
+"Choose Icon…" = "Kies pictogram…";
+"Reset Icon" = "Herstel pictogram";
+"Search the App Store" = "Zoek in de App Store";
+"Couldn't reach the App Store." = "Kan de App Store niet bereiken.";
+"No apps found." = "Geen apps gevonden.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Kies de App Store-app waarvan deze app het pictogram moet tonen. De zoektekst wordt naar Apple gestuurd.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Inspectors kunnen niet draaien op deze iOS-versie: JavaScriptCore biedt geen manier om een script te stoppen.";
+"%@ (line %@)" = "%@ (regel %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Niet gewijzigd: %@ bevat wijzigingen van dezelfde SQLite-database die nog niet in %@ staan. Door maar één van de bestanden te verplaatsen of te hernoemen, gaan ze verloren.";
+"This folder changed while it was being read. Reload the page." = "Deze map is gewijzigd tijdens het lezen. Laad de pagina opnieuw.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu onleesbare onderdelen weggelaten)";
+"Replace Existing Files" = "Bestaande bestanden vervangen";
+"Replace Existing Files is off. Reload the page." = "‘Bestaande bestanden vervangen’ staat uit. Laad de pagina opnieuw.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Zet bestanden hier neer of gebruik ‘Bestanden uploaden’. Een bestand met dezelfde naam wordt vervangen; het oude blijft bewaard in ‘Bestandsback-ups’ op het apparaat.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Uploads toestaan: de browser kan bestanden toevoegen aan deze map en de submappen. ‘Bestaande bestanden vervangen’ staat aan: een upload vervangt het bestand met dezelfde naam, en het oude bestand blijft bewaard in ‘Bestandsback-ups’. Mappen worden nooit vervangen en er wordt niets verwijderd.";
 
 /* GPS language selection */
 "Use GPS for Language" = "GPS gebruiken voor taalkeuze";

@@ -35,9 +35,14 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSString *user;
 @property (nonatomic, readonly) NSString *password;
 // Uploads (PUT from the page's Upload button or drag and drop) into the
-// shared folder and its subfolders. Off by default; never overwrites, a taken
-// name gets " 2", " 3"… Settable while running.
+// shared folder and its subfolders. Off by default; unless replaceExisting is
+// on, never overwrites: a taken name gets " 2", " 3"… Settable while running.
 @property (atomic) BOOL allowUploads;
+// With allowUploads: an upload whose name is taken by a regular file replaces
+// that file (previous contents in File Backups) instead of getting " 2".
+// Honored only for requests from a page shown while it was on (X-WQ-Replace).
+// Off by default; settable while running. The sharing screen remembers it.
+@property (atomic) BOOL replaceExisting;
 // Called on the main queue for each served request ("GET /browse/…").
 @property (nonatomic, copy, nullable) void (^requestHandler)(NSString *line);
 @end

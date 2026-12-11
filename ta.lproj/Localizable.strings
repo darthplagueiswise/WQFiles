@@ -1136,7 +1136,7 @@
 "Select Automatically" = "தானாகத் தேர்ந்தெடு";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "எப்போதும் தேர்ந்தெடு: ஒவ்வொரு ஸ்கேனுக்குப் பிறகும் Select All பயன்படுத்தும்போதும் கேஷ்களைப் போல இது தேர்ந்தெடுக்கப்படும். கைமுறையாகத் தேர்ந்தெடு: ஒவ்வொரு முறையும் நீங்களே தேர்ந்தெடுக்க வேண்டும். Cache Cleaner-இல் இதை நீண்ட நேரம் அழுத்தி பின்னர் மாற்றலாம்.\n\nசெயலி இல்லாமலே இயங்கக்கூடியவற்றை மட்டுமே சேர்க்கவும்: அங்கே அது வைத்திருக்கும் எதுவும் (வரைவுகள், பதிவிறக்கங்கள், உள்நுழைவுகள்) சுத்தம் செய்தவுடன் நீக்கப்படும்.";
 "App Store Icons" = "App Store ஐகான்கள்";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "App Store ஐகான்கள்: பிற செயலிகளின் ஐகான்களை worse_query மூலம் படிக்க முடியாது. இதை இயக்கினால் WQ Files அவற்றை Apple App Store-இல் கேட்கும்; இதனால் உங்கள் செயலிகளின் ID-களும் பிராந்தியமும் Apple-க்கு அனுப்பப்படும். Sideload செய்யப்பட்ட செயலிகள் placeholder-ஐயே வைத்திருக்கும்.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "App Store ஐகான்கள்: worse_query மூலம் மற்ற ஆப்ஸின் ஐகான்களைப் படிக்க முடியாது. இயக்கப்பட்டால், WQ Files அவற்றை Apple-இன் App Store-இடம் கேட்கும்; இதனால் உங்கள் ஆப்ஸின் ஐடிகள் உங்கள் பகுதி மற்றும் விருப்ப மொழிகளுடன் Apple-க்கு அனுப்பப்படும். சைட்லோட் செய்த ஆப்புக்கு, அதைத் தொட்டுப் பிடித்து \"ஐகானைத் தேர்ந்தெடு\" என்பதைப் பயன்படுத்தவும்.";
 "Another app is using this file and has locked it. Quit that app and try again." = "மற்றொரு செயலி இந்தக் கோப்பைப் பயன்படுத்தி பூட்டியுள்ளது. அந்தச் செயலியை மூடி மீண்டும் முயற்சிக்கவும்.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "மாற்றப்படவில்லை: %@ அதே SQLite தரவுத்தளத்தைச் சேர்ந்தது; மற்றொரு செயலி அதைப் பயன்படுத்துகிறது. அதன் கோப்புகளை ஒன்றாக மட்டுமே மாற்ற முடியும். அந்தச் செயலியை மூடி மீண்டும் முயற்சிக்கவும்.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "மாற்றப்படவில்லை: அதே SQLite தரவுத்தளத்தின் %@ தோல்வியடைந்தது; அதன் கோப்புகளை ஒன்றாக மட்டுமே மாற்ற முடியும்.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "கோப்புறையின் முழுப் பாதை.";
 "The group's identifier, for example group.com.example.app." = "குழுவின் அடையாளங்காட்டி, எ.கா. group.com.example.app.";
 "To Folder" = "சேருமிடக் கோப்புறை";
+"Choose Icon" = "ஐகானைத் தேர்ந்தெடு";
+"Choose Icon…" = "ஐகானைத் தேர்ந்தெடு…";
+"Reset Icon" = "ஐகானை மீட்டமை";
+"Search the App Store" = "App Store-இல் தேடு";
+"Couldn't reach the App Store." = "App Store-ஐ அணுக முடியவில்லை.";
+"No apps found." = "ஆப்ஸ் எதுவும் கிடைக்கவில்லை.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "இந்த ஆப் காட்ட வேண்டிய ஐகானைக் கொண்ட App Store ஆப்பைத் தேர்ந்தெடுக்கவும். தேடல் உரை Apple-க்கு அனுப்பப்படும்.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "இந்த iOS பதிப்பில் இன்ஸ்பெக்டர்களை இயக்க முடியாது: ஸ்கிரிப்ட்டை நிறுத்த JavaScriptCore எந்த வழியும் வழங்கவில்லை.";
+"%@ (line %@)" = "%@ (வரி %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "மாற்றப்படவில்லை: %@-இல் அதே SQLite தரவுத்தளத்தின் மாற்றங்கள் உள்ளன, அவை இன்னும் %@-இல் இல்லை. அதன் ஒரு கோப்பை மட்டும் நகர்த்தினால் அல்லது மறுபெயரிட்டால் அவை இழக்கப்படும்.";
+"This folder changed while it was being read. Reload the page." = "படிக்கும்போது இந்தக் கோப்புறை மாறியது. பக்கத்தை மீண்டும் ஏற்றவும்.";
+"%@ (%lu unreadable items left out)" = "%@ (படிக்க முடியாத %lu உருப்படிகள் விடுபட்டன)";
+"Replace Existing Files" = "இருக்கும் கோப்புகளை மாற்றீடு செய்";
+"Replace Existing Files is off. Reload the page." = "“இருக்கும் கோப்புகளை மாற்றீடு செய்” அணைக்கப்பட்டுள்ளது. பக்கத்தை மீண்டும் ஏற்றவும்.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "கோப்புகளை இங்கே விடவும் அல்லது “கோப்புகளைப் பதிவேற்று” ஐப் பயன்படுத்தவும். அதே பெயருள்ள கோப்பு மாற்றீடு செய்யப்படும்; பழையது சாதனத்தில் “கோப்புக் காப்புப்பிரதிகள்” இல் வைக்கப்படும்.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "பதிவேற்றங்களை அனுமதி: உலாவி இந்தக் கோப்புறையிலும் அதன் துணைக் கோப்புறைகளிலும் கோப்புகளைச் சேர்க்கலாம். “இருக்கும் கோப்புகளை மாற்றீடு செய்” இயக்கத்தில் உள்ளது: பதிவேற்றம் அதே பெயருள்ள கோப்பை மாற்றீடு செய்யும், பழைய கோப்பு “கோப்புக் காப்புப்பிரதிகள்” இல் வைக்கப்படும். கோப்புறைகள் ஒருபோதும் மாற்றீடு செய்யப்படாது, எதுவும் நீக்கப்படாது.";
 
 /* GPS language selection */
 "Use GPS for Language" = "மொழிக்காக GPS-ஐப் பயன்படுத்து";

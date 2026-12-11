@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Tự động chọn";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Luôn chọn: mục này được chọn sau mỗi lần quét và khi Chọn tất cả, giống bộ đệm. Chọn thủ công: bạn tự chọn mỗi lần. Có thể đổi sau bằng cách nhấn giữ mục đó trong Dọn dẹp Bộ đệm.\n\nChỉ thêm những gì ứng dụng có thể thiếu: những gì nó lưu ở đó (bản nháp, tệp tải về, đăng nhập) sẽ mất sau khi dọn.";
 "App Store Icons" = "Biểu tượng từ App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "Biểu tượng từ App Store: không thể đọc biểu tượng của ứng dụng khác bằng worse_query. Khi bật, WQ Files sẽ lấy chúng từ App Store của Apple, việc này gửi ID các ứng dụng của bạn và khu vực của bạn đến Apple. Ứng dụng cài qua sideload vẫn giữ biểu tượng tạm.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Biểu tượng App Store: không thể đọc biểu tượng của ứng dụng khác bằng worse_query. Khi bật, WQ Files sẽ hỏi App Store của Apple, gửi id các ứng dụng của bạn đến Apple cùng với khu vực và ngôn ngữ ưu tiên của bạn. Với ứng dụng cài qua sideload, hãy chạm và giữ ứng dụng rồi dùng “Chọn biểu tượng”.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Một ứng dụng khác đang dùng tệp này và đã khóa nó. Hãy thoát ứng dụng đó và thử lại.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Không thay đổi: %@ thuộc cùng cơ sở dữ liệu SQLite và một ứng dụng khác đang dùng nó. Các tệp của cơ sở dữ liệu chỉ được thay đổi cùng nhau. Hãy thoát ứng dụng đó và thử lại.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Không thay đổi: %@ của cùng cơ sở dữ liệu SQLite đã thất bại, và các tệp của cơ sở dữ liệu chỉ được thay đổi cùng nhau.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Đường dẫn đầy đủ của thư mục.";
 "The group's identifier, for example group.com.example.app." = "Mã định danh nhóm, ví dụ group.com.example.app.";
 "To Folder" = "Thư mục đích";
+"Choose Icon" = "Chọn biểu tượng";
+"Choose Icon…" = "Chọn biểu tượng…";
+"Reset Icon" = "Đặt lại biểu tượng";
+"Search the App Store" = "Tìm trên App Store";
+"Couldn't reach the App Store." = "Không thể kết nối App Store.";
+"No apps found." = "Không tìm thấy ứng dụng.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Chọn ứng dụng trên App Store có biểu tượng mà ứng dụng này sẽ hiển thị. Nội dung tìm kiếm được gửi đến Apple.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Không thể chạy trình kiểm tra trên phiên bản iOS này: JavaScriptCore không có cách dừng tập lệnh.";
+"%@ (line %@)" = "%@ (dòng %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Không thay đổi: %@ chứa các thay đổi của cùng cơ sở dữ liệu SQLite chưa có trong %@. Di chuyển hoặc đổi tên chỉ một tệp của nó sẽ làm mất chúng.";
+"This folder changed while it was being read. Reload the page." = "Thư mục này đã thay đổi trong khi đang đọc. Hãy tải lại trang.";
+"%@ (%lu unreadable items left out)" = "%@ (đã bỏ qua %lu mục không đọc được)";
+"Replace Existing Files" = "Thay thế tệp hiện có";
+"Replace Existing Files is off. Reload the page." = "“Thay thế tệp hiện có” đang tắt. Hãy tải lại trang.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Thả tệp vào đây hoặc dùng “Tải tệp lên”. Tệp cùng tên sẽ được thay thế; tệp cũ được giữ trong “Bản sao lưu Tệp” trên thiết bị.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Cho phép tải lên: trình duyệt có thể thêm tệp vào thư mục này và các thư mục con. “Thay thế tệp hiện có” đang bật: tệp tải lên sẽ thay thế tệp cùng tên, và tệp cũ được giữ trong “Bản sao lưu Tệp”. Thư mục không bao giờ bị thay thế, và không có gì bị xóa.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Dùng GPS để chọn ngôn ngữ";

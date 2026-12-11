@@ -1136,7 +1136,7 @@
 "Select Automatically" = "Awtomatikong Piliin";
 "Always Select: it's selected after every scan and by Select All, like caches. Select by Hand: you pick it each time. You can change this later by touching and holding it in the Cache Cleaner.\n\nOnly add what the app can do without: anything it keeps there (drafts, downloads, logins) is gone once cleaned." = "Palaging Piliin: pipiliin ito pagkatapos ng bawat scan at kapag ginamit ang Piliin Lahat, gaya ng mga cache. Piliin nang Mano-mano: ikaw ang pipili nito sa bawat pagkakataon. Maaari mo itong baguhin sa ibang pagkakataon sa pamamagitan ng pagpindot nang matagal dito sa Cache Cleaner.\n\nIdagdag lamang ang kayang mawala sa app: anumang iniimbak nito roon (draft, download, login) ay mawawala kapag nilinis.";
 "App Store Icons" = "Mga Icon ng App Store";
-"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps and your region to Apple. Sideloaded apps keep the placeholder." = "Mga Icon ng App Store: hindi mabasa ng worse_query ang mga icon ng ibang app. Kapag naka-on, hinihingi ng WQ Files ang mga ito sa App Store ng Apple, na nagpapadala sa Apple ng mga ID ng iyong app at rehiyon. Mananatili sa placeholder ang mga sideloaded app.";
+"App Store Icons: other apps' icons can't be read with worse_query. When on, WQ Files asks Apple's App Store for them, which sends the ids of your apps to Apple, along with your region and preferred languages. For a sideloaded app, touch and hold it and use Choose Icon." = "Mga Icon ng App Store: hindi mababasa ang mga icon ng ibang app gamit ang worse_query. Kapag naka-on, hinihingi ito ng WQ Files sa App Store ng Apple, kaya ipinapadala sa Apple ang mga id ng iyong mga app kasama ang iyong rehiyon at mga gustong wika. Para sa sideloaded na app, pindutin ito nang matagal at gamitin ang “Pumili ng Icon”.";
 "Another app is using this file and has locked it. Quit that app and try again." = "Ginagamit at ni-lock ng ibang app ang file na ito. Isara ang app na iyon at subukang muli.";
 "Not changed: %@ belongs to the same SQLite database and another app is using it. Its files are only changed together. Quit that app and try again." = "Hindi binago: kabilang ang %@ sa parehong SQLite database at ginagamit ito ng ibang app. Magkakasabay lang mababago ang mga file nito. Isara ang app na iyon at subukang muli.";
 "Not changed: %@ of the same SQLite database failed, and its files are only changed together." = "Hindi binago: nabigo ang %@ ng parehong SQLite database, at magkakasabay lang mababago ang mga file nito.";
@@ -1286,6 +1286,22 @@
 "The full path of the folder." = "Buong path ng folder.";
 "The group's identifier, for example group.com.example.app." = "Identifier ng grupo, gaya ng group.com.example.app.";
 "To Folder" = "Destinasyong folder";
+"Choose Icon" = "Pumili ng Icon";
+"Choose Icon…" = "Pumili ng Icon…";
+"Reset Icon" = "I-reset ang Icon";
+"Search the App Store" = "Maghanap sa App Store";
+"Couldn't reach the App Store." = "Hindi maabot ang App Store.";
+"No apps found." = "Walang nahanap na app.";
+"Pick the App Store app whose icon this app should show. The search text is sent to Apple." = "Piliin ang app sa App Store na ang icon ay ipapakita ng app na ito. Ipinapadala sa Apple ang hinahanap na teksto.";
+"Inspectors can't run on this iOS version: JavaScriptCore offers no way to stop a script." = "Hindi gumagana ang mga inspector sa bersyong ito ng iOS: walang paraan ang JavaScriptCore para ihinto ang isang script.";
+"%@ (line %@)" = "%@ (linya %@)";
+"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them." = "Hindi binago: may mga pagbabago ang %@ sa parehong SQLite database na wala pa sa %@. Mawawala ang mga ito kapag inilipat o pinalitan ng pangalan ang isa lang sa mga file nito.";
+"This folder changed while it was being read. Reload the page." = "Nagbago ang folder na ito habang binabasa. I-reload ang page.";
+"%@ (%lu unreadable items left out)" = "%@ (%lu hindi mabasang item ang hindi isinama)";
+"Replace Existing Files" = "Palitan ang mga Kasalukuyang File";
+"Replace Existing Files is off. Reload the page." = "Naka-off ang “Palitan ang mga Kasalukuyang File”. I-reload ang page.";
+"Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "I-drop ang mga file dito o gamitin ang “Mag-upload ng mga File”. Papalitan ang file na may parehong pangalan; itatago ang luma sa “Mga Backup ng File” sa device.";
+"Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Payagan ang mga Upload: makakapagdagdag ang browser ng mga file sa folder na ito at sa mga subfolder nito. Naka-on ang “Palitan ang mga Kasalukuyang File”: papalitan ng upload ang file na may parehong pangalan, at itatago ang lumang file sa “Mga Backup ng File”. Hindi kailanman pinapalitan ang mga folder, at walang binubura.";
 
 /* GPS language selection */
 "Use GPS for Language" = "Gamitin ang GPS para sa Wika";

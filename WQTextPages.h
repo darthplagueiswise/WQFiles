@@ -2,6 +2,7 @@
 // lossless and does not add line breaks or otherwise change the original.
 #import <Foundation/Foundation.h>
 #import <CoreFoundation/CoreFoundation.h>
+#import "WQTextSupport.h"
 
 static inline NSMutableArray<NSString *> *WQTextPages(NSString *value, NSUInteger pageSize)
 {
@@ -50,7 +51,7 @@ static inline BOOL WQFindInTextPages(NSArray<NSString *> *pages, NSString *query
                 [window appendString:[pages[p] substringWithRange:NSMakeRange(offset, count)]];
                 remaining -= count;
             }
-            NSRange hit = [window rangeOfString:query options:NSLiteralSearch | NSCaseInsensitiveSearch];
+            NSRange hit = WQEditorMatchRange(window, query, NSMakeRange(0, window.length));
             if (hit.location == NSNotFound || hit.location >= end-from) continue;
             *resultPage = page;
             *result = NSMakeRange(from + hit.location, MIN(hit.length, value.length - from - hit.location));
