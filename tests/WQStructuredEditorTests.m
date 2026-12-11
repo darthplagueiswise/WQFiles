@@ -83,6 +83,9 @@ static void testContentRoutingAndWrappers(void) {
 }
 static void testMisleadingExtensionsAndLiteralSearch(void)
 {
+    assert(detect([@"cookie recipe" dataUsingEncoding:NSUTF8StringEncoding], @"data") == WQOpenText);
+    assert(detect([@"bdsl notes" dataUsingEncoding:NSUTF8StringEncoding], @"txt") == WQOpenText);
+    assert(detect([@"hi" dataUsingEncoding:NSUTF8StringEncoding], @"pb") == WQOpenText);
     assert(detect([@"settings overview" dataUsingEncoding:NSUTF8StringEncoding], @"json") == WQOpenText);
     assert(detect([@"notes about <plist> entries" dataUsingEncoding:NSUTF8StringEncoding], @"plist") == WQOpenText);
     assert(detect([@"<plist><broken" dataUsingEncoding:NSUTF8StringEncoding], @"data") == WQOpenText);

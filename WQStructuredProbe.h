@@ -91,6 +91,8 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
     BOOL inspectorSignature = levelDB || WQBinaryInspectorHeader(head);
     BOOL binaryPlist = WQProbeMagic(head, 0, "bplist00", 8);
     BOOL inspector = inspectorSignature || WQWebKitCachePrefix(head);
+    // Short signatures like "cook" can also begin ordinary prose.
+    BOOL protectedBinary = binaryPlist || (inspectorSignature && !readable);
     BOOL base64 = readable;
     for (NSUInteger i = 0; base64 && i < head.length; i++) {
         uint8_t c = bytes[i];
@@ -105,12 +107,12 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
     NSUInteger limit = plist || json || inspector ? WQJSONMaxBytes :
         mp ? 16 * 1024 * 1024 : (pbName || !readable || base64) ? 4 * 1024 * 1024 : 0;
     if (!limit || !size || size > limit)
-        return inspectorSignature || binaryPlist ? WQOpenBinaryReadOnly : fallback;
+        return protectedBinary ? WQOpenBinaryReadOnly : fallback;
     NSData *data = readFile((NSUInteger)size + 1);
-    if (data.length != size) return inspectorSignature || binaryPlist ? WQOpenBinaryReadOnly : fallback;
+    if (data.length != size) return protectedBinary ? WQOpenBinaryReadOnly : fallback;
 
     if (inspector && (*result = [WQBinaryInspector documentWithData:data])) return WQOpenInspect;
-    if (inspectorSignature) return WQOpenBinaryReadOnly;
+    if (protectedBinary && !binaryPlist) return WQOpenBinaryReadOnly;
     if (json) {
         *result = [WQJSONDocument documentWithData:data];
         if (*result) return WQOpenJSON;
@@ -128,7 +130,7 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
     if (size <= 4 * 1024 * 1024) {
         WQBase64Document *wrapped = base64 ? [WQBase64Document documentWithData:data] : nil;
         if (wrapped && (wrapped.structuredPayload || b64Name)) { *result = wrapped; return WQOpenBase64; }
-        if (pbName || !readable) {
+        if (!readable || (pbName && bytes[0] <= 0x20)) {
             WQProtobuf *pb = [WQProtobuf documentWithData:data];
             if ([pb hasWireEvidenceForNamedFile:pbName]) { *result = pb; return WQOpenProtobuf; }
             if ((*result = [WQProtobuf productMapPreviewWithData:data])) return WQOpenProtobuf;
