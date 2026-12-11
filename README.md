@@ -198,9 +198,7 @@ remove it.
 
 ### Files
 
-Browse, read and share files in any app's data. Each file opens in the
-fitting [viewer or editor](#viewers-and-editors); **Open As** switches
-between them.
+Browse, read and share files in any app's data. WQ Files checks the contents and opens the matching [viewer or editor](#viewers-and-editors).
 
 - **Basics**: create folders, import files (several at once) or whole
   folders, rename, delete (long-press, or swipe a row left; deleting always
@@ -368,9 +366,7 @@ builds a shortcut that cleans the apps you choose, by tap or every night.
 ## Custom inspectors
 
 Small JavaScript programs that show a file's contents your way ([#45](https://github.com/kolbicz/WQFiles/issues/45)).
-WQ Files ships only the runtime; the inspectors are yours. Long-press a file →
-**Open As → Custom Inspector…**. When one inspector matches the file's
-extension it opens directly, otherwise you pick one.
+Long-press a matching file and choose **Custom Inspector…**. A single match opens directly. When several inspectors match, choose one from the list.
 
 **Installing:** open a `.zip` holding an inspector with WQ Files (share sheet,
 AirDrop or the Files app → Share → WQ Files): it is checked and installed,

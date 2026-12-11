@@ -177,7 +177,7 @@
             if (!stable) self->_status = WQLocalized(@"The file changed while it was being read. Open it again.");
             else if (!data) self->_status = WQLocalized(@"Cannot open this file.");
             else if (data.length > limit) self->_status = [NSString stringWithFormat:@"Document exceeds the %lu MiB editor limit.", (unsigned long)(limit / (1024 * 1024))];
-            else self->_status = doc ? nil : @"Invalid or unsupported structured document. Use Open As Hex/Text to inspect the original.";
+            else self->_status = doc ? nil : @"Invalid or unsupported structured document.";
             [self refresh];
         });
     });
@@ -198,8 +198,7 @@
     NSMutableArray *actions = [NSMutableArray array];
     if (protobufEditor && protobuf.configurationFields) [actions addObject:[self showWireActionFor:protobuf]];
     if (protobufEditor) [actions addObject:[self typeImportActionFor:nil]];
-    if (self.openAsText) [actions addObject:[UIAction actionWithTitle:@"Open as Text" image:[UIImage systemImageNamed:@"doc.plaintext"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsText]; }]];
-    if (self.openAsHex) [actions addObject:[UIAction actionWithTitle:@"Open as Hex" image:[UIImage systemImageNamed:@"number"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsHex]; }]];
+    if (self.openAsText) [actions addObject:[UIAction actionWithTitle:@"JSON Text" image:[UIImage systemImageNamed:@"doc.plaintext"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsText]; }]];
     [actions addObject:WQEditorFontMenu(^{ [weak.tableView reloadData]; })];
     UIMenu *menu = [UIMenu menuWithChildren:actions];
     if (_options) _options.menu = menu;

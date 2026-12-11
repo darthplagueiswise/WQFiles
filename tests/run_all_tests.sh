@@ -101,6 +101,8 @@ cc -std=c11 -Wall -Wextra -Werror tests/json_index.c -o "$OUT/json-index"
 "$OUT/json-index"
 cc -std=c11 -Wall -Wextra -Werror tests/text_runs.c -o "$OUT/text-runs"
 "$OUT/text-runs"
+cc -std=c11 -Wall -Wextra -Werror tests/csstore.c -o "$OUT/csstore"
+"$OUT/csstore"
 compile_run WQArchiveTests WQArchive.m WQLocalization.m tests/WQArchiveTests.m -lz
 compile_run WQSyntaxTests WQSyntax.m tests/WQSyntaxTests.m
 compile_run WQWebSupportTests tests/WQWebSupportTests.m

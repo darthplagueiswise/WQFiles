@@ -13,6 +13,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @interface WQHexViewController : UITableViewController <WQUnsavedEditing>
+@property (nonatomic) BOOL prefersRawBytes;
 - (instancetype)initWithPath:(NSString *)path readOnly:(BOOL)readOnly;
 @end
 

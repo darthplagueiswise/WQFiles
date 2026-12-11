@@ -397,7 +397,7 @@ static const NSUInteger kViewLimit = 4 * 1024 * 1024;
 @end
 
 @interface WQFileViewController : UIViewController <UITextViewDelegate, UISearchBarDelegate, WQUnsavedEditing>
-@property (nonatomic) BOOL readOnly, JSONText;
+@property (nonatomic) BOOL readOnly, JSONText, plistSource, picture;
 - (instancetype)initWithPath:(NSString *)path;
 @end
 
@@ -532,29 +532,7 @@ static UIColor *wq_syntax_color(WQSyntaxKind kind)
     }
     UIBarButtonItem *share = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAction
                                                                            target:self action:@selector(share:)];
-    UIMenu *openAs = [UIMenu menuWithTitle:WQLocalizedNullable(@"Open As") children:@[
-        [UIAction actionWithTitle:WQLocalizedNullable(@"Plist Editor") image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
-                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenPlist]; }],
-        [UIAction actionWithTitle:@"JSON Fields" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
-                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenJSON]; }],
-        [UIAction actionWithTitle:@"JSON Text" image:[UIImage systemImageNamed:@"curlybraces"] identifier:nil
-                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenJSONText]; }],
-        [UIAction actionWithTitle:@"Protobuf" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
-                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenProtobuf]; }],
-        [UIAction actionWithTitle:@"MessagePack" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
-                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenMessagePack]; }],
-        [UIAction actionWithTitle:@"Base64 records" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
-                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenBase64]; }],
-        [UIAction actionWithTitle:@"Binary Structure (read only)" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
-                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenInspect]; }],
-        [UIAction actionWithTitle:WQLocalizedNullable(@"Hex Viewer") image:[UIImage systemImageNamed:@"number"] identifier:nil
-                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenHex]; }],
-        [UIAction actionWithTitle:WQLocalizedNullable(@"SQLite Viewer") image:[UIImage systemImageNamed:@"tablecells"] identifier:nil
-                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenSQLite]; }],
-        [UIAction actionWithTitle:WQLocalizedNullable(@"Media Player") image:[UIImage systemImageNamed:@"play.rectangle"] identifier:nil
-                          handler:^(UIAction *__unused a) { [weakSelf reopenAs:WQOpenMedia]; }],
-    ]];
-    UIMenu *options = [UIMenu menuWithChildren:@[openAs, WQEditorFontMenu(^{
+    UIMenu *options = [UIMenu menuWithChildren:@[WQEditorFontMenu(^{
         WQFileViewController *owner = weakSelf;
         if (!owner) return;
         owner->_textView.font = WQEditorFont(UIFontWeightRegular, YES, NO);
@@ -565,7 +543,7 @@ static UIColor *wq_syntax_color(WQSyntaxKind kind)
     _findButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"magnifyingglass"]
         style:UIBarButtonItemStylePlain target:self action:@selector(findText:)];
     _findButton.enabled = NO;
-    self.navigationItem.rightBarButtonItems = @[share, more, _findButton];
+    self.navigationItem.rightBarButtonItems = self.picture ? @[share] : @[share, more, _findButton];
     _textView.text = WQLocalizedNullable(@"Loading…");
     [self load];
 }
@@ -599,14 +577,14 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
 - (void)load
 {
     NSString *path = _path;
-    BOOL explicitJSON = self.JSONText;
+    BOOL explicitJSON = self.JSONText, plistSource = self.plistSource, picture = self.picture;
     dispatch_async(wq_io(), ^{
         NSString *error = nil;
         struct stat st;
         BOOL exists = wq_stat(path, &st);
         NSDictionary *before = wq_file_version(path);
         BOOL json = explicitJSON;
-        NSUInteger limit = json ? WQJSONMaxBytes : kViewLimit;
+        NSUInteger limit = json ? WQJSONMaxBytes : plistSource ? WQPMaxSerializedBytes : kViewLimit;
         BOOL oversizedJSON = json && exists && st.st_size >= 0 && (unsigned long long)st.st_size > limit;
         NSData *data = wq_read(path, oversizedJSON ? kViewLimit : limit + 1, &error);
         NSDictionary *version = wq_file_version(path);
@@ -623,9 +601,7 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
             NSUInteger visible = display.truncated ? MIN(limit, kViewLimit) : data.length;
             NSData *view = (visible == data.length) ? data : [data subdataWithRange:NSMakeRange(0, visible)];
             NSData *textView = display.truncated ? WQUTF8Prefix(data, visible) : data;
-            NSData *head = !json && !display.truncated ? WQUTF8Prefix(view, 4096) : nil;
-            NSString *prefixText = head ? [[NSString alloc] initWithData:head encoding:NSUTF8StringEncoding] : nil;
-            if (head && WQProbePlist(head, prefixText, path.pathExtension.lowercaseString)) {
+            if (plistSource && !display.truncated) {
                 NSPropertyListFormat format = 0;
                 id plist = [NSPropertyListSerialization propertyListWithData:view options:0 format:&format error:nil];
                 if (plist) {
@@ -642,7 +618,7 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
             // A picture larger than the view limit: the first 4 MB alone decode
             // to a cut-off picture (or to nothing). Read all of it and scale
             // it down while decoding.
-            if (!json && display.truncated && exists && st.st_size <= kImageReadLimit) {
+            if (picture && display.truncated && exists && st.st_size <= kImageReadLimit) {
                 UIImage *whole = wq_downsampled_image(path, view, version);
                 if (whole) {
                     display.image = whole;
@@ -650,8 +626,8 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
                 }
             }
             if (!display.plistText && !display.image) {
-                if (!json) display.image = [UIImage imageWithData:view];
-                if (!display.image) {
+                if (picture && !display.truncated) display.image = [UIImage imageWithData:view];
+                if (!picture && !plistSource) {
                     display.bom = json && WQJSONHasBOM(textView);
                     NSUInteger start = display.bom ? 3 : 0;
                     const uint8_t *bytes = textView.bytes;
@@ -944,7 +920,9 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
     UINavigationController *nav = self.navigationController;
     if (nav.topViewController == self) {
         NSMutableArray *stack = nav.viewControllers.mutableCopy;
-        stack[stack.count - 1] = [[WQHexViewController alloc] initWithPath:_path readOnly:_readOnly];
+        WQHexViewController *binary = [[WQHexViewController alloc] initWithPath:_path readOnly:_readOnly || self.picture || self.plistSource];
+        binary.prefersRawBytes = self.picture || self.plistSource;
+        stack[stack.count - 1] = binary;
         [nav setViewControllers:stack animated:NO];
     }
 }
@@ -1076,16 +1054,6 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
     wq_share(self, _path, nil);
 }
 
-- (void)reopenAs:(WQOpenMode)mode
-{
-    [self confirmLeaveThen:^{
-        UINavigationController *nav = self.navigationController;
-        NSString *path = self->_path;
-        BOOL readOnly = self->_readOnly;
-        [nav popViewControllerAnimated:NO];
-        wq_open_file(nav, path, readOnly, mode);
-    }];
-}
 
 @end
 
@@ -1253,25 +1221,31 @@ static void wq_open_file(UINavigationController *nav, NSString *path, BOOL readO
         if (m == WQOpenPlist) {
             WQPlistEditorViewController *editor = [[WQPlistEditorViewController alloc] initWithPath:path readOnly:readOnly];
             __weak UINavigationController *weakNav = nav;
-            editor.openAsText = ^{ wq_open_file(weakNav, path, readOnly, WQOpenText); };
-            editor.openAsHex = ^{ wq_open_file(weakNav, path, readOnly, WQOpenHex); };
+            editor.openAsText = ^{ wq_open_file(weakNav, path, readOnly, WQOpenPlistSource); };
             vc = editor;
         } else if (m == WQOpenJSON || m == WQOpenProtobuf || m == WQOpenMessagePack || m == WQOpenBase64 || m == WQOpenInspect) {
             WQStructuredFormat format = m == WQOpenProtobuf ? WQStructuredProtobuf : m == WQOpenMessagePack ? WQStructuredMessagePack : m == WQOpenBase64 ? WQStructuredBase64 : m == WQOpenInspect ? WQStructuredInspector : WQStructuredJSON;
             WQFieldsController *fields = [[WQFieldsController alloc] initWithPath:path format:format readOnly:readOnly];
             __weak UINavigationController *weakNav = nav;
             if (detectedDocument) [fields useDetectedDocument:detectedDocument version:detectedVersion];
-            fields.openAsText = ^{ UINavigationController *n = weakNav; [n popViewControllerAnimated:NO]; wq_open_file(n, path, readOnly, m == WQOpenJSON ? WQOpenJSONText : WQOpenText); };
-            fields.openAsHex = ^{ UINavigationController *n = weakNav; [n popViewControllerAnimated:NO]; wq_open_file(n, path, readOnly, WQOpenHex); };
+            if (m == WQOpenJSON) fields.openAsText = ^{
+                UINavigationController *n = weakNav;
+                [n popViewControllerAnimated:NO];
+                wq_open_file(n, path, readOnly, WQOpenJSONText);
+            };
             vc = fields;
-        } else if (m == WQOpenHex) {
-            vc = [[WQHexViewController alloc] initWithPath:path readOnly:readOnly];
+        } else if (m == WQOpenHex || m == WQOpenBinaryReadOnly) {
+            WQHexViewController *binary = [[WQHexViewController alloc] initWithPath:path readOnly:readOnly || m == WQOpenBinaryReadOnly];
+            binary.prefersRawBytes = m == WQOpenBinaryReadOnly;
+            vc = binary;
         } else if (m == WQOpenSQLite) {
             vc = [[WQSQLiteViewController alloc] initWithPath:path readOnly:readOnly];
         } else {
             WQFileViewController *file = [[WQFileViewController alloc] initWithPath:path];
             file.readOnly = readOnly;
             file.JSONText = m == WQOpenJSONText;
+            file.plistSource = m == WQOpenPlistSource;
+            file.picture = m == WQOpenImage;
             vc = file;
         }
         [nav pushViewController:vc animated:YES];
@@ -2420,15 +2394,14 @@ static void wq_install_inspector_url(UIViewController *host, NSURL *url)
             if (!host) return;
             if (inspector)
                 wq_alert(host, replaced ? @"Inspector Updated" : @"Inspector Installed",
-                         WQVerbatim(WQLocalizedFormat(@"“%@” is ready. Long-press a file and choose Open As → Custom Inspector… to use it.", inspector.name)));
+                         WQVerbatim(WQLocalizedFormat(@"“%@” is ready. Long-press a matching file and choose Custom Inspector… to use it.", inspector.name)));
             else
                 wq_alert(host, @"Not an Inspector", WQVerbatim(error ?: @"?"));
         });
     });
 }
 
-// Open As → Custom Inspector…: the installed inspectors for this file; one
-// match opens directly, several (or none matching) ask which to use.
+// Custom Inspector… presents the installed inspectors that match this file.
 static void wq_open_custom_inspector(UIViewController *host, NSString *path, UIView *source)
 {
     NSString *folder = wq_inspectors_folder();
@@ -4172,37 +4145,23 @@ static NSString *wq_sqlite_set_key(NSString *path)
             }
         }
         if (!current.isDir && current.isRegular) {
-            BOOL ro = weakSelf.readOnly;
-            [actions addObject:[UIMenu menuWithTitle:WQLocalizedNullable(@"Open As") image:[UIImage systemImageNamed:@"arrow.up.forward.app"] identifier:nil
-                                             options:0 children:@[
-                [UIAction actionWithTitle:WQLocalizedNullable(@"Plist Editor") image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
-                                  handler:^(UIAction *__unused a) { WQDirViewController *strongSelf = weakSelf; WQItem *latest = currentItem(); if (strongSelf && latest) wq_open_file(strongSelf.navigationController, latest.path, ro, WQOpenPlist); }],
-                [UIAction actionWithTitle:WQLocalizedNullable(@"Text / Image") image:[UIImage systemImageNamed:@"doc.plaintext"] identifier:nil
-                                  handler:^(UIAction *__unused a) { WQDirViewController *strongSelf = weakSelf; WQItem *latest = currentItem(); if (strongSelf && latest) wq_open_file(strongSelf.navigationController, latest.path, ro, WQOpenText); }],
-                [UIAction actionWithTitle:@"JSON Fields" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
-                                  handler:^(UIAction *__unused a) { WQItem *item = currentItem(); if (item && weakSelf) wq_open_file(weakSelf.navigationController, item.path, ro, WQOpenJSON); }],
-                [UIAction actionWithTitle:@"JSON Text" image:[UIImage systemImageNamed:@"curlybraces"] identifier:nil
-                                  handler:^(UIAction *__unused a) { WQItem *item = currentItem(); if (item && weakSelf) wq_open_file(weakSelf.navigationController, item.path, ro, WQOpenJSONText); }],
-                [UIAction actionWithTitle:@"Protobuf" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
-                                  handler:^(UIAction *__unused a) { WQItem *item = currentItem(); if (item && weakSelf) wq_open_file(weakSelf.navigationController, item.path, ro, WQOpenProtobuf); }],
-                [UIAction actionWithTitle:@"MessagePack" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
-                                  handler:^(UIAction *__unused a) { WQItem *item = currentItem(); if (item && weakSelf) wq_open_file(weakSelf.navigationController, item.path, ro, WQOpenMessagePack); }],
-                [UIAction actionWithTitle:@"Base64 records" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
-                                  handler:^(UIAction *__unused a) { WQItem *item = currentItem(); if (item && weakSelf) wq_open_file(weakSelf.navigationController, item.path, ro, WQOpenBase64); }],
-                [UIAction actionWithTitle:@"Binary Structure (read only)" image:[UIImage systemImageNamed:@"list.bullet.indent"] identifier:nil
-                                  handler:^(UIAction *__unused a) { WQItem *item = currentItem(); if (item && weakSelf) wq_open_file(weakSelf.navigationController, item.path, ro, WQOpenInspect); }],
-                [UIAction actionWithTitle:WQLocalizedNullable(@"Hex Viewer") image:[UIImage systemImageNamed:@"number"] identifier:nil
-                                  handler:^(UIAction *__unused a) { WQDirViewController *strongSelf = weakSelf; WQItem *latest = currentItem(); if (strongSelf && latest) wq_open_file(strongSelf.navigationController, latest.path, ro, WQOpenHex); }],
-                [UIAction actionWithTitle:WQLocalizedNullable(@"SQLite Viewer") image:[UIImage systemImageNamed:@"tablecells"] identifier:nil
-                                  handler:^(UIAction *__unused a) { WQDirViewController *strongSelf = weakSelf; WQItem *latest = currentItem(); if (strongSelf && latest) wq_open_file(strongSelf.navigationController, latest.path, ro, WQOpenSQLite); }],
-                [UIAction actionWithTitle:WQLocalizedNullable(@"Media Player") image:[UIImage systemImageNamed:@"play.rectangle"] identifier:nil
-                                  handler:^(UIAction *__unused a) { WQDirViewController *strongSelf = weakSelf; WQItem *latest = currentItem(); if (strongSelf && latest) wq_open_file(strongSelf.navigationController, latest.path, ro, WQOpenMedia); }],
-                [UIAction actionWithTitle:WQLocalizedNullable(@"Custom Inspector…") image:[UIImage systemImageNamed:@"curlybraces"] identifier:nil
-                                  handler:^(UIAction *__unused a) {
-                    WQDirViewController *strongSelf = weakSelf; WQItem *latest = currentItem();
-                    if (strongSelf && latest) wq_open_custom_inspector(strongSelf, latest.path, [strongSelf.tableView cellForRowAtIndexPath:indexPath]);
-                }],
-            ]]];
+            [actions insertObject:[UIAction actionWithTitle:WQLocalized(@"Open") image:[UIImage systemImageNamed:@"arrow.up.forward.app"]
+                identifier:nil handler:^(UIAction *__unused action) {
+                    WQDirViewController *owner = weakSelf;
+                    WQItem *latest = currentItem();
+                    if (owner && latest) wq_open_file(owner.navigationController, latest.path, owner.readOnly, WQOpenAuto);
+                }] atIndex:0];
+            NSArray<WQInspector *> *inspectors = wq_inspectors_in(wq_inspectors_folder(), NULL);
+            for (WQInspector *inspector in inspectors) {
+                if (![inspector matchesFileName:current.name]) continue;
+                [actions addObject:[UIAction actionWithTitle:WQLocalized(@"Custom Inspector…") image:[UIImage systemImageNamed:@"curlybraces"]
+                    identifier:nil handler:^(UIAction *__unused action) {
+                        WQDirViewController *owner = weakSelf;
+                        WQItem *latest = currentItem();
+                        if (owner && latest) wq_open_custom_inspector(owner, latest.path, [owner.tableView cellForRowAtIndexPath:indexPath]);
+                    }]];
+                break;
+            }
         }
         [actions addObject:[UIAction actionWithTitle:WQLocalizedNullable(@"Copy Path") image:[UIImage systemImageNamed:@"doc.on.doc"]
                                           identifier:nil handler:^(UIAction *__unused a) {

@@ -162,6 +162,7 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
 {
     [super viewDidLoad];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+    _showText = !self.prefersRawBytes;
     [self updateRowHeight];
     __weak typeof(self) weakSelf = self;
     self.navigationItem.backAction = [UIAction actionWithHandler:^(UIAction *__unused a) { [weakSelf leave]; }];
@@ -245,12 +246,13 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
                 if (!size) break;
                 NSRange range = NSMakeRange(cursor, size);
                 NSString *text = [[NSString alloc] initWithBytes:bytes + cursor length:size encoding:NSUTF8StringEncoding];
+                cursor += size;
+                if (text.length < 4 || [text rangeOfCharacterFromSet:NSCharacterSet.alphanumericCharacterSet].location == NSNotFound) continue;
                 WQHexTextRun *run = [WQHexTextRun new];
-                run.offset = start + cursor;
+                run.offset = start + range.location;
                 run.originalBytes = [original subdataWithRange:range];
                 run.text = text;
                 [runs addObject:run];
-                cursor += size;
             }
         }
         dispatch_async(dispatch_get_main_queue(), ^{

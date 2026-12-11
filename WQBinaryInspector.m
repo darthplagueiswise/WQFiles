@@ -1,6 +1,9 @@
 #import "WQBinaryInspector.h"
 #import "WQPlistEditorSupport.h"
+#import "WQCSStore.h"
+#import "WQEmbeddedPlist.h"
 #import <CommonCrypto/CommonDigest.h>
+#include <stdlib.h>
 
 static uint64_t le(const uint8_t *b, NSUInteger w) {
     uint64_t v=0;for(NSUInteger i=0;i<w;i++)v|=(uint64_t)b[i]<<(8*i);return v;
@@ -16,7 +19,7 @@ static BOOL magic(NSData *d,NSUInteger pos,const char *s,NSUInteger len) {
     return rangeOK(pos,len,d.length) && !memcmp((const uint8_t *)d.bytes+pos,s,len);
 }
 BOOL WQBinaryInspectorHeader(NSData *d) {
-    return magic(d,0,"cook",4)||magic(d,4,"FBLP",4)||magic(d,4,"ET12",4)||
+    return magic(d,0,"bdsl",4)||magic(d,0,"cook",4)||magic(d,4,"FBLP",4)||magic(d,4,"ET12",4)||
         magic(d,0,"\xc6\x1f\xbc\x03\xc1\x03\x19\x1f",8)||
         magic(d,16,"\xde\xc0\xef\xbe",4);
 }
@@ -380,11 +383,144 @@ static NSArray *webKitCache(NSData *data)
 }
 #pragma clang diagnostic pop
 
+// The inspector consumes only the file the user opened. It follows the
+// catalog and record indexes without opening any paths inside the database.
+static int compareCSIDs(const void *left, const void *right)
+{
+    uint32_t a = ((const WQCSRecord *)left)->id;
+    uint32_t b = ((const WQCSRecord *)right)->id;
+    return (a > b) - (a < b);
+}
+
+static NSString *csString(NSData *data, WQCSRecord record)
+{
+    const uint8_t *bytes = (const uint8_t *)data.bytes + record.offset + 8;
+    if (record.length > 32768 || memchr(bytes, 0, record.length)) return nil;
+    return [[NSString alloc] initWithBytes:bytes length:record.length encoding:NSUTF8StringEncoding];
+}
+
+// WQRowCursor requests a page at a time. Store fixed-size indexes and decode
+// values when the list or its search reaches them.
+@interface WQCSStoreRecords : NSArray
+- (instancetype)initWithData:(NSData *)data records:(NSData *)records strings:(NSData *)strings table:(NSString *)table;
+@end
+
+@implementation WQCSStoreRecords {
+    NSData *_data, *_records, *_strings;
+    NSString *_table;
+}
+- (instancetype)initWithData:(NSData *)data records:(NSData *)records strings:(NSData *)strings table:(NSString *)table
+{
+    if ((self = [super init])) {
+        _data = data;
+        _records = records;
+        _strings = strings;
+        _table = [table copy];
+    }
+    return self;
+}
+- (NSUInteger)count { return _records.length / sizeof(WQCSRecord); }
+- (id)copyWithZone:(NSZone *__unused)zone { return self; }
+
+- (NSString *)stringFromReference:(uint32_t)ref
+{
+    if (!ref || !_strings.length) return nil;
+    WQCSRecord key = { .id = ref };
+    const WQCSRecord *record = bsearch(&key, _strings.bytes, _strings.length / sizeof(*record),
+                                      sizeof(*record), compareCSIDs);
+    return record ? csString(_data, *record) : nil;
+}
+
+- (id)objectAtIndex:(NSUInteger)index
+{
+    if (index >= self.count) [NSException raise:NSRangeException format:@"CSStore row %lu", (unsigned long)index];
+    WQCSRecord record = ((const WQCSRecord *)_records.bytes)[index];
+    const uint8_t *payload = (const uint8_t *)_data.bytes + record.offset + 8;
+    NSString *idText = [NSString stringWithFormat:@"#%u", record.id >> 2];
+    if ([_table isEqual:@"<string>"]) {
+        NSString *text = csString(_data, record);
+        if (text) return leaf(idText, @"UTF-8", text);
+    }
+    NSString *name = nil, *value = nil;
+    if ([_table isEqual:@"Bundle"] && (record.length == 0x250 || record.length == 0x25c)) {
+        name = [self stringFromReference:WQCSRead32(payload + 0x0c)];
+        NSUInteger display = record.length == 0x25c ? 0x78 : 0x74;
+        value = [self stringFromReference:WQCSRead32(payload + display)] ?:
+                [self stringFromReference:WQCSRead32(payload + display - 8)];
+    } else if ([_table isEqual:@"Plugin"] && (record.length == 0x0f0 || record.length == 0x118 || record.length == 0x120)) {
+        NSUInteger identifier = record.length == 0x118 ? 0 : 4;
+        name = [self stringFromReference:WQCSRead32(payload + identifier)];
+    } else if ([_table isEqual:@"Type"] && record.length == 0x60) {
+        name = [self stringFromReference:WQCSRead32(payload + 0x0c)];
+    } else if ([_table isEqual:@"PropertyList"] && record.length >= 8 && record.length <= 256 * 1024) {
+        NSUInteger skip = record.length >= 12 && !memcmp(payload + 4, "bplist00", 8) ? 4 : 0;
+        if (!memcmp(payload + skip, "bplist00", 8)) {
+            NSData *bytes = [_data subdataWithRange:NSMakeRange(record.offset + 8 + skip, record.length - skip)];
+            WQEmbeddedPlist *plist = [WQEmbeddedPlist documentWithData:bytes];
+            if (plist) return group(idText, @"Binary plist", plist.fields);
+        }
+    }
+    NSString *location = [NSString stringWithFormat:@"0x%x · %u B", record.offset, record.length];
+    return leaf(name.length ? name : idText, @"Record", value.length ? value : location);
+}
+@end
+
+static NSArray *coreServicesStore(NSData *data)
+{
+    WQCSStore store;
+    WQCSRecord catalog;
+    WQCSMap tables;
+    if (!WQCSOpen(data.bytes, data.length, &store, &catalog) || !WQCSOpenMap(store, catalog, &tables)) return nil;
+    NSMutableArray<NSString *> *titles = [NSMutableArray array];
+    NSMutableArray<NSData *> *indexes = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    NSData *strings = nil;
+    size_t budget = 600000;
+    WQCSRecord table;
+    while (WQCSNext(&tables, &table, &budget)) {
+        if (titles.count == 256 || table.length < 0x48) return nil;
+        NSUInteger start = table.offset + 8;
+        NSString *title = cString(data.bytes, start, start + 0x30);
+        if (!title.length || [seen containsObject:title]) return nil;
+        [seen addObject:title];
+        WQCSMap entries;
+        if (!WQCSOpenMap(store, table, &entries)) return nil;
+        NSMutableData *records = [NSMutableData data];
+        WQCSRecord record;
+        while (WQCSNext(&entries, &record, &budget)) [records appendBytes:&record length:sizeof(record)];
+        if (!entries.valid) return nil;
+        // Sort by record ID for stable display and indexed string resolution.
+        if (records.length) qsort(records.mutableBytes, records.length / sizeof(record), sizeof(record), compareCSIDs);
+        if ([title isEqual:@"<string>"]) strings = records;
+        [titles addObject:title];
+        [indexes addObject:records];
+    }
+    if (!tables.valid || !titles.count) return nil;
+
+    NSMutableArray *summary = [NSMutableArray array], *groups = [NSMutableArray array];
+    for (NSUInteger i = 0; i < titles.count; i++) {
+        NSString *title = titles[i];
+        NSData *records = indexes[i];
+        [summary addObject:number(title, records.length / sizeof(WQCSRecord))];
+        if (records.length) {
+            NSArray *entries = [[WQCSStoreRecords alloc] initWithData:data records:records strings:strings table:title];
+            [groups addObject:group(title, @"Records", entries)];
+        }
+    }
+    NSMutableArray *rows = [NSMutableArray arrayWithArray:@[
+        leaf(@"Format", @"Read-only format", @"CoreServicesStore v2"),
+        group(@"Catalog", @"Tables", summary)
+    ]];
+    [rows addObjectsFromArray:groups];
+    return rows;
+}
+
 @implementation WQBinaryInspector
 + (instancetype)documentWithData:(NSData *)data {
     if(!data.length||data.length>WQInspectorMaxBytes)return nil;
     NSArray *fields=nil;
-    if(magic(data,0,"cook",4))fields=cookies(data);
+    if(magic(data,0,"bdsl",4))fields=coreServicesStore(data);
+    else if(magic(data,0,"cook",4))fields=cookies(data);
     else if(magic(data,4,"FBLP",4)||magic(data,4,"ET12",4))fields=flatbuffer(data);
     else if(magic(data,0,"\xc6\x1f\xbc\x03\xc1\x03\x19\x1f",8))fields=hermes(data);
     else if(magic(data,16,"\xde\xc0\xef\xbe",4))fields=lmdb(data);

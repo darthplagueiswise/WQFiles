@@ -1,3 +1,4 @@
+#include "csstore_fixture.h"
 #import "WQProtobuf.h"
 #import "WQMessagePack.h"
 #import "WQBase64Document.h"
@@ -89,9 +90,15 @@ static void testMisleadingExtensionsAndLiteralSearch(void)
     assert(detect(Bytes(8, 17), @"pb") == WQOpenProtobuf);
     assert(detect(Bytes(0x1f, 0x8b, 0x08, 0x00, 0x00), @"pb") == WQOpenHex);
     assert(detect(Bytes(0, 0, 0, 24, 'f','t','y','p','i','s','o','m'), @"data") == WQOpenMedia);
-    assert(detect(Bytes(0, 0, 0, 24, 'f','t','y','p','a','v','i','f'), @"mp4") == WQOpenText);
-    const char sqlite[] = "SQLite format 3";
+    assert(detect(Bytes(0, 0, 0, 24, 'f','t','y','p','a','v','i','f'), @"mp4") == WQOpenImage);
+    uint8_t sqlite[512] = "SQLite format 3";
+    sqlite[16] = 2;
+    sqlite[18] = sqlite[19] = 1;
+    sqlite[21] = 64;
+    sqlite[22] = sqlite[23] = 32;
     assert(detect([NSData dataWithBytes:sqlite length:sizeof(sqlite)], @"plist") == WQOpenSQLite);
+    assert(detect([NSData dataWithBytes:sqlite length:16], @"plist") == WQOpenBinaryReadOnly);
+    assert(detect(Bytes(0x37,0x7f,6,0x82,0,0,0,0), @"sqlite") == WQOpenBinaryReadOnly);
     for (NSNumber *format in @[@(NSPropertyListXMLFormat_v1_0), @(NSPropertyListBinaryFormat_v1_0)]) {
         NSData *plist = [NSPropertyListSerialization dataWithPropertyList:@{@"ios_feature": @YES}
             format:format.unsignedIntegerValue options:0 error:NULL];
@@ -108,6 +115,25 @@ static void testMisleadingExtensionsAndLiteralSearch(void)
     NSRange range = NSMakeRange(0, 0);
     assert(WQFindInTextPages(@[@"flag ios_", @"feature_enabled"], @"ios_feature", 0, 0, &page, &range, nil));
     assert(page == 0 && NSEqualRanges(range, NSMakeRange(5, 4)));
+}
+
+static void testCoreServicesStore(void)
+{
+    uint8_t bytes[WQCSTestLength];
+    WQCSBuildTestStore(bytes);
+    NSData *data = [NSData dataWithBytes:bytes length:sizeof(bytes)];
+    assert(detect(data, @"png") == WQOpenInspect);
+    WQBinaryInspector *doc = [WQBinaryInspector documentWithData:data];
+    assert(doc.fields.count == 3 && !doc.encodedData);
+    id<WQEditableField> catalog = doc.fields[1];
+    assert([catalog.title isEqual:@"Catalog"] && catalog.children.count == 1);
+    id<WQEditableField> stringTable = doc.fields[2];
+    assert([stringTable.title isEqual:@"<string>"] && stringTable.children.count == 1);
+    id<WQEditableField> field = stringTable.children.firstObject;
+    assert([field.text isEqual:@"ios_feature"] && ![field setEditedText:@"other"]);
+    assert(detect([NSData dataWithBytes:bytes length:sizeof(bytes) - 1], @"csstore") == WQOpenBinaryReadOnly);
+    WQCSTestPut32(bytes, 0xd8, 0xFFFFFFFF);
+    assert(detect([NSData dataWithBytes:bytes length:sizeof(bytes)], @"") == WQOpenInspect);
 }
 
 static void testNestedBinaryCarriers(void)
@@ -559,6 +585,7 @@ int main(int argc, const char **argv)
     @autoreleasepool {
         testContentRoutingAndWrappers();
         testMisleadingExtensionsAndLiteralSearch();
+        testCoreServicesStore();
         testNestedBinaryCarriers();
         testLargeJSONTextEditing();
         testProtobufTypeDefinitions();

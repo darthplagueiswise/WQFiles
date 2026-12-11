@@ -7,7 +7,7 @@
 #import "WQPlistEditorSupport.h"
 #import "WQTextSupport.h"
 
-typedef NS_ENUM(NSInteger, WQOpenMode) { WQOpenAuto, WQOpenPlist, WQOpenText, WQOpenHex, WQOpenSQLite, WQOpenMedia, WQOpenJSON, WQOpenProtobuf, WQOpenMessagePack, WQOpenBase64, WQOpenInspect, WQOpenJSONText };
+typedef NS_ENUM(NSInteger, WQOpenMode) { WQOpenAuto, WQOpenPlist, WQOpenText, WQOpenHex, WQOpenSQLite, WQOpenMedia, WQOpenJSON, WQOpenProtobuf, WQOpenMessagePack, WQOpenBase64, WQOpenInspect, WQOpenJSONText, WQOpenPlistSource, WQOpenImage, WQOpenBinaryReadOnly };
 
 static inline BOOL WQProbeMagic(NSData *data, NSUInteger offset, const char *magic, NSUInteger length)
 {
@@ -18,6 +18,17 @@ static inline BOOL WQProbeMagic(NSData *data, NSUInteger offset, const char *mag
 static inline BOOL WQProbeSQLiteHeader(NSData *head)
 {
     return WQProbeMagic(head, 0, "SQLite format 3\0", 16);
+}
+
+static inline BOOL WQProbeValidSQLite(NSData *head, unsigned long long size)
+{
+    if (head.length < 100) return NO;
+    const uint8_t *b = head.bytes;
+    NSUInteger page = (NSUInteger)b[16] << 8 | b[17];
+    if (page == 1) page = 65536;
+    return page >= 512 && page <= 65536 && !(page & (page - 1)) && size >= page &&
+        (b[18] == 1 || b[18] == 2) && (b[19] == 1 || b[19] == 2) &&
+        b[21] == 64 && b[22] == 32 && b[23] == 32;
 }
 
 static inline BOOL WQProbePlist(NSData *head, NSString *text, NSString *ext)
@@ -36,7 +47,10 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
 {
     *result = nil;
     if (!head.length) return WQOpenText;
-    if (WQProbeSQLiteHeader(head)) return WQOpenSQLite;
+    if (WQProbeSQLiteHeader(head)) return WQProbeValidSQLite(head, size) ? WQOpenSQLite : WQOpenBinaryReadOnly;
+    if (WQProbeMagic(head, 0, "\x37\x7f\x06\x82", 4) || WQProbeMagic(head, 0, "\x37\x7f\x06\x83", 4) ||
+        WQProbeMagic(head, 0, "\xd9\xd5\x05\xf9\x20\xa1\x63\xd7", 8))
+        return WQOpenBinaryReadOnly;
 
     const uint8_t *bytes = head.bytes;
     BOOL bmff = WQProbeMagic(head, 4, "ftyp", 4);
@@ -44,7 +58,9 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
         WQProbeMagic(head, 8, "heic", 4) || WQProbeMagic(head, 8, "heix", 4) || WQProbeMagic(head, 8, "mif1", 4));
     if (bmffImage || WQProbeMagic(head, 0, "\x89PNG\r\n\x1a\n", 8) || WQProbeMagic(head, 0, "\xff\xd8\xff", 3) ||
         WQProbeMagic(head, 0, "GIF87a", 6) || WQProbeMagic(head, 0, "GIF89a", 6) ||
-        (WQProbeMagic(head, 0, "RIFF", 4) && WQProbeMagic(head, 8, "WEBP", 4))) return WQOpenText;
+        WQProbeMagic(head, 0, "II\x2a\x00", 4) || WQProbeMagic(head, 0, "MM\x00\x2a", 4) ||
+        WQProbeMagic(head, 0, "\x00\x00\x01\x00", 4) ||
+        (WQProbeMagic(head, 0, "RIFF", 4) && WQProbeMagic(head, 8, "WEBP", 4))) return WQOpenImage;
     BOOL id3 = head.length >= 10 && WQProbeMagic(head, 0, "ID3", 3) && bytes[3] >= 2 && bytes[3] <= 4 &&
         !((bytes[6] | bytes[7] | bytes[8] | bytes[9]) & 0x80);
     if ((bmff && head.length >= 12) || (head.length >= 27 && WQProbeMagic(head, 0, "OggS\0", 5)) ||
@@ -72,7 +88,9 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
     BOOL pbName = [@[@"pb", @"protobuf", @"pbf"] containsObject:ext];
     BOOL b64Name = [@[@"base64", @"b64"] containsObject:ext];
     BOOL mp = mpName || (bytes[0] >= 0x80 && bytes[0] <= 0x9f) || (bytes[0] >= 0xdc && bytes[0] <= 0xdf);
-    BOOL inspector = levelDB || WQBinaryInspectorHeader(head) || WQWebKitCachePrefix(head);
+    BOOL inspectorSignature = levelDB || WQBinaryInspectorHeader(head);
+    BOOL binaryPlist = WQProbeMagic(head, 0, "bplist00", 8);
+    BOOL inspector = inspectorSignature || WQWebKitCachePrefix(head);
     BOOL base64 = readable;
     for (NSUInteger i = 0; base64 && i < head.length; i++) {
         uint8_t c = bytes[i];
@@ -86,20 +104,24 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
 
     NSUInteger limit = plist || json || inspector ? WQJSONMaxBytes :
         mp ? 16 * 1024 * 1024 : (pbName || !readable || base64) ? 4 * 1024 * 1024 : 0;
-    if (!limit || !size || size > limit) return fallback;
+    if (!limit || !size || size > limit)
+        return inspectorSignature || binaryPlist ? WQOpenBinaryReadOnly : fallback;
     NSData *data = readFile((NSUInteger)size + 1);
-    if (data.length != size) return fallback;
+    if (data.length != size) return inspectorSignature || binaryPlist ? WQOpenBinaryReadOnly : fallback;
 
+    if (inspector && (*result = [WQBinaryInspector documentWithData:data])) return WQOpenInspect;
+    if (inspectorSignature) return WQOpenBinaryReadOnly;
     if (json) {
         *result = [WQJSONDocument documentWithData:data];
         if (*result) return WQOpenJSON;
         if (WQJSONValidateText(data, NULL)) return WQOpenJSONText;
     }
-    if (plist && [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL])
-        return WQOpenPlist;
+    if (plist) {
+        if ([NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL]) return WQOpenPlist;
+        if (binaryPlist) return WQOpenBinaryReadOnly;
+    }
     // Keep validation available for malformed JSON that still has a JSON-shaped prefix.
     if (json && jsonName && jsonContainer) return WQOpenJSONText;
-    if (inspector && (*result = [WQBinaryInspector documentWithData:data])) return WQOpenInspect;
     WQMessagePack *pack = mp && size <= 16 * 1024 * 1024 ? [WQMessagePack documentWithData:data] : nil;
     if (pack.singleContainer) { *result = pack; return WQOpenMessagePack; }
 
@@ -112,6 +134,6 @@ static inline WQOpenMode WQProbeStructured(NSData *head, unsigned long long size
             if ((*result = [WQProtobuf productMapPreviewWithData:data])) return WQOpenProtobuf;
         }
     }
-    if (mpName && pack) { *result = pack; return WQOpenMessagePack; }
+    if (mpName && !readable && pack) { *result = pack; return WQOpenMessagePack; }
     return fallback;
 }

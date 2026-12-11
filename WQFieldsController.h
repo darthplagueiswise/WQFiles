@@ -6,7 +6,6 @@ typedef NS_ENUM(NSInteger, WQStructuredFormat) { WQStructuredJSON, WQStructuredP
 
 @interface WQFieldsController : UITableViewController <WQUnsavedEditing>
 @property (nonatomic, copy) void (^openAsText)(void);
-@property (nonatomic, copy) void (^openAsHex)(void);
 - (void)useDetectedDocument:(id<WQFieldDocument>)document version:(NSDictionary *)version;
 // Open an ordinary document or edit a JSON payload owned by a parent editor.
 - (instancetype)initWithPath:(NSString *)path protobuf:(BOOL)protobuf readOnly:(BOOL)readOnly;
