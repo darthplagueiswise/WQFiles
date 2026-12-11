@@ -77,6 +77,8 @@ static void TestKeyedArchiveUIDs(void)
     id uid = plist[@"$top"][@"root"];
     WQCheck(uid != nil);
     WQCheck(WQPlistIsKeyedArchiveUID(uid));
+    NSNumber *index = WQPlistArchiveUIDIndex(uid);
+    WQCheck(index != nil && index.unsignedIntegerValue < [plist[@"$objects"] count]);
     WQCheck(!WQPlistIsKeyedArchiveUID(@"plain string"));
     WQCheck(!WQPlistIsKeyedArchiveUID(@1));
 

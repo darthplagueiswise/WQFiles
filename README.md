@@ -24,14 +24,10 @@ app data, the Cache Cleaner and the file browser work as on iOS 27. App icons
 don't: iOS 26 hands WQ Files only placeholder icons and doesn't let it read
 other apps' bundles, so apps show a placeholder (see App Store Icons below).
 
-WQ Files is available in 43 languages: English, French, Dutch, Swedish,
-Danish, Norwegian Bokmål, Finnish, Czech, Slovak, Hungarian, Romanian, Greek,
-Hebrew, Ukrainian, Indonesian, Malay, Hindi, Bengali, Tamil, Urdu, Persian,
-Bulgarian, Croatian, Serbian, Slovenian, Estonian, Latvian, Lithuanian,
-Icelandic, Catalan, Filipino, German, Italian, Spanish, Portuguese (Brazil),
-Russian, Polish, Turkish, Thai, Vietnamese, Korean, Arabic, Japanese and
-Simplified Chinese. It follows the device language; **Language** in WQ Files'
-Settings picks another, used from the next start.
+WQ Files is available in English, German, Italian, Spanish, Portuguese
+(Brazil), Russian, Polish, Turkish, Thai, Vietnamese, Korean, Arabic, Japanese and Simplified Chinese. It follows
+the device language; **Language** in WQ Files' Settings picks another, used
+from the next start.
 
 The optional **Use GPS for Language** setting requests one location fix each
 time WQ Files enters the foreground, identifies the country and saves the
@@ -90,143 +86,217 @@ new files.
 
 ## Tools
 
-- **Apps**: every app with its data size. Back up an app's **Documents and
-  Library**, restore the latest backup (also from **App Backups**: long-press the app → Restore Backup), clear its data (Documents, Library,
-  and tmp), open its folder, or share a backup as a ZIP over AirDrop, Files,
-  Mail and so on. **Import as Backup…** (tap an app, then choose **File** or **Folder**) turns a folder or ZIP with
-  `Documents`/`Library` (another device's shared backup, another tool's export)
-  into a normal verified backup of that app, ready to restore; data that says
-  it belongs to a different app asks first. Apps Manager backups (`.adbk`)
-  work too: the app's data folder is imported; its App Group data and its
-  keychain items (encrypted by Apps Manager) are not. **App Groups… (n)**
-  (tap an app) lists the App Group folders whose names match the app, such
-  as `group.net.whatsapp.WhatsApp.shared`, with their sizes. Back each one up,
-  or all of them, restore a group's backup, or share it like an app backup.
-  Some apps keep most of their data there. iOS doesn't say which app a group
-  belongs to, so the match is by name, and other apps from the same developer
-  can share a group: restoring it changes it for all of them, so WQ Files
-  names the apps that probably use it and asks first. Group backups are kept
-  in **App Backups** under the group's identifier. Show all apps, only Apple's, only others, only backed-up
-  ones, or only installed or offloaded ones (when nearly every app's state can be read); long-press to copy the bundle ID or container path.
-  Apps and the Cache Cleaner keep their last results, including across app
-  launches. Scanning is a task, not a page lifetime: switch tabs or leave the
-  screen without discarding work. **Pause Scan** keeps progress; **Resume Scan**
-  continues it. Pull to refresh explicitly starts a new measurement, while the
-  previous result stays visible with its timestamp. There is no automatic
-  ten-minute rescan.
-  When iOS backgrounds the app, scan workers pause at a work boundary and
-  continue on return. After termination, opening the relevant screen resumes an
-  interrupted task; an explicitly paused task stays paused. Completed inode
-  ranges and directory measurements are saved in app-private Application Support
-  (excluded from backups). A restart may replay the current directory and work
-  since the last checkpoint (writes are coalesced to about one second), not the
-  whole scan. Sizes can include earlier measurements: refresh for current sizes.
-  The filesystem is not a snapshot; cache cleaning still revalidates target
-  identities before deleting anything, and restored results are not preselected.
-  Read-only scan orchestration uses its own queue; directory measurement yields
-  the serial mutation queue between directories so other file operations can run.
-  iOS still controls when a suspended or terminated app can execute.
-  `tmp` is intentionally ephemeral: clear removes it, but app
-  backups do not include it and restore leaves the current `tmp` untouched.
-- **Cache Cleaner**: cache and temp size per app, with search, Select All /
-  Invert / None / Large Caches (50 MB+) and crash logs. Long-press an app to
-  copy its bundle ID or jump to its Caches, tmp or data folder. **Your own folders and files:**
-  long-press one inside an app's data (for example Instagram's
-  `Library/Application Support/Instagram/VideoUpload`, which keeps uploaded
-  videos) → **Add to Cache Cleaner**, choosing **Always Select** (selected
-  after every scan and by Select All, like caches) or **Select by Hand**. It
-  then appears there as "Added by you"; a folder is emptied, a file deleted.
-  Long-press it in the Cache Cleaner to switch Select Automatically. Stored by app, so it keeps working after the app moves to a
-  new container. Long-press it in the Cache Cleaner to remove it from the list.
-- **Files**: browse, read and share files; each opens in the fitting tool,
-  and **Open As** switches between them. Saving writes back in place (same
-  inode, owner and attributes). Create folders, import files (several at
-  once) or whole folders with everything inside, rename and
-  delete (long-press, or swipe a row to the left; deleting always asks
-  first). Sort by name, date modified, date created or size from the •••
-  menu; long lists sorted by name get an A–Z sidebar. Long-press a folder to share it as a ZIP.
-  - **Select** (top right) several items to move, compress or delete them
-    together. **Move** works across apps: pick the items, open the target
-    folder in any app's data, tap **Move Here**. Existing items are never
-    replaced.
-  - **Duplicate**, **Copy to Folder…** (works across apps, like Move) and
-    **Get Info** (size, dates, owner, permissions, inode and a file's SHA-256;
-    tap a row to copy it, or tap **Permissions** to change them) are in the
-    long-press menu.
-  - The ••• menu has **Search Inside Folders…** (names in all subfolders),
-    **Largest Files** (the 100 biggest files below the folder) and **Add to
-    Favorites**; favorites are listed on the start screen (under Tools in the
-    classic design). With **Reopen Last
-    Folder** on (Settings), WQ Files starts in the folder you were in.
-  - **Compress** creates a ZIP next to the items; **Extract** (long-press a
-    .zip, or tap it and choose **Extract and Open**) unpacks it into a new folder. Entries that would land outside that
-    folder, encrypted ZIPs and symbolic links are refused or left out.
-  - **Plist editor**: browse dictionaries and arrays, edit values by type
-    (switches for booleans, numbers, text, dates, data as hex), add, delete,
-    rename and reorder. Saves in the file's own format (binary or XML).
-  - **Hex viewer and editor**: any file size (read in pages), go to offset,
-    find hex bytes or text, overwrite bytes in place. Changed bytes are
-    highlighted until saved; the file size never changes.
-  - **SQLite viewer and editor**: tables and views with row counts, rows,
-    single rows in full, SQL queries and CSV export. It works on a copy of the
-    database and its `-wal` file; close the app first for an up-to-date copy.
-    **Edit** changes that copy: tap a value in a row to change it, swipe a row
-    to delete it, or run any SQL. **Save** writes the copy back to the app:
-    force-quit the app first (WQ Files can't tell whether it's running). Before
-    writing, WQ Files checks the copy with SQLite's integrity check and refuses
-    if the app changed the database since it was opened; the previous
-    database goes to Backups. SQLite writes the edited database in a
-    transaction and handles its journal or WAL so the target app can recover
-    even if WQ Files is interrupted.
-  - **Media player**: audio and video (mp3, m4a, wav, mp4, mov…) play in the
-    system player. WQ Files streams the file to the player itself, so playback
-    starts right away; formats that can't stream this way (or a stream that
-    fails) are copied to WQ Files' temporary folder first.
-  - **Text and images**: text is editable, images render, plists can also be
-    edited as XML text. Code and data files get syntax colors (XML/plist,
-    JSON, YAML, INI/TOML, CSS, SQL, Markdown, C/Objective-C, Swift,
-    JavaScript/TypeScript, Java/Kotlin, Go, Rust, Python, shell, Ruby, Lua;
-    up to 1 MB).
-- **Log**: file writes, backups, deletions, restores and errors the app handled, plus the App Group it received.
-- **Allow Deleting** (Settings, on by default): turn it off and nothing
-  can be deleted, cleared or cleaned; saving, moving and restoring still work.
-- **Allow Shortcuts to Change Files** (Settings, off by default): see
-  [Shortcuts](#shortcuts). Off, shortcuts can only list folders and get files.
-- **Show Item Counts** (Settings, off by default): folders show how many
-  items they hold. Every subfolder is listed for this, which slows down
-  folders with many subfolders.
-- **Show Folder Sizes** (Settings, off by default): folders, App Data included,
-  show how much space they take, measured in the background with the rows on
-  screen first. Sizes are kept for ten minutes; pull down to measure again.
-  Sorting by size uses them once every folder is measured.
-- **Keep Data Before Restore** (Settings, on by default): restoring an app
-  backup or a file backup first backs up what's there now, so a failed restore
-  can be undone. Turn it off to delete that backup once the restore succeeded.
-- **Reopen Last Folder** (Settings, on by default): WQ Files starts in the
-  folder you were in, once the startup check has passed.
-- **Check for Updates** (Settings, on by default): at most twice a day WQ
-  Files downloads the public `source.json` from this repository and shows a
-  note on the start screen when a newer version is out. This is the only
-  connection WQ Files makes itself (Wi-Fi Sharing only listens while its screen
-  is open); nothing about the device or its data is sent. Turn it off to keep
-  WQ Files fully offline.
-- **New Design** (Settings, on by default): the start screen with container
-  cards and Home, Apps, Clean and Backups tabs; Settings opens from the gear.
-  Turn it off for the classic design: one list with Containers, Tools and
-  Settings. The switch takes effect right away.
-- **Wi-Fi Sharing** (a folder's ⋯ menu → **Share on Wi-Fi…**): a web page for
-  that folder, opened in any browser on the same Wi-Fi (address and QR code on
-  screen). Browse, open and download files, download folders as ZIP, and with
-  **Allow Uploads** add files by button or drag and drop; nothing is ever
-  overwritten or deleted. The connection is **not encrypted**: others on the
-  same network can read the password and the files, so share only on a
-  network you trust. Password protected (user `wq`, a new random password
-  each time, or a fixed one in **Settings → Sharing Password**, kept in the
-  keychain). It stops when you close the screen or leave WQ Files. The page
-  follows the design and theme.
+| Tool | What it does |
+|---|---|
+| [Apps](#apps) | Every app with its data size: back up, restore, import, clear, share |
+| [App Groups](#app-groups) | Back up and restore the shared folders many apps keep their data in |
+| [Cache Cleaner](#cache-cleaner) | Cache, temp and crash-log sizes per app, cleaned in one go |
+| [Files](#files) | Browse, edit, move, compress and share files in any app's data |
+| [Viewers and editors](#viewers-and-editors) | Plist, hex, SQLite, media, text and images |
+| [Wi-Fi Sharing](#wi-fi-sharing) | A folder as a web page for a browser on the same Wi-Fi |
+| [Log](#log) | What WQ Files changed, its errors and crash reports |
+| [Settings](#settings) | Switches for deleting, Shortcuts, sizes, updates and the design |
+
+### Apps
+
+Every app with its data size. Show all apps, only Apple's, only others, only
+backed-up ones, or only installed or offloaded ones (when nearly every app's
+state can be read). Long-press an app to copy its bundle ID or container path.
+
+- **Back Up**: copies the app's **Documents** and **Library**. `tmp` is left
+  out on purpose.
+- **Restore**: puts back the latest backup (also from **App Backups**:
+  long-press the app → **Restore Backup**).
+  - **Compare with Current Data…** in the restore question lists what changed,
+    was deleted or is new since the backup, so you see what the restore
+    replaces, brings back and removes. Comparing changes nothing; the Log gets
+    the full list.
+  - A restore first copies the current data so it can be put back (see
+    **Keep Data Before Restore** in [Settings](#settings)). It leaves the
+    current `tmp` alone.
+  - If the app keeps writing and no clean copy can be made after three tries,
+    nothing is changed and WQ Files asks: try again with the app closed, or
+    **Restore Anyway** with a copy taken as it is. A file being written at
+    that moment may then be incomplete; the copy is labelled "taken while the
+    app was writing".
+- **Clear Data**: deletes Documents, Library and tmp.
+- **Share**: the latest backup, or any of them when there are several, as a
+  ZIP over AirDrop, Files, Mail and so on.
+- **Import as Backup…** (tap an app, then **File** or **Folder**): turns a
+  folder or ZIP with `Documents`/`Library` into a normal verified backup of
+  that app, ready to restore. It takes another device's shared backup or
+  another tool's export.
+  - Data that says it belongs to a different app asks first.
+  - Apps Manager backups (`.adbk`) work too: the app's data folder is
+    imported; its App Group data and its keychain items (encrypted by Apps
+    Manager) are not.
+- **Open Folder**: jumps to the app's data in [Files](#files).
+
+#### Scanning
+
+Apps and the Cache Cleaner keep their last results, also across launches,
+and show when they were measured. Pull to refresh to measure again; there is
+no automatic rescan.
+
+- A scan keeps running when you switch tabs or leave the screen. **Pause
+  Scan** keeps the progress; **Resume Scan** continues it.
+- When iOS sends WQ Files to the background, the scan pauses and continues on
+  return. If iOS ended the app, opening the screen again resumes the scan
+  from its last checkpoint (saved about once a second), not from the start.
+  An explicitly paused scan stays paused.
+- Sizes can include earlier measurements: refresh for current ones. The Cache
+  Cleaner checks every item again before deleting it, and resumed results are
+  never preselected.
+
+<details>
+<summary>How scans are stored and scheduled</summary>
+
+Completed inode ranges and directory measurements are saved in app-private
+Application Support (excluded from backups). A restart may replay the current
+directory and the work since the last checkpoint. Read-only scan orchestration
+uses its own queue; directory measurement yields the serial mutation queue
+between directories so other file operations can run. iOS still controls when
+a suspended or terminated app can execute.
+
+</details>
+
+### App Groups
+
+Many apps keep most of their data in an App Group rather than in their own
+folder; WhatsApp, for example, keeps its chats in
+`group.net.whatsapp.WhatsApp.shared`. Tap an app → **App Groups… (n)** to see
+the groups whose names match it, with their sizes.
+
+- Back up each group or **Back Up All**, restore a group's backup, or share
+  it like an app backup. Group backups are kept in **App Backups** under the
+  group's identifier.
+- A group has its own **Import as Backup…**, which takes a group backup
+  shared from WQ Files (its ZIP or the unpacked folder), so groups can move to
+  another device too. An app's import refuses a group backup and says so.
+- iOS doesn't say which app a group belongs to, so the match is by name.
+  Other apps from the same developer can share a group, and restoring it
+  changes it for all of them: WQ Files names the apps that probably use it and
+  asks first.
+
+### Cache Cleaner
+
+Cache and temp size per app, plus crash logs. Search, **Select All**,
+**Invert**, **None** and **Large Caches** (50 MB and more). Long-press an app
+to copy its bundle ID or jump to its Caches, tmp or data folder.
+
+**Your own folders and files:** long-press one inside an app's data (for
+example Instagram's `Library/Application Support/Instagram/VideoUpload`, which
+keeps uploaded videos) → **Add to Cache Cleaner**, and choose:
+
+- **Always Select**: selected after every scan and by Select All, like caches.
+- **Select by Hand**: listed, but only selected when you tap it.
+
+It then appears as "Added by you": a folder is emptied, a file deleted. It is
+stored by app, so it keeps working after the app moves to a new container.
+Long-press it in the Cache Cleaner to switch **Select Automatically** or to
+remove it.
+
+### Files
+
+Browse, read and share files in any app's data. WQ Files checks the contents and opens the matching [viewer or editor](#viewers-and-editors).
+
+- **Basics**: create folders, import files (several at once) or whole
+  folders, rename, delete (long-press, or swipe a row left; deleting always
+  asks first). Long-press a folder to share it as a ZIP.
+- **Sort** by name, date modified, date created or size from the ••• menu.
+  Long lists sorted by name get an A–Z sidebar.
+- **Select** (top right) several items to move, compress or delete them
+  together.
+- **Move** and **Copy to Folder…** work across apps: pick the items, open the
+  target folder in any app's data, tap **Move Here**. Existing items are never
+  replaced.
+- **Long-press menu**: **Duplicate**, **Copy to Folder…** and **Get Info**
+  (size, dates, owner, permissions, inode and a file's SHA-256; tap a row to
+  copy it, or tap **Permissions** to change them).
+- **••• menu**: **Search Inside Folders…** (names in all subfolders),
+  **Largest Files** (the 100 biggest below the folder) and **Add to
+  Favorites**. Favorites are listed on the start screen (under Tools in the
+  classic design).
+- **ZIP**: **Compress** creates a ZIP next to the items. **Extract**
+  (long-press a .zip, or tap it → **Extract and Open**) unpacks it into a new
+  folder. Entries that would land outside that folder, encrypted ZIPs and
+  symbolic links are refused or left out.
 - **Recent**: the clock button on the start screen lists the last folders and
-  files you opened, with the app they belong to; **Show All** has long-press
-  actions (Add to Favorites, Copy Path, Remove).
+  files you opened, with their app. **Show All** has long-press actions (Add
+  to Favorites, Copy Path, Remove).
+- Saving writes back in place: same inode, owner and attributes.
+
+### Viewers and editors
+
+- **Plist editor**: browse dictionaries and arrays, edit values by type
+  (switches for booleans, numbers, text, dates, data as hex), add, delete,
+  rename and reorder. Saves in the file's own format (binary or XML).
+- **Hex viewer and editor**: any file size (read in pages), go to offset,
+  find hex bytes or text, overwrite bytes in place. Changed bytes are
+  highlighted until saved; the file size never changes.
+- **SQLite viewer and editor**: tables and views with row counts, rows, single
+  rows in full, SQL queries and CSV export.
+  - It works on a copy of the database and its `-wal` file; close the app
+    first for an up-to-date copy.
+  - **Edit** changes that copy: tap a value to change it, swipe a row to
+    delete it, or run any SQL.
+  - **Save** writes the copy back to the app. Force-quit the app first (WQ
+    Files can't tell whether it's running). WQ Files runs SQLite's integrity
+    check first and refuses if the app changed the database since it was
+    opened; the previous database goes to Backups. The write is a transaction,
+    so the app can recover even if WQ Files is interrupted.
+- **Media player**: audio and video (mp3, m4a, wav, mp4, mov…) play in the
+  system player. WQ Files streams the file to the player, so playback starts
+  right away; formats that can't stream this way are copied to WQ Files'
+  temporary folder first.
+- **Text and images**: text is editable, images render, plists can also be
+  edited as XML text. Syntax colors (up to 1 MB) for XML/plist, JSON, YAML,
+  INI/TOML, CSS, SQL, Markdown, C/Objective-C, Swift, JavaScript/TypeScript,
+  Java/Kotlin, Go, Rust, Python, shell, Ruby and Lua.
+
+### Wi-Fi Sharing
+
+A folder's ••• menu → **Share on Wi-Fi…** opens a web page for that folder in
+any browser on the same Wi-Fi (address and QR code on screen).
+
+- Browse, open and download files, and download folders as ZIP. With **Allow
+  Uploads**, add files by button or drag and drop. A taken name is saved as
+  "name 2"; turn on **Replace Existing Files** to replace the file instead
+  (the old one is kept in File Backups). Folders are never replaced, and
+  nothing is deleted.
+- Password protected: user `wq`, a new random password each time, or a fixed
+  one in **Settings → Sharing Password** (kept in the keychain).
+- It stops when you close the screen or leave WQ Files. The page follows the
+  design and theme.
+
+> [!CAUTION]
+> The connection is **not encrypted**: others on the same network can read
+> the password and the files. Share only on a network you trust.
+
+### Log
+
+File writes, backups, deletions, restores and errors the app handled, plus
+the App Group it received. If WQ Files crashed, the next start says so and
+adds a crash report to the Log: the exception or signal, the stack, and for an
+exception the last Log lines before it. Nothing is sent anywhere; share the
+Log in an issue if you want the cause looked at.
+
+### Settings
+
+| Setting | Default | What it does |
+|---|---|---|
+| **Allow Deleting** | On | Off: nothing can be deleted, cleared or cleaned. Saving, moving and restoring still work. |
+| **Allow Shortcuts to Read Files** | Off | Lets shortcuts list folders and backups and get files from any app's data. Copy and Move need it too. See [Shortcuts](#shortcuts). |
+| **Allow Shortcuts to Change Files** | Off | Lets shortcuts copy, move, rename, save and delete files, clean caches, and back up and restore apps. See [Shortcuts](#shortcuts). |
+| **Show Item Counts** | Off | Folders show how many items they hold. Every subfolder is listed for this, which slows down folders with many subfolders. |
+| **Show Folder Sizes** | Off | Folders, App Data included, show their size, measured in the background with the rows on screen first. Kept for ten minutes; pull down to measure again. Sorting by size uses them once every folder is measured. |
+| **Keep Data Before Restore** | On | Restoring an app or file backup first backs up what's there now, so a failed restore can be undone. Off: that backup is deleted once the restore succeeded. |
+| **Reopen Last Folder** | On | WQ Files starts in the folder you were in, once the startup check has passed. |
+| **Check for Updates** | On | At most twice a day, downloads the public `source.json` from this repository and shows a note on the start screen when a newer version is out. This is the only connection WQ Files makes itself (Wi-Fi Sharing only listens while its screen is open); nothing about the device or its data is sent. Off: WQ Files stays fully offline. |
+| **New Design** | On | The start screen with container cards and Home, Apps, Clean and Backups tabs; Settings opens from the gear. Off: the classic design, one list with Containers, Tools and Settings. Takes effect right away. |
+| **App Store Icons** | Off | Fetches app icons from Apple; see [App names and icons](#app-names-and-icons). |
+
+### App names and icons
 
 App names come from LaunchServices' own database, read from lsd's container
 (the LaunchServices API itself refuses this app on 27.x). Apple services that
@@ -234,17 +304,20 @@ only have localized names use a built-in table. Apple services without an icon
 get a symbol tile.
 
 Other apps' icons can't be read with worse_query, so they show a neutral
-placeholder. **Settings → App Store Icons** (off by default) fetches them from
-Apple's public App Store lookup instead: one request per 50 apps, in your
-region's store and then the US store. This sends the bundle IDs of your apps
-and your region to Apple. Icons are kept as small PNGs (a few KB each) and not
-backed up; sideloaded or removed apps keep the placeholder, and are asked
-for again after a week. Turning the setting off deletes the downloaded icons.
+placeholder. **Settings → App Store Icons** fetches them from Apple's public
+App Store lookup instead: one request per 50 apps, in your region's store and
+then the US store. This sends the bundle IDs of your apps and your region to
+Apple. Icons are kept as small PNGs (a few KB each) and not backed up.
+Sideloaded or removed apps keep the placeholder and are asked for again after
+a week. Turning the setting off deletes the downloaded icons.
 
 ## Shortcuts
 
-WQ Files adds ten actions to the Shortcuts app, for shortcuts and automations.
+WQ Files adds thirteen actions to the Shortcuts app, for shortcuts and automations.
 They run without opening WQ Files.
+
+**Step by step:** [Clean caches with Shortcuts](docs/clean-caches-with-shortcuts.md)
+builds a shortcut that cleans the apps you choose, by tap or every night.
 
 | Action | Takes | Gives |
 |---|---|---|
@@ -258,28 +331,42 @@ They run without opening WQ Files.
 | Delete File or Folder | item path | nothing |
 | Clean App Caches | bundle ID of an app or extension | bytes freed |
 | Back Up App Data | bundle ID of an app | the backup folder |
+| Back Up App Group | identifier of an App Group | the backup folder |
+| List App Backups | bundle ID of an app, or identifier of an App Group | the backup folders, newest first |
+| Restore App Backup | a backup folder | the data folder |
 
 - **Paths** are full paths, as **Copy Path** in the file browser gives them.
-  **Bundle IDs** come from **Copy Bundle ID** in Apps or the Cache Cleaner.
-- **List Folder** and **Get File** always work. Every other action needs
-  **Settings → Allow Shortcuts to Change Files**, which is off until you turn
-  it on; Delete and Clean App Caches also need **Allow Deleting**. With the
-  switch on, a shortcut or automation changes files without asking each time,
-  so only run shortcuts you trust.
+  **Bundle IDs** come from **Copy Bundle ID** in Apps or the Cache Cleaner,
+  group identifiers from **Copy Identifier** in Apps → App Groups….
+- **List Folder**, **Get File** and **List App Backups** need **Settings →
+  Allow Shortcuts to Read Files**. Every other action needs **Settings → Allow
+  Shortcuts to Change Files**; Delete and Clean App Caches also need **Allow
+  Deleting**. **Copy** and **Move** need both switches, because they can take a
+  file out of an app's data. Both switches are off until you turn them on.
+- No changing action works inside WQ Files' own container, except its
+  Documents folder, where the backups are.
+- With a switch on, a shortcut or automation reads or changes files without
+  opening WQ Files and without asking. A shortcut that can read files can also
+  send them anywhere, such as an app's login data to a website, so turn the
+  switches on only if you run shortcuts you trust. Up to 0.9.40, reading was
+  always allowed ([#85](https://github.com/kolbicz/WQFiles/issues/85)).
 - The actions follow the app's rules: deleted files go to Recently Deleted, a
   replaced file is kept in Backups, Copy and Save File give "Name 2" for a
   name that is taken, and Move, Rename and New Folder refuse it. Container
   roots and WQ Files' own backup storage can't be deleted, moved or renamed.
 - An action that had to wait more than 20 seconds because WQ Files was busy
   (a backup or restore) is not run; run the shortcut again.
+- **Restore App Backup** replaces the data of an app or App Group without
+  asking, so use it with care: the current data is backed up first and put back
+  if anything fails, as in the app. It takes a backup folder from **List App
+  Backups** or a Back Up action, and refuses a backup that is unverified or was
+  changed after it was made; restore those in WQ Files, which asks first.
 - Every action writes a line starting with `shortcut:` to the **Log**.
 
 ## Custom inspectors
 
 Small JavaScript programs that show a file's contents your way ([#45](https://github.com/kolbicz/WQFiles/issues/45)).
-WQ Files ships only the runtime; the inspectors are yours. Long-press a file →
-**Open As → Custom Inspector…**. When one inspector matches the file's
-extension it opens directly, otherwise you pick one.
+Long-press a matching file and choose **Custom Inspector…**. A single match opens directly. When several inspectors match, choose one from the list.
 
 **Installing:** open a `.zip` holding an inspector with WQ Files (share sheet,
 AirDrop or the Files app → Share → WQ Files): it is checked and installed,
@@ -504,9 +591,10 @@ of **Log** shows the group it got, or "No App Group" when it got none.
 - **AltStore, SideStore or [Impactor](https://github.com/claration/impactor)
   with your Apple ID** (free or paid): they create the App Group
   automatically. This is the easiest way. Impactor runs on macOS, Windows and
-  Linux; it's confirmed to work with a paid developer account. **Sideloadly
-  doesn't add the App Group**, so WQ Files signed with it reports "No App
-  Group".
+  Linux; it's confirmed to work with a paid developer account. **Sideloadly**
+  works with a paid developer account (tested). With a free Apple ID it may
+  not add the App Group; if the Log says "No App Group", use one of the tools
+  above.
 - **Feather, ESign and similar tools with a certificate (.p12) and a
   provisioning profile:** the profile has to contain an App Group. Wildcard
   profiles (App ID `*`), which most certificate sellers provide, can't contain
@@ -569,8 +657,11 @@ concurrent writes still require supported-device validation.
 
 ## Translations
 
-WQ Files is in English, German, Italian, Spanish, Portuguese (Brazil), Russian, Polish, Turkish, Thai,
-Vietnamese, Korean, Arabic, Japanese and Simplified Chinese. New languages and corrections are welcome as pull requests:
+WQ Files is in 44 languages: English, Arabic, Bengali, Bulgarian, Catalan, Croatian, Czech, Danish, Dutch,
+Estonian, Filipino, Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Italian,
+Japanese, Korean, Latvian, Lithuanian, Malay, Norwegian Bokmål, Persian, Polish, Portuguese (Brazil), Romanian,
+Russian, Serbian, Simplified Chinese, Slovak, Slovenian, Spanish, Swedish, Tamil, Thai, Turkish, Ukrainian, Urdu
+and Vietnamese. New languages and corrections are welcome as pull requests:
 
 - **Correct a translation:** edit the line in `<language>.lproj/Localizable.strings`
   (for example `it.lproj`). The English text on the left is the key; change

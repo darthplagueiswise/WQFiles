@@ -168,6 +168,22 @@ class UpdateSourceTests(unittest.TestCase):
             self.assertEqual(source.read_bytes(), original)
             self.assertEqual(list(root.glob(".source.json.*.tmp")), [])
 
+    def test_flush_failure_reports_the_real_error_and_cleans_up(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source.json"
+            ipa = root / "WQFiles.ipa"
+            write_source(source)
+            write_ipa(ipa)
+            original = source.read_bytes()
+            full = OSError(28, "No space left on device")
+            with mock.patch.object(UPDATE_SOURCE.os, "fsync", side_effect=full):
+                with self.assertRaises(OSError) as raised:
+                    UPDATE_SOURCE.update_catalog(source, "0.5", "5", ipa)
+            self.assertEqual(raised.exception.errno, 28)   # not EBADF from closing the descriptor twice
+            self.assertEqual(source.read_bytes(), original)
+            self.assertEqual(list(root.glob(".source.json.*.tmp")), [])
+
     def test_invalid_zip_member_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

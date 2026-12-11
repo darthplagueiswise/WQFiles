@@ -33,5 +33,9 @@ int main(void)
     WQCheck(WQHexSearchInputWithinLimit(limit), "maximum search input accepted");
     WQCheck(!WQHexSearchInputWithinLimit(over), "oversized search input rejected");
     WQCheck(WQHexSearchInputWithinLimit(@"hé"), "valid UTF-8 search input accepted");
+    const uint8_t bytes[] = {0, 0x20, 'h', 't', 't', 'p', 0xff, 0x7f};
+    NSData *data = [NSData dataWithBytes:bytes length:sizeof(bytes)];
+    WQCheck([WQHexRowString(data) isEqual:@"00 20 68 74 74 70 FF 7F"], "hex includes nonprintable bytes");
+    WQCheck([WQHexASCIIPreview(data) isEqual:@"· http··"], "ASCII preview keeps sequence and byte positions");
     return 0;
 }

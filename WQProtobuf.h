@@ -11,6 +11,14 @@
 
 @interface WQProtobuf : NSObject <WQFieldDocument>
 @property (nonatomic, readonly) NSArray<WQProtoField *> *fields;
+// Flat rows for recognized configuration and settings records.
+@property (nonatomic, readonly) NSArray<id<WQEditableField>> *configurationFields;
 + (instancetype)documentWithData:(NSData *)data;
+@property (nonatomic, readonly) BOOL recoveredPreview;
+// Automatic detection requires more than one isolated scalar wire field.
+- (BOOL)hasWireEvidenceForNamedFile:(BOOL)named;
++ (instancetype)productMapPreviewWithData:(NSData *)data;
+// Apply a Blackbox Protobuf typedef or a decoder output JSON containing "typedef".
+- (BOOL)applyTypeDefinitionsFromJSON:(NSData *)json;
 - (NSData *)encodedData;
 @end

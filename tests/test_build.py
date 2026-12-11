@@ -186,6 +186,8 @@ class StagedBuildTests(unittest.TestCase):
             project.mkdir()
             for name in ("build.sh", "Info.plist", "entitlements.plist", "WQShortcuts.swift"):
                 shutil.copy2(ROOT / name, project / name)
+            (project / "vendor" / "yyjson").mkdir(parents=True)
+            shutil.copy2(ROOT / "vendor" / "yyjson" / "LICENSE", project / "vendor" / "yyjson" / "LICENSE")
             (project / "icons").mkdir()
             for name in ("AppIcon1024.png", "AppIcon1024-dark.png", "AppIcon1024-tinted.png"):
                 (project / "icons" / name).write_bytes(b"fixture icon")
@@ -204,6 +206,8 @@ class StagedBuildTests(unittest.TestCase):
         project.mkdir()
         for name in ("build.sh", "Info.plist", "entitlements.plist", "WQShortcuts.swift"):
             shutil.copy2(ROOT / name, project / name)
+        (project / "vendor" / "yyjson").mkdir(parents=True)
+        shutil.copy2(ROOT / "vendor" / "yyjson" / "LICENSE", project / "vendor" / "yyjson" / "LICENSE")
         (project / "icons").mkdir()
         for name in ("AppIcon1024.png", "AppIcon1024-dark.png", "AppIcon1024-tinted.png"):
             (project / "icons" / name).write_bytes(b"fixture icon")
@@ -309,6 +313,7 @@ class StagedBuildTests(unittest.TestCase):
                 self.assertIn("Payload/WQFiles.app/WQFiles", archive.namelist())
                 self.assertIn("Payload/WQFiles.app/Info.plist", archive.namelist())
                 self.assertIn("Payload/WQFiles.app/Assets.car", archive.namelist())
+                self.assertIn("Payload/WQFiles.app/yyjson-LICENSE.txt", archive.namelist())
                 # Every version's notes ship in the app (Settings → Release Notes).
                 notes = sorted(path.name for path in ROOT.glob("RELEASE_NOTES_*.md"))
                 self.assertTrue(notes)

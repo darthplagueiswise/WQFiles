@@ -4,6 +4,7 @@
 //  GPL-3.0-or-later.
 //
 
+#import <CommonCrypto/CommonDigest.h>
 #import "WQLaunchServices.h"
 #import "WQCore.h"
 #include <sys/sysctl.h>
@@ -511,6 +512,28 @@ BOOL wq_ls_test_known_layouts_off;
 static BOOL wq_ls_auto_layout_compute(const uint8_t *b, size_t n, size_t heap, NSData *pathRefs,
                                       NSDictionary **containersOut, NSDictionary **displayOut, NSString **description);
 
+// The layout cache's key: a digest of the whole store, so a change anywhere
+// (not only in its first and last 64 KB) is a new store. Hashing takes
+// milliseconds against the seconds the layout takes.
+#ifndef WQ_LS_TESTING
+static
+#endif
+NSData *wq_ls_store_key(const uint8_t *b, size_t n, size_t heap)
+{
+    NSMutableData *key = [NSMutableData dataWithLength:CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256_CTX sha;
+    CC_SHA256_Init(&sha);
+    CC_SHA256_Update(&sha, &n, (CC_LONG)sizeof(n));
+    CC_SHA256_Update(&sha, &heap, (CC_LONG)sizeof(heap));
+    for (size_t at = 0; at < n; ) {
+        size_t part = MIN(n - at, (size_t)(1u << 30));
+        CC_SHA256_Update(&sha, b + at, (CC_LONG)part);
+        at += part;
+    }
+    CC_SHA256_Final(key.mutableBytes, &sha);
+    return key;
+}
+
 static BOOL wq_ls_auto_layout(const uint8_t *b, size_t n, size_t heap, NSData *pathRefs,
                               NSDictionary **containersOut, NSDictionary **displayOut, NSString **description)
 {
@@ -518,9 +541,7 @@ static BOOL wq_ls_auto_layout(const uint8_t *b, size_t n, size_t heap, NSData *p
     // (a few seconds on a phone) is done once per store contents.
     static NSData *cachedKey;
     static NSDictionary *cachedResult;
-    NSMutableData *key = [NSMutableData dataWithBytes:&n length:sizeof(n)];
-    [key appendBytes:b length:MIN(n, (size_t)65536)];
-    if (n > 65536) [key appendBytes:b + n - 65536 length:65536];
+    NSData *key = wq_ls_store_key(b, n, heap);
     @synchronized (wq_ls_layout_cache_lock()) {
         if ([cachedKey isEqualToData:key]) {
             if (![cachedResult[@"ok"] boolValue]) return NO;

@@ -1,9 +1,15 @@
 #import "WQFieldsController.h"
 #import "WQEditorFile.h"
 #import "WQProtobuf.h"
+#import "WQMessagePack.h"
+#import "WQBase64Document.h"
+#import "WQBinaryInspector.h"
+#import "WQRowCursor.h"
 #import "WQPlistEditorSupport.h"
+#import "WQPlistRows.h"
 #import "WQAccess.h"
 #import "WQUI.h"
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <fcntl.h>
 #import <unistd.h>
 
@@ -22,9 +28,8 @@
     self.navigationItem.prompt = self.field.kind;
     self.view.backgroundColor = UIColor.systemBackgroundColor;
     self.editor = [UITextView new];
-    self.editor.text = self.field.text;
-    self.editor.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
-    self.editor.adjustsFontForContentSizeCategory = YES;
+    self.editor.text = self.field.text ?: @"";
+    self.editor.font = WQEditorFont(UIFontWeightRegular, YES, NO);
     self.editor.autocorrectionType = UITextAutocorrectionTypeNo;
     self.editor.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.editor.smartQuotesType = UITextSmartQuotesTypeNo;
@@ -50,8 +55,9 @@
 - (void)close { [self dismissViewControllerAnimated:YES completion:nil]; }
 - (void)apply
 {
-    if (![self.editor.text isEqualToString:self.field.text]) {
-        if (![self.field setEditedText:self.editor.text]) {
+    NSString *value = self.editor.text ?: @"";
+    if (![value isEqualToString:self.field.text]) {
+        if (![self.field setEditedText:value]) {
             UIAlertController *a = wq_alert_controller(@"Not a valid value", WQVerbatim(self.field.kind), UIAlertControllerStyleAlert);
             [a addAction:wq_alert_action(@"OK", UIAlertActionStyleDefault, nil)];
             [self presentViewController:a animated:YES completion:nil];
@@ -63,27 +69,49 @@
 }
 @end
 
+@interface WQFieldsController () <UIDocumentPickerDelegate>
+@end
+
 @implementation WQFieldsController {
     id<WQFieldDocument> _document;
     NSString *_path;
-    BOOL _protobuf, _readOnly, _dirty, _saving;
+    WQStructuredFormat _format;
+    BOOL _readOnly, _dirty, _saving;
     NSDictionary *_version;
     BOOL (^_apply)(NSData *);
     UISearchBar *_search;
-    NSMutableSet *_expanded;
     NSMutableArray<id<WQEditableField>> *_rows;
     NSMutableArray<NSNumber *> *_levels;
-    UIBarButtonItem *_save;
+    UIBarButtonItem *_save, *_options;
     NSString *_status;
+    WQRowCursor *_cursor;
+    BOOL _more;
+    NSOperationQueue *_rowQueue;
+    NSUInteger _rowGeneration;
+    BOOL _refreshing, _selecting, _wireOnly;
+    WQProtobuf *_typeTarget;
 }
+
+- (void)dealloc { [_rowQueue cancelAllOperations]; }
 
 - (instancetype)initWithPath:(NSString *)path protobuf:(BOOL)protobuf readOnly:(BOOL)readOnly
 {
+    return [self initWithPath:path format:protobuf ? WQStructuredProtobuf : WQStructuredJSON readOnly:readOnly];
+}
+- (instancetype)initWithPath:(NSString *)path format:(WQStructuredFormat)format readOnly:(BOOL)readOnly
+{
     if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
-        _path = [path copy]; _protobuf = protobuf; _readOnly = readOnly;
+        _path = [path copy]; _format = format; _readOnly = readOnly || format == WQStructuredInspector;
         self.title = path.lastPathComponent;
     }
     return self;
+}
+
+- (void)useDetectedDocument:(id<WQFieldDocument>)document version:(NSDictionary *)version
+{
+    _document = document;
+    _version = [version copy];
+    if (self.protobufDocument.recoveredPreview) _readOnly = YES;
 }
 
 - (instancetype)initWithDocument:(id<WQFieldDocument>)document readOnly:(BOOL)readOnly apply:(BOOL (^)(NSData *))apply
@@ -99,22 +127,27 @@
     [super viewDidLoad];
     _rows = [NSMutableArray array];
     _levels = [NSMutableArray array];
-    _expanded = [NSMutableSet set];
+    _rowQueue = [NSOperationQueue new];
+    _rowQueue.maxConcurrentOperationCount = 1;
+    self.tableView.estimatedRowHeight = 40;
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     _search = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 48)];
     _search.placeholder = WQLocalized(@"Search");
-    _search.autocapitalizationType = UITextAutocapitalizationTypeNone;
-    _search.autocorrectionType = UITextAutocorrectionTypeNo;
+    WQEditorSearchInput(_search);
     [_search.searchTextField addTarget:self action:@selector(refresh) forControlEvents:UIControlEventEditingChanged];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     UIBarButtonItem *find = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch target:self action:@selector(find)];
     _save = [[UIBarButtonItem alloc] initWithTitle:WQLocalized(_apply ? @"Set" : @"Save") style:wq_primary_button_style() target:self action:@selector(save)];
     self.navigationItem.rightBarButtonItems = _readOnly ? @[find] : @[_save, find];
+    [self updateOptions];
     __weak typeof(self) weakSelf = self;
-    if (_apply) self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(close)];
+    if (_apply) self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancel)];
     else self.navigationItem.backAction = [UIAction actionWithHandler:^(UIAction *__unused a) {
         [weakSelf confirmLeaveThen:^{ [weakSelf.navigationController popViewControllerAnimated:YES]; }];
     }];
     if (!_document) [self loadDocument];
+    [self updateEmptyState];
     [self refresh];
 }
 
@@ -122,93 +155,360 @@
 {
     _status = WQLocalized(@"Loading…");
     NSString *path = _path;
-    BOOL protobuf = _protobuf;
+    WQStructuredFormat format = _format;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSDictionary *version = wq_file_version(path);
-        NSData *data = WQEditorReadFile(path, 4 * 1024 * 1024 + 1, NULL);
+        NSUInteger limit = (format == WQStructuredProtobuf || format == WQStructuredBase64) ? 4 * 1024 * 1024 : format == WQStructuredMessagePack ? 16 * 1024 * 1024 : format == WQStructuredInspector ? WQInspectorMaxBytes : WQJSONMaxBytes;
+        NSData *data = WQEditorReadFile(path, limit + 1, NULL);
         BOOL stable = version && [version isEqual:wq_file_version(path)];
         id<WQFieldDocument> doc = nil;
-        if (stable && data) doc = protobuf ? (id)[WQProtobuf documentWithData:data] : [WQJSONDocument documentWithData:data];
+        if (stable && data.length <= limit && data) {
+            if (format == WQStructuredProtobuf) doc = [WQProtobuf documentWithData:data] ?: [WQProtobuf productMapPreviewWithData:data];
+            else if (format == WQStructuredMessagePack) doc = [WQMessagePack documentWithData:data];
+            else if (format == WQStructuredBase64) doc = [WQBase64Document documentWithData:data];
+            else if (format == WQStructuredInspector) doc = [WQBinaryInspector documentWithData:data];
+            else doc = [WQJSONDocument documentWithData:data];
+        }
         dispatch_async(dispatch_get_main_queue(), ^{
             self->_document = doc;
             self->_version = version;
+            if (self.protobufDocument.recoveredPreview) self->_readOnly = YES;
+            [self updateOptions];
             if (!stable) self->_status = WQLocalized(@"The file changed while it was being read. Open it again.");
             else if (!data) self->_status = WQLocalized(@"Cannot open this file.");
-            else if (data.length > 4 * 1024 * 1024) self->_status = @"The structured editor supports documents up to 4 MiB.";
-            else self->_status = doc ? nil : (protobuf ? @"Invalid or unsupported Protobuf message." : @"Invalid or unsupported JSON document.");
+            else if (data.length > limit) self->_status = [NSString stringWithFormat:@"Document exceeds the %lu MiB editor limit.", (unsigned long)(limit / (1024 * 1024))];
+            else self->_status = doc ? nil : @"Invalid or unsupported structured document.";
             [self refresh];
         });
     });
 }
 
-- (void)close { [self dismissViewControllerAnimated:YES completion:nil]; }
+- (void)close { if (!_saving) [self dismissViewControllerAnimated:YES completion:nil]; }
+
+- (WQProtobuf *)protobufDocument
+{
+    return [_document isKindOfClass:WQProtobuf.class] ? (WQProtobuf *)_document : nil;
+}
+
+- (void)updateOptions
+{
+    WQProtobuf *protobuf = [self protobufDocument];
+    BOOL protobufEditor = !_wireOnly && !protobuf.recoveredPreview && (protobuf || (_path && _format == WQStructuredProtobuf));
+    __weak typeof(self) weak = self;
+    NSMutableArray *actions = [NSMutableArray array];
+    if (protobufEditor && protobuf.configurationFields) [actions addObject:[self showWireActionFor:protobuf]];
+    if (protobufEditor) [actions addObject:[self typeImportActionFor:nil]];
+    if (self.openAsText) [actions addObject:[UIAction actionWithTitle:@"JSON Text" image:[UIImage systemImageNamed:@"doc.plaintext"] identifier:nil handler:^(UIAction *__unused a) { [weak confirmLeaveThen:weak.openAsText]; }]];
+    [actions addObject:WQEditorFontMenu(^{ [weak.tableView reloadData]; })];
+    UIMenu *menu = [UIMenu menuWithChildren:actions];
+    if (_options) _options.menu = menu;
+    else {
+        _options = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"] menu:menu];
+        self.navigationItem.rightBarButtonItems = [self.navigationItem.rightBarButtonItems arrayByAddingObject:_options];
+    }
+}
+
+- (UIAction *)showWireActionFor:(WQProtobuf *)doc
+{
+    __weak typeof(self) weak = self;
+    return [UIAction actionWithTitle:@"Show Wire Fields" image:[UIImage systemImageNamed:@"list.bullet.indent"]
+                        identifier:nil handler:^(UIAction *__unused action) { [weak showWireFields:doc]; }];
+}
+
+- (void)showWireFields:(WQProtobuf *)doc
+{
+    if (_saving || _refreshing || _selecting || !doc) return;
+    _selecting = YES;
+    _save.enabled = NO;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        WQProtobuf *snapshot = [WQProtobuf documentWithData:doc.encodedData];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self->_selecting = NO;
+            self->_save.enabled = self->_dirty && !self->_readOnly && !self->_refreshing;
+            if (self.navigationController.topViewController != self) return;
+            if (!snapshot) {
+                wq_alert(self, @"Cannot open this file.", @"Could not build the Protobuf wire view.");
+                return;
+            }
+            WQFieldsController *reader = [[WQFieldsController alloc] initWithDocument:snapshot readOnly:YES apply:nil];
+            reader->_wireOnly = YES;
+            reader.title = @"Protobuf Wire Fields";
+            [self.navigationController pushViewController:reader animated:YES];
+        });
+    });
+}
+
+- (UIAction *)typeImportActionFor:(WQProtobuf *)target
+{
+    __weak typeof(self) weak = self;
+    return [UIAction actionWithTitle:@"Import Protobuf Type Definitions…" image:[UIImage systemImageNamed:@"doc.badge.plus"]
+        identifier:nil handler:^(UIAction *__unused action) {
+            WQFieldsController *owner = weak;
+            if (!owner) return;
+            WQProtobuf *doc = target;
+            if (!doc && [owner->_document isKindOfClass:WQProtobuf.class]) doc = (WQProtobuf *)owner->_document;
+            [owner importTypesInto:doc];
+        }];
+}
+
+- (void)importTypesInto:(WQProtobuf *)target
+{
+    if (!target || _saving || _refreshing || _selecting || _typeTarget) return;
+    _typeTarget = target;
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeJSON] asCopy:YES];
+    picker.delegate = self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)picker
+{
+    (void)picker;
+    _typeTarget = nil;
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)picker didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls
+{
+    (void)picker;
+    WQProtobuf *target = _typeTarget;
+    _typeTarget = nil;
+    NSURL *url = urls.firstObject;
+    if (!url || !target || _saving || _refreshing) return;
+    _saving = YES;
+    _save.enabled = NO;
+    _search.searchTextField.enabled = NO;
+    self.tableView.userInteractionEnabled = NO;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL scoped = [url startAccessingSecurityScopedResource];
+        NSData *json = WQEditorReadFile(url.path, 1024 * 1024 + 1, NULL);
+        if (scoped) [url stopAccessingSecurityScopedResource];
+        BOOL applied = [target applyTypeDefinitionsFromJSON:json];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self->_saving = NO;
+            self->_search.searchTextField.enabled = YES;
+            self.tableView.userInteractionEnabled = YES;
+            if (!applied) {
+                self->_status = @"The type definitions are invalid or incompatible with this message.";
+            } else {
+                self->_status = nil;
+                [self updateOptions];
+            }
+            [self refresh];
+        });
+    });
+}
+
+- (UIContextMenuConfiguration *)tableView:(UITableView *)tableView
+    contextMenuConfigurationForRowsAtIndexPaths:(NSArray<NSIndexPath *> *)paths point:(CGPoint)point
+{
+    (void)tableView;
+    (void)point;
+    if (_saving || _refreshing || paths.count != 1 || (NSUInteger)paths.firstObject.row >= _rows.count) return nil;
+    id<WQEditableField> field = _rows[(NSUInteger)paths.firstObject.row];
+    WQProtobuf *doc = [field respondsToSelector:@selector(protobufPayload)] ? field.protobufPayload : nil;
+    if (!doc) return nil;
+    UIAction *action = [self typeImportActionFor:doc];
+    NSArray *actions = doc.configurationFields ? @[[self showWireActionFor:doc], action] : @[action];
+    return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil
+        actionProvider:^UIMenu *(NSArray<UIMenuElement *> *__unused suggested) {
+            return [UIMenu menuWithChildren:actions];
+        }];
+}
+
+- (void)cancel
+{
+    __weak typeof(self) weak = self;
+    [self confirmLeaveThen:^{ [weak close]; }];
+}
 
 - (void)find
 {
+    if (_saving) return;
     self.tableView.tableHeaderView = _search;
     [self.tableView setContentOffset:CGPointMake(0, -self.tableView.adjustedContentInset.top) animated:NO];
     [_search becomeFirstResponder];
 }
 
-// Append a subtree speculatively; a search keeps its ancestors only when
-// their title/value or a descendant matches.
-- (BOOL)append:(id<WQEditableField>)field level:(NSUInteger)level query:(NSString *)q
-{
-    NSUInteger index = _rows.count;
-    [_rows addObject:field]; [_levels addObject:@(level)];
-    BOOL matches = WQPTextMatches(field.title, q) || WQPTextMatches(field.text, q);
-    if (q.length || [_expanded containsObject:field]) {
-        for (id child in field.children) {
-            if ([self append:child level:level + 1 query:q]) matches = YES;
-        }
-    }
-    if (q.length && !matches) { [_rows removeObjectAtIndex:index]; [_levels removeObjectAtIndex:index]; }
-    return matches;
-}
-
 - (void)refresh
 {
-    [_rows removeAllObjects]; [_levels removeAllObjects];
-    for (id field in _document.fields) [self append:field level:0 query:_search.text];
-    _save.enabled = _document && _dirty && !_saving && !_readOnly;
-    [self.tableView reloadData];
+    [_rowQueue cancelAllOperations];
+    ++_rowGeneration;
+    _cursor = [WQRowCursor new];
+    _cursor.query = [_search.text copy] ?: @"";
+    _cursor.stack = [NSMutableArray array];
+    _cursor.pageSize = MAX((NSUInteger)300, _rows.count);
+    // Build the first frame on the worker as document.fields may decode a root.
+    [self loadPage:YES];
+}
+- (void)loadPage:(BOOL)first
+{
+    NSUInteger generation = _rowGeneration;
+    _refreshing = YES;
+    _save.enabled = NO;
+    WQRowCursor *cursor = _cursor;
+    if (!first) cursor.pageSize = 300;
+    id<WQFieldDocument> doc = _document;
+    NSArray *flatProperties = _wireOnly ? nil : self.protobufDocument.configurationFields;
+    __weak typeof(self) weakSelf = self;
+    NSBlockOperation *op = [NSBlockOperation new];
+    __weak NSBlockOperation *weakOp = op;
+    [op addExecutionBlock:^{
+        NSBlockOperation *running = weakOp;
+        if (!running || running.cancelled) return;
+        if (first) {
+            WQWalkFrame *root = [WQWalkFrame new];
+            root.items = flatProperties ?: doc.fields;
+            [cursor.stack addObject:root];
+        }
+        NSMutableArray *rows = [NSMutableArray array], *levels = [NSMutableArray array];
+        [cursor readPage:rows levels:levels operation:running];
+        if (running.cancelled) return;
+        BOOL more = cursor.stack.count > 0;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            WQFieldsController *owner = weakSelf;
+            if (!owner || generation != owner->_rowGeneration) return;
+            if (first) { owner->_rows = rows; owner->_levels = levels; }
+            else { [owner->_rows addObjectsFromArray:rows]; [owner->_levels addObjectsFromArray:levels]; }
+            owner->_more = more;
+            owner->_refreshing = NO;
+            owner->_save.enabled = owner->_document && owner->_dirty && !owner->_saving && !owner->_readOnly;
+            [owner updateEmptyState];
+            [owner.tableView reloadData];
+        });
+    }];
+    [_rowQueue addOperation:op];
+}
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
+{
+    return (NSInteger)_rows.count + (_more ? 1 : 0);
+}
+- (void)updateEmptyState
+{
+    if (_rows.count || _more) { self.tableView.backgroundView = nil; return; }
+    UILabel *label = [UILabel new];
+    label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    label.textColor = UIColor.secondaryLabelColor;
+    label.textAlignment = NSTextAlignmentCenter;
+    label.numberOfLines = 0;
+    label.text = _status ?: (_search.text.length ? @"No matching fields" : @"No fields");
+    self.tableView.backgroundView = label;
 }
 
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return (NSInteger)_rows.count; }
-- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section { return _status; }
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
+{
+    (void)tableView;
+    (void)section;
+    return self.protobufDocument.recoveredPreview ? WQLocalized(@"read only") : nil;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
+{
+    (void)tableView;
+    (void)section;
+    return _rows.count ? _status : nil;
+}
+
+static BOOL WQFieldIsBoolean(id<WQEditableField> field)
+{
+    NSString *kind = field.kind;
+    return ([kind isEqual:@"Boolean"] || [kind isEqual:@"bool"]) &&
+        ([field.text isEqual:@"true"] || [field.text isEqual:@"false"]);
+}
+
+static NSString *WQFieldSummary(id<WQEditableField> field, NSArray *children, BOOL boolean, NSString *query)
+{
+    NSString *kind = boolean ? @"Boolean" : field.kind;
+    NSString *value;
+    if (children) {
+        NSString *countFormat = ([kind isEqual:@"Object"] || [kind isEqual:@"Dictionary"]) ? @"%lu keys" : @"%lu items";
+        if ([kind isEqual:@"Object"]) kind = @"Dictionary";
+        value = WQLocalizedFormat(countFormat, (unsigned long)children.count);
+    } else if (boolean) {
+        value = WQPTextMatches(field.text, query) && query.length ? field.text : nil;
+    } else {
+        NSString *text = field.text;
+        value = text.length ? WQEditorValuePreview(text, query) : WQLocalized(@"(empty)");
+    }
+    NSString *summary = boolean ? value : WQLocalizedFormat(@"%@ · %@", value, WQLocalized(kind));
+    NSString *context = [field respondsToSelector:@selector(rowContext)] ? [field rowContext] : nil;
+    if (query.length && [field respondsToSelector:@selector(searchContext)]) {
+        NSString *searchContext = [field searchContext];
+        if (WQPTextMatches(searchContext, query)) context = searchContext;
+    }
+    if (context.length) return summary.length ? [summary stringByAppendingFormat:@" · %@", context] : context;
+    return summary;
+}
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path
 {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"field"]
         ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"field"];
+    cell.accessoryView = nil;
+    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+    if ((NSUInteger)path.row >= _rows.count) {
+        UIListContentConfiguration *more = [UIListContentConfiguration cellConfiguration];
+        more.text = WQLocalized(@"Loading…");
+        cell.contentConfiguration = more; cell.indentationLevel = 0; cell.accessoryType = UITableViewCellAccessoryNone;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        return cell;
+    }
     id<WQEditableField> f = _rows[(NSUInteger)path.row];
-    UIListContentConfiguration *c = [UIListContentConfiguration subtitleCellConfiguration];
-    c.text = f.title;
-    c.secondaryText = f.children ? [NSString stringWithFormat:@"%@ · %lu", f.kind, (unsigned long)f.children.count]
-        : [NSString stringWithFormat:@"%@ · %@", f.kind, WQPBoundedStringPreview(f.text)];
-    c.secondaryTextProperties.numberOfLines = 3;
-    cell.contentConfiguration = c;
-    cell.indentationWidth = 12;
-    cell.indentationLevel = MIN(6, _levels[(NSUInteger)path.row].integerValue);
-    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    NSString *unopened = [f respondsToSelector:@selector(unopenedPreview)] ? [f unopenedPreview] : nil;
+    NSArray *children = unopened ? nil : f.children;
+    BOOL boolean = !unopened && !children && WQFieldIsBoolean(f);
+    NSString *query = _search.text;
+    NSString *summary = unopened ?: WQFieldSummary(f, children, boolean, query);
+    UIListContentConfiguration *content = WQPlistRowContent(f.title, summary, children != nil, query);
+    cell.contentConfiguration = content;
+    WQPlistRowIndent(cell, _levels[(NSUInteger)path.row].integerValue);
+    cell.accessoryType = UITableViewCellAccessoryNone;
+    if (children) cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    if (boolean) {
+        UISwitch *toggle = WQPlistRowToggle(f.title, [f.text isEqual:@"true"], !_readOnly && !_saving && !_refreshing);
+        __weak typeof(self) weak = self;
+        __weak UITableViewCell *weakCell = cell;
+        [toggle addAction:[UIAction actionWithHandler:^(UIAction *action) {
+            [weak changeBoolean:(UISwitch *)action.sender field:f cell:weakCell];
+        }] forControlEvents:UIControlEventValueChanged];
+        cell.accessoryView = toggle;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    }
     return cell;
+}
+
+- (void)changeBoolean:(UISwitch *)toggle field:(id<WQEditableField>)field cell:(UITableViewCell *)cell
+{
+    if (_readOnly || _saving || _refreshing || _selecting || ![field setEditedText:toggle.on ? @"true" : @"false"]) {
+        toggle.on = [field.text isEqual:@"true"];
+        return;
+    }
+    _dirty = YES;
+    _save.enabled = YES;
+    cell.contentConfiguration = WQPlistRowContent(field.title, WQFieldSummary(field, nil, YES, _search.text), NO, _search.text);
+    if (_search.text.length) [self refresh];
+}
+
+- (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)path
+{
+    if (_more && !_refreshing && !_saving && !_selecting && (NSUInteger)path.row >= _rows.count)
+        [self loadPage:NO];
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path
 {
     [tableView deselectRowAtIndexPath:path animated:YES];
-    if (_saving) return;
-    [_search resignFirstResponder];
+    if (_saving || _refreshing || _selecting) return;
+    if ((NSUInteger)path.row >= _rows.count) return;
     id<WQEditableField> field = _rows[(NSUInteger)path.row];
-    if (field.children) {
-        if ([_expanded containsObject:field]) [_expanded removeObject:field];
-        else [_expanded addObject:field];
-        if (_search.text.length) _search.text = @"";
-        [self refresh];
-        return;
-    }
+    if (field.children || WQFieldIsBoolean(field)) return;
+    [_search resignFirstResponder];
+    [self openField:field];
+}
+
+- (void)openField:(id<WQEditableField>)field
+{
     WQFieldValueController *editor = [WQFieldValueController new];
-    editor.field = field; editor.readOnly = _readOnly;
+    editor.field = field;
+    editor.readOnly = _readOnly;
     __weak typeof(self) weakSelf = self;
     editor.applied = ^{
         WQFieldsController *owner = weakSelf;
@@ -230,35 +530,67 @@
     [self presentViewController:a animated:YES completion:nil];
 }
 
+// A candidate must be readable by its own codec and round-trip byte for
+// byte before reaching the file mutation API. This checks the binary
+// representation, not application-specific semantic constraints.
+static BOOL WQValidateCandidate(id<WQFieldDocument> original, NSData *data)
+{
+    if (!data) return NO;
+    id<WQFieldDocument> parsed = nil;
+    if ([original isKindOfClass:WQJSONDocument.class]) parsed = [WQJSONDocument documentWithData:data];
+    else if ([original isKindOfClass:WQProtobuf.class]) {
+        WQProtobuf *source = (WQProtobuf *)original;
+        WQProtobuf *candidate = [WQProtobuf documentWithData:data];
+        if (source.configurationFields.count != candidate.configurationFields.count) return NO;
+        parsed = candidate;
+    }
+    else if ([original isKindOfClass:WQMessagePack.class]) parsed = [WQMessagePack documentWithData:data];
+    else if ([original isKindOfClass:WQBase64Document.class]) parsed = [WQBase64Document documentWithData:data];
+    return parsed && [parsed.encodedData isEqual:data];
+}
+
+- (void)performSave
+{
+    if (_saving || _refreshing || _selecting || !_dirty || _readOnly) return;
+    _saving = YES;
+    _save.enabled = NO;
+    _search.searchTextField.enabled = NO;
+    self.tableView.userInteractionEnabled = NO;
+    NSString *path = _path;
+    NSDictionary *version = _version;
+    id<WQFieldDocument> doc = _document;
+    BOOL embedded = _apply != nil;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSData *data = [doc encodedData];
+        BOOL valid = WQValidateCandidate(doc, data);
+        NSString *error = nil;
+        NSDictionary *saved = nil;
+        BOOL ok = valid;
+        if (valid && !embedded) {
+            int fd = open(path.fileSystemRepresentation, O_WRONLY | O_NOFOLLOW | O_NONBLOCK);
+            ok = fd >= 0 && wq_write_if_unchanged_get_version(path, data, version, &saved, &error);
+            if (fd >= 0) close(fd);
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self->_saving = NO;
+            self->_search.searchTextField.enabled = YES;
+            self.tableView.userInteractionEnabled = YES;
+            BOOL applied = embedded ? (valid && self->_apply(data)) : ok;
+            if (applied && embedded) { self->_dirty = NO; [self close]; return; }
+            if (applied) { self->_dirty = NO; self->_version = saved; }
+            self->_status = applied ? nil : !valid ? @"Cannot encode or validate candidate. Original preserved." : error ?: WQLocalized(@"Save failed");
+            [self refresh];
+        });
+    });
+}
+
 - (void)save
 {
-    if (_readOnly || _saving || !_dirty) return;
-    NSData *data = [_document encodedData];
-    if (!data || (_apply && !_apply(data))) {
-        _status = WQLocalized(@"Cannot encode"); [self refresh]; return;
-    }
-    if (_apply) { [self close]; return; }
+    if (_readOnly || _saving || _refreshing || _selecting || !_dirty) return;
+    if (_apply) { [self performSave]; return; }
     UIAlertController *a = wq_alert_controller(@"Save changes?", WQVerbatim(_path), UIAlertControllerStyleAlert);
     [a addAction:wq_alert_action(@"Cancel", UIAlertActionStyleCancel, nil)];
-    [a addAction:wq_alert_action(@"Save", UIAlertActionStyleDefault, ^(UIAlertAction *__unused action) {
-        self->_saving = YES;
-        [self refresh];
-        NSString *path = self->_path;
-        NSDictionary *version = self->_version;
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            NSString *error = nil;
-            NSDictionary *saved = nil;
-            int fd = open(path.fileSystemRepresentation, O_WRONLY | O_NOFOLLOW | O_NONBLOCK);
-            BOOL ok = fd >= 0 && wq_write_if_unchanged_get_version(path, data, version, &saved, &error);
-            if (fd >= 0) close(fd);
-            dispatch_async(dispatch_get_main_queue(), ^{
-                self->_saving = NO;
-                if (ok) { self->_dirty = NO; self->_version = saved; }
-                self->_status = ok ? nil : error ?: WQLocalized(@"Save failed");
-                [self refresh];
-            });
-        });
-    })];
+    [a addAction:wq_alert_action(@"Save", UIAlertActionStyleDefault, ^(UIAlertAction *__unused action) { [self performSave]; })];
     [self presentViewController:a animated:YES completion:nil];
 }
 @end

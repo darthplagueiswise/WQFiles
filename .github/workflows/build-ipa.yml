@@ -8,8 +8,10 @@ on:
   push:
     branches:
       - main
+      - structured-editor-audit
     paths:
       - '**.m'
+      - 'vendor/yyjson/**'
       - '**.h'
       - '**.swift'
       - '**.plist'
@@ -24,32 +26,38 @@ permissions:
   contents: write
 
 concurrency:
-  group: wqfiles-ipa-${{ github.ref }}
+  group: wqfiles-ipa-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   editor-checks:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/structured-editor-audit'
     permissions:
       contents: read
-    runs-on: macos-26
+    # Use the Intel host pool while still compiling for iOS arm64.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - name: Test editor codecs and UTF-8 byte ranges
         run: |
           bash tests/run_plist_tests.sh
           bash tests/run_hex_helpers_tests.sh
-          xcrun --sdk macosx clang -fobjc-arc -fmodules -I. -Wall -Wextra -Werror -framework Foundation WQProtobuf.m WQJSONDocument.m tests/WQStructuredEditorTests.m -o "$RUNNER_TEMP/editors"
+          xcrun --sdk macosx clang -fobjc-arc -fmodules -I. -Wall -Wextra -Werror -framework Foundation WQProtobuf.m WQMessagePack.m WQBase64Document.m WQEmbeddedPlist.m WQBinaryInspector.m WQRowCursor.m WQIndexedJSON.m WQJSONDocument.m vendor/yyjson/yyjson.c tests/WQStructuredEditorTests.m -o "$RUNNER_TEMP/editors"
           "$RUNNER_TEMP/editors"
           cc -std=c11 -Wall -Wextra -Werror tests/text_runs.c -o "$RUNNER_TEMP/text-runs"
           "$RUNNER_TEMP/text-runs"
+      - name: Compare Protobuf bytes with Blackbox Protobuf and Construct
+        run: |
+          python3 -m venv "$RUNNER_TEMP/wq-codec-oracle"
+          "$RUNNER_TEMP/wq-codec-oracle/bin/python" -m pip install bbpb==1.4.2 construct==2.10.70
+          "$RUNNER_TEMP/wq-codec-oracle/bin/python" tests/protobuf_oracle.py "$RUNNER_TEMP/protobuf-oracle.json"
+          "$RUNNER_TEMP/editors" "$RUNNER_TEMP/protobuf-oracle.json"
       - name: Check editor integration for iOS
         run: |
-          xcrun --sdk iphoneos clang -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" -arch arm64 -miphoneos-version-min=26.0 -fobjc-arc -fmodules -Wall -Wextra -Werror -fsyntax-only main.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQFieldsController.m WQProtobuf.m WQJSONDocument.m
+          xcrun --sdk iphoneos clang -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" -arch arm64 -miphoneos-version-min=26.0 -fobjc-arc -fmodules -Wall -Wextra -Werror -fsyntax-only main.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQFieldsController.m WQProtobuf.m WQMessagePack.m WQBase64Document.m WQEmbeddedPlist.m WQBinaryInspector.m WQRowCursor.m WQIndexedJSON.m WQJSONDocument.m vendor/yyjson/yyjson.c
   build:
-    if: github.event_name != 'pull_request'
     name: Build and test on macOS
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 60
 
     steps:
@@ -77,6 +85,7 @@ jobs:
           retention-days: 14
 
       - name: Find or create a GitHub release and upload IPA
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

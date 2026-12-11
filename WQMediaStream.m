@@ -160,6 +160,7 @@ static char kWQMediaStreamKey;
 
 @implementation WQMediaFileReader {
     int _fd;
+    BOOL _ownsDescriptor;   // NO until init took one: a failed init must not close fd 0
     struct stat _origin;
 }
 
@@ -176,6 +177,7 @@ static BOOL WQMediaSameGeneration(const struct stat *a, const struct stat *b)
     if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) { close(fd); return nil; }
     if ((self = [super init])) {
         _fd = fd;
+        _ownsDescriptor = YES;
         _origin = st;
         _size = (unsigned long long)st.st_size;
     } else {
@@ -186,7 +188,9 @@ static BOOL WQMediaSameGeneration(const struct stat *a, const struct stat *b)
 
 - (void)dealloc
 {
-    if (_fd >= 0) close(_fd);
+    // An init that returned nil before [super init] still gets here, with
+    // _fd zeroed: closing it would close descriptor 0 under its owner.
+    if (_ownsDescriptor && _fd >= 0) close(_fd);
 }
 
 - (NSData *)readOffset:(unsigned long long)offset length:(NSUInteger)length error:(NSString **)error

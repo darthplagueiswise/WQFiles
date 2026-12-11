@@ -54,6 +54,53 @@ int main(void)
             } @finally {
                 chmod(secret.fileSystemRepresentation, 0700);
             }
+            // Both directory readers (the bulk call, and readdir for a volume
+            // without it) give the same answers, also for a folder too large
+            // for one bulk call and for names that need more than ASCII.
+            NSString *many = [base stringByAppendingPathComponent:@"many"];
+            mkdirs([many stringByAppendingPathComponent:@"sub/deeper"]);
+            unsigned long long expected = 0;
+            for (int i = 0; i < 4000; i++) {
+                NSString *name = [NSString stringWithFormat:@"file-with-a-fairly-long-name-to-fill-the-buffer-%04d-äöü-文件.dat", i];
+                NSString *text = [@"" stringByPaddingToLength:(NSUInteger)(i % 7) withString:@"x" startingAtIndex:0];
+                check([bytes(text) writeToFile:[many stringByAppendingPathComponent:name] atomically:NO], @"write one of many files");
+                expected += (unsigned long long)(i % 7);
+            }
+            put([many stringByAppendingPathComponent:@"sub/deeper/last"], @"123");
+            expected += 3;
+            check(symlink("sub", [many stringByAppendingPathComponent:@"link-to-folder"].fileSystemRepresentation) == 0, @"create folder link");
+            check(mkfifo([many stringByAppendingPathComponent:@"pipe"].fileSystemRepresentation, 0600) == 0, @"create pipe");
+            // Readers 2 and 3: the bulk call fails, for the whole folder after
+            // its first batch or for single entries (0.9.40 showed "size
+            // unavailable" for Alipay); the stat fallback gives the same totals.
+            for (int reader = 0; reader < 4; reader++) {
+                wq_test_measure_without_bulk = reader == 1;
+                wq_test_measure_bulk_failure = reader >= 2 ? reader - 1 : 0;
+                NSString *which = @[@"bulk reader", @"readdir reader", @"bulk call failing halfway", @"bulk entries failing"][reader];
+                size = 0;
+                check(wq_measure_tree(many, nil, &size) == WQMeasureResultKnown && size == expected,
+                      [which stringByAppendingString:@": 4000 files, a subfolder, a folder link and a pipe"]);
+                size = 0;
+                check(wq_measure_tree(base, nil, &size) == WQMeasureResultKnown && size == expected + 22,
+                      [which stringByAppendingString:@": the whole tree"]);
+                unsigned long long resumable = 0;
+                check(wq_measure_tree_resumable(many, @"measure-test", NSUUID.UUID.UUIDString, nil, &resumable,
+                                                ^(void (^work)(void)) { work(); }) == WQMeasureResultKnown && resumable == expected,
+                      [which stringByAppendingString:@": the resumable measurement agrees"]);
+                check(chmod(secret.fileSystemRepresentation, 0000) == 0, @"make subtree unreadable again");
+                size = 0;
+                WQMeasureResult limitedResult = wq_measure_tree(base, nil, &size);
+                chmod(secret.fileSystemRepresentation, 0700);
+                check(limitedResult == WQMeasureResultLimited && size == expected + 12,
+                      [which stringByAppendingString:@": an unreadable subfolder limits the result and the rest is counted"]);
+            }
+            wq_test_measure_without_bulk = NO;
+            wq_test_measure_bulk_failure = 0;
+            // A folder link is never measured as a folder, also as the root.
+            check(wq_measure_tree([many stringByAppendingPathComponent:@"link-to-folder"], nil, &size) == WQMeasureResultLimited,
+                  @"a link as the root is not followed");
+            check(wq_measure_tree([base stringByAppendingPathComponent:@"one"], nil, &size) == WQMeasureResultLimited,
+                  @"a file as the root is not a tree");
         } @finally {
             [fm removeItemAtPath:base error:nil];
         }

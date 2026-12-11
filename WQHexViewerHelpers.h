@@ -17,6 +17,26 @@
 // can be materialized. This is a UTF-8 input limit, not a UI character limit.
 static const NSUInteger WQHexSearchMaximumInputBytes = 1024UL * 1024UL;
 
+static inline NSString *WQHexRowString(NSData *data)
+{
+    const uint8_t *bytes = data.bytes;
+    NSMutableString *text = [NSMutableString stringWithCapacity:data.length * 3];
+    for (NSUInteger i = 0; i < data.length; i++)
+        [text appendFormat:i ? @" %02X" : @"%02X", (unsigned int)bytes[i]];
+    return text;
+}
+
+static inline NSString *WQHexASCIIPreview(NSData *data)
+{
+    const uint8_t *bytes = data.bytes;
+    NSMutableString *text = [NSMutableString stringWithCapacity:data.length];
+    for (NSUInteger i = 0; i < data.length; i++) {
+        unichar c = bytes[i] >= 32 && bytes[i] <= 126 ? bytes[i] : 0x00b7;
+        [text appendFormat:@"%C", c];
+    }
+    return text;
+}
+
 static inline BOOL WQHexSearchInputWithinLimit(NSString *text)
 {
     return text && [text lengthOfBytesUsingEncoding:NSUTF8StringEncoding] <= WQHexSearchMaximumInputBytes;

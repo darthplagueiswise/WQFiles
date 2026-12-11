@@ -1,3 +1,4 @@
+#import "WQTextSupport.h"
 //
 //  WQPlistEditorSupport.h
 //  WQ Files
@@ -79,6 +80,20 @@ static inline BOOL WQPlistIsKeyedArchiveUID(id value)
 }
 
 // Immutable, serializable copy of the editor's mutable document. Keyed-archive
+// A UID is an opaque Foundation value; only parse the explicit value
+// label, and leave the reference unresolved on unfamiliar representations.
+static inline NSNumber *_Nullable WQPlistArchiveUIDIndex(id value)
+{
+    if (!WQPlistIsKeyedArchiveUID(value)) return nil;
+    NSString *s = [value description];
+    NSRange marker = [s rangeOfString:@"value ="];
+    if (marker.location == NSNotFound) return nil;
+    NSScanner *scanner = [NSScanner scannerWithString:[s substringFromIndex:NSMaxRange(marker)]];
+    unsigned long long index = 0;
+    if (![scanner scanUnsignedLongLong:&index] || index > NSUIntegerMax) return nil;
+    return @(index);
+}
+
 // UID leaves are immutable and are passed through unchanged; unsupported
 // objects fail the copy instead of reaching NSPropertyListSerialization.
 static inline id _Nullable WQPlistImmutableCopy(id value, NSString *_Nullable *_Nullable errorOut)
@@ -235,7 +250,7 @@ static inline NSString *_Nullable WQPReadableUTF8(NSData *data)
 
 // Strict canonical Base64 (standard or URL-safe, padded or unpadded).
 // Ignore ASCII wrapping whitespace only; never ignore arbitrary garbage.
-static inline NSData *_Nullable WQPDecodeBase64(NSString *input, BOOL *urlSafe, BOOL *unpadded)
+static inline NSData *_Nullable WQPDecodeBase64(NSString *input, BOOL *_Nullable urlSafe, BOOL *_Nullable unpadded)
 {
     if (input.length > WQPMaxDecodedPayloadBytes * 2) return nil;
     NSString *compact = [[input componentsSeparatedByCharactersInSet:
@@ -343,6 +358,37 @@ static inline NSString *WQPDisplayPayload(NSDictionary *payload)
     return out;
 }
 
+static inline NSString *WQPEncodeBase64Layer(NSData *bytes, NSDictionary *layer)
+{
+    NSString *encoded = [bytes base64EncodedStringWithOptions:0];
+    if ([layer[@"url"] boolValue])
+        encoded = [[encoded stringByReplacingOccurrencesOfString:@"+" withString:@"-"]
+                            stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
+    if ([layer[@"unpadded"] boolValue])
+        encoded = [encoded stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"="]];
+    // Keep separators from a line-wrapped Base64 string at their original columns.
+    NSString *old = layer[@"original"];
+    NSCharacterSet *spaces = [NSCharacterSet characterSetWithCharactersInString:@" \t\r\n"];
+    NSMutableString *wrapped = [NSMutableString string];
+    NSUInteger i = 0, j = 0;
+    while (i < old.length) {
+        NSRange gap = [old rangeOfCharacterFromSet:spaces options:0 range:NSMakeRange(i, old.length - i)];
+        if (gap.location == NSNotFound) break;
+        NSUInteger n = MIN(gap.location - i, encoded.length - j);
+        [wrapped appendString:[encoded substringWithRange:NSMakeRange(j, n)]];
+        j += n;
+        i = gap.location;
+        while (i < old.length && [spaces characterIsMember:[old characterAtIndex:i]]) i++;
+        if (i == old.length) {
+            [wrapped appendString:[encoded substringFromIndex:j]];
+            j = encoded.length;
+        }
+        [wrapped appendString:[old substringWithRange:NSMakeRange(gap.location, i - gap.location)]];
+    }
+    [wrapped appendString:[encoded substringFromIndex:j]];
+    return wrapped;
+}
+
 // Encode on every valid edit. A no-op returns the original bytes/string exactly.
 static inline id _Nullable WQPEncodePayload(NSDictionary *payload, id original,
                                             NSString *initialText, NSString *text)
@@ -354,33 +400,7 @@ static inline id _Nullable WQPEncodePayload(NSDictionary *payload, id original,
     if ([payload[@"json"] boolValue] && !WQPIsJSONPayload(bytes)) return nil;
     NSString *result = text;
     for (NSDictionary *layer in [payload[@"layers"] reverseObjectEnumerator]) {
-        NSString *encoded = [bytes base64EncodedStringWithOptions:0];
-        if ([layer[@"url"] boolValue])
-            encoded = [[encoded stringByReplacingOccurrencesOfString:@"+" withString:@"-"]
-                                stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
-        if ([layer[@"unpadded"] boolValue])
-            encoded = [encoded stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"="]];
-        // Keep separators from a line-wrapped Base64 string at their original columns.
-        NSString *old = layer[@"original"];
-        NSCharacterSet *spaces = [NSCharacterSet characterSetWithCharactersInString:@" \t\r\n"];
-        NSMutableString *wrapped = [NSMutableString string];
-        NSUInteger i = 0, j = 0;
-        while (i < old.length) {
-            NSRange gap = [old rangeOfCharacterFromSet:spaces options:0 range:NSMakeRange(i, old.length - i)];
-            if (gap.location == NSNotFound) break;
-            NSUInteger n = MIN(gap.location - i, encoded.length - j);
-            [wrapped appendString:[encoded substringWithRange:NSMakeRange(j, n)]];
-            j += n;
-            i = gap.location;
-            while (i < old.length && [spaces characterIsMember:[old characterAtIndex:i]]) i++;
-            if (i == old.length) {
-                [wrapped appendString:[encoded substringFromIndex:j]];
-                j = encoded.length;
-            }
-            [wrapped appendString:[old substringWithRange:NSMakeRange(gap.location, i - gap.location)]];
-        }
-        [wrapped appendString:[encoded substringFromIndex:j]];
-        result = wrapped;
+        result = WQPEncodeBase64Layer(bytes, layer);
         bytes = [result dataUsingEncoding:NSUTF8StringEncoding];
         if (bytes.length > WQPMaxDecodedPayloadBytes * 2) return nil;
     }
@@ -391,8 +411,7 @@ static inline id _Nullable WQPEncodePayload(NSDictionary *payload, id original,
 // keys, scalar values and descendants. Never mutate the model while searching.
 static inline BOOL WQPTextMatches(NSString *text, NSString *query)
 {
-    return query.length == 0 || (text && [text rangeOfString:query
-        options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound);
+    return !query.length || WQEditorMatchRange(text, query, NSMakeRange(0, text.length)).location != NSNotFound;
 }
 
 static inline BOOL WQPValueMatchesSearch(id value, NSString *query)

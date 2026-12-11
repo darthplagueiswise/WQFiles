@@ -141,12 +141,13 @@ def _write_source_atomically(source_path: os.PathLike[str] | str, source: Dict[s
     try:
         if old_mode is not None:
             os.chmod(temporary, old_mode)
-        with os.fdopen(fd, "w", encoding="utf-8") as source_file:
+        source_file = os.fdopen(fd, "w", encoding="utf-8")
+        fd = -1  # the file object owns the descriptor now and closes it
+        with source_file:
             json.dump(source, source_file, indent=2, ensure_ascii=False)
             source_file.write("\n")
             source_file.flush()
             os.fsync(source_file.fileno())
-        fd = -1
 
         # Opening the directory before replacement makes the replacement and
         # directory durability step part of one controlled operation.

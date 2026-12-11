@@ -230,6 +230,155 @@ static void TestTreeShapeDifferences(void)
     }
 }
 
+// Two identity maps of one tree show what was written in between.
+static void TestTreeIdentityChanges(void)
+{
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *base = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                      [@"WQAppsIdentity-" stringByAppendingString:NSUUID.UUID.UUIDString]];
+    @try {
+        WQCheck([fm createDirectoryAtPath:[base stringByAppendingPathComponent:@"Caches"] withIntermediateDirectories:YES attributes:nil error:nil]);
+        NSData *data = [@"abc" dataUsingEncoding:NSUTF8StringEncoding];
+        WQCheck([data writeToFile:[base stringByAppendingPathComponent:@"keep"] atomically:NO]);
+        WQCheck([data writeToFile:[base stringByAppendingPathComponent:@"Caches/old"] atomically:NO]);
+        NSDictionary *before = WQAppsSupportTreeIdentityItems(base);
+        NSUInteger total = 99;
+        WQCheck(WQAppsSupportItemDifferences(before, WQAppsSupportTreeIdentityItems(base), @"removed", @"added", 10, &total).count == 0 && total == 0);
+        WQCheck([fm removeItemAtPath:[base stringByAppendingPathComponent:@"Caches/old"] error:nil]);
+        WQCheck([data writeToFile:[base stringByAppendingPathComponent:@"Caches/new"] atomically:NO]);
+        NSArray *lines = WQAppsSupportItemDifferences(before, WQAppsSupportTreeIdentityItems(base), @"removed", @"added", 10, &total);
+        // Caches itself changed (its entries), one file went, one came; "keep" didn't.
+        WQCheck(total == 3 && lines.count == 3);
+        WQCheck([lines[0] hasPrefix:@"Caches: folder "]);
+        WQCheck([lines[1] hasPrefix:@"Caches/new: added (file 3 bytes"]);
+        WQCheck([lines[2] hasPrefix:@"Caches/old: removed (file 3 bytes"]);
+    } @finally {
+        [fm removeItemAtPath:base error:nil];
+    }
+}
+
+// Comparing a backup's recorded listing with the live data.
+static void TestCompareListingWithTree(void)
+{
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *base = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                      [@"WQCompare-" stringByAppendingString:NSUUID.UUID.UUIDString]];
+    NSString *root = [base stringByAppendingPathComponent:@"Library"];
+    void (^write)(NSString *, NSString *) = ^(NSString *relative, NSString *text) {
+        NSString *path = [root stringByAppendingPathComponent:relative];
+        [fm createDirectoryAtPath:path.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+        [[text dataUsingEncoding:NSUTF8StringEncoding] writeToFile:path atomically:NO];
+    };
+    write(@"Preferences/app.plist", @"one");
+    write(@"Preferences/same-size.plist", @"aaaa");
+    write(@"Caches/gone.db", @"database");
+    write(@"keep.txt", @"keep");
+    [fm createDirectoryAtPath:[root stringByAppendingPathComponent:@"Empty"] withIntermediateDirectories:YES attributes:nil error:nil];
+    symlink("keep.txt", [root stringByAppendingPathComponent:@"link"].fileSystemRepresentation);
+    symlink("keep.txt", [root stringByAppendingPathComponent:@"relink"].fileSystemRepresentation);
+
+    // The listing as a backup records it.
+    NSMutableDictionary<NSString *, NSString *> *recorded = [NSMutableDictionary new];
+    BOOL exists = NO;
+    NSString *error = nil;
+    WQCheck(WQAppsSupportTreeContentSignatureListing(root, &exists, recorded, &error) != nil && exists);
+    // The per-item entry is the same one, item for item: the comparison
+    // depends on the two never drifting apart.
+    for (NSString *relative in recorded) {
+        struct stat st;
+        WQCheck(lstat([root stringByAppendingPathComponent:relative].fileSystemRepresentation, &st) == 0);
+        WQCheck([WQAppsSupportItemListingEntry(root, relative, &st) isEqualToString:recorded[relative]]);
+    }
+    NSDictionary *same = WQAppsSupportCompareListingWithTree(recorded, root, nil, nil);
+    WQCheck(same && [same[@"changed"] count] == 0 && [same[@"new"] count] == 0 &&
+            [same[@"deleted"] count] == 0 && [same[@"unreadable"] count] == 0);
+
+    // The app goes on living.
+    write(@"Preferences/app.plist", @"one and more");               // other size
+    write(@"Preferences/same-size.plist", @"bbbb");                 // same size, other bytes
+    [fm removeItemAtPath:[root stringByAppendingPathComponent:@"Caches"] error:nil];   // a folder and its file
+    write(@"Documents/new.txt", @"new");                            // a new folder and file
+    unlink([root stringByAppendingPathComponent:@"relink"].fileSystemRepresentation);
+    symlink("Empty", [root stringByAppendingPathComponent:@"relink"].fileSystemRepresentation);   // same length, other target
+    [fm removeItemAtPath:[root stringByAppendingPathComponent:@"Empty"] error:nil];
+    write(@"Empty", @"now a file");                                 // a folder became a file
+    mkfifo([root stringByAppendingPathComponent:@"pipe"].fileSystemRepresentation, 0600);         // never in a backup
+    write(@"secret.bin", @"keep");
+    NSMutableDictionary *withSecret = [recorded mutableCopy];
+    struct stat secret;
+    lstat([root stringByAppendingPathComponent:@"secret.bin"].fileSystemRepresentation, &secret);
+    withSecret[@"secret.bin"] = WQAppsSupportItemListingEntry(root, @"secret.bin", &secret);
+    chmod([root stringByAppendingPathComponent:@"secret.bin"].fileSystemRepresentation, 0000);
+
+    __block NSUInteger lastDone = 0, lastTotal = 0;
+    NSDictionary *diff = WQAppsSupportCompareListingWithTree(withSecret, root, nil, ^(NSUInteger done, NSUInteger total) {
+        lastDone = done; lastTotal = total;
+    });
+    WQCheck([diff[@"changed"] isEqualToArray:(@[@"Empty", @"Preferences/app.plist", @"Preferences/same-size.plist", @"relink"])]);
+    WQCheck([diff[@"new"] isEqualToArray:(@[@"Documents", @"Documents/new.txt"])]);
+    WQCheck([diff[@"deleted"] isEqualToArray:(@[@"Caches", @"Caches/gone.db"])]);
+    // An unreadable file of the same size is unknown, not "changed" (root reads it anyway).
+    if (geteuid() != 0) WQCheck([diff[@"unreadable"] isEqualToArray:(@[@"secret.bin"])]);
+    WQCheck(lastTotal > 0 && lastDone == lastTotal);
+
+    WQCheck(WQAppsSupportCompareListingWithTree(recorded, root, ^BOOL { return YES; }, nil) == nil);            // cancelled
+    WQCheck(WQAppsSupportCompareListingWithTree(recorded, [base stringByAppendingPathComponent:@"none"], nil, nil) == nil);
+    chmod([root stringByAppendingPathComponent:@"secret.bin"].fileSystemRepresentation, 0600);
+    [fm removeItemAtPath:base error:nil];
+}
+
+// An App Group backup shared from WQ Files, as Import as Backup finds it.
+static void TestGroupImportRoot(void)
+{
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *base = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                      [@"WQGroupImportRoot-" stringByAppendingString:NSUUID.UUID.UUIDString]];
+    void (^mk)(NSString *) = ^(NSString *rel) {
+        [fm createDirectoryAtPath:[base stringByAppendingPathComponent:rel] withIntermediateDirectories:YES attributes:nil error:nil];
+    };
+    void (^checklist)(NSString *, NSString *) = ^(NSString *rel, NSString *groupID) {
+        [@{@"BundleID": groupID, @"Kind": @"AppGroup"} writeToFile:[[base stringByAppendingPathComponent:rel]
+                                                                   stringByAppendingPathComponent:@".wqbackup.plist"] atomically:YES];
+    };
+    NSString *error = nil;
+    // The backup folder itself.
+    mk(@"direct/Group/Library");
+    checklist(@"direct", @"group.com.example.app");
+    NSString *direct = [base stringByAppendingPathComponent:@"direct"];
+    WQCheck([WQAppsSupportGroupImportRoot(direct, &error) isEqualToString:direct]);
+    WQCheck([WQAppsSupportImportDeclaredBundle(direct) isEqualToString:@"group.com.example.app"]);
+    // Wrapped in the folder a shared ZIP unpacks to.
+    mk(@"zip/group.com.example.app 2026-12-04/Group");
+    mk(@"zip/__MACOSX/x/Group");
+    checklist(@"zip/group.com.example.app 2026-12-04", @"group.com.example.app");
+    WQCheck([WQAppsSupportGroupImportRoot([base stringByAppendingPathComponent:@"zip"], &error)
+             isEqualToString:[base stringByAppendingPathComponent:@"zip/group.com.example.app 2026-12-04"]]);
+    // A folder named Group without a checklist is someone's own folder; an
+    // app backup is not a group backup.
+    mk(@"plain/Group/files");
+    error = nil;
+    WQCheck(WQAppsSupportGroupImportRoot([base stringByAppendingPathComponent:@"plain"], &error) == nil && error.length);
+    mk(@"app/Documents"); mk(@"app/Library");
+    checklist(@"app", @"com.example.app");
+    error = nil;
+    WQCheck(WQAppsSupportGroupImportRoot([base stringByAppendingPathComponent:@"app"], &error) == nil && error.length);
+    // And the other way round: the group's own Library is not an app's.
+    error = nil;
+    WQCheck(WQAppsSupportImportRoot(direct, &error) == nil && [error containsString:@"App Group"]);
+    error = nil;
+    WQCheck(WQAppsSupportImportRoot([base stringByAppendingPathComponent:@"zip"], &error) == nil && [error containsString:@"App Group"]);
+    // Two backups side by side: the caller has to pick one.
+    mk(@"two/a/Group"); mk(@"two/b/Group");
+    checklist(@"two/a", @"group.com.example.app"); checklist(@"two/b", @"group.com.example.other");
+    error = nil;
+    WQCheck(WQAppsSupportGroupImportRoot([base stringByAppendingPathComponent:@"two"], &error) == nil);
+    WQCheck([error containsString:@"a, b"]);
+    // A checklist that is a folder, or a Group that is a file, is not a backup.
+    mk(@"odd/.wqbackup.plist"); mk(@"odd/Group");
+    WQCheck(WQAppsSupportGroupImportRoot([base stringByAppendingPathComponent:@"odd"], NULL) == nil);
+    [fm removeItemAtPath:base error:nil];
+}
+
 static void TestImportRoot(void)
 {
     NSFileManager *fm = NSFileManager.defaultManager;
@@ -478,8 +627,11 @@ int main(void)
         TestJournalStates();
         TestTreeSignatures();
         TestTreeShapeDifferences();
+        TestTreeIdentityChanges();
         TestContentListing();
         TestImportRoot();
+        TestGroupImportRoot();
+        TestCompareListingWithTree();
         TestAppGroups();
         if (failures) {
             fprintf(stderr, "%d Apps regression check(s) failed\n", failures);

@@ -43,6 +43,312 @@
 @implementation WQAppItem
 @end
 
+#pragma mark - Choose Icon
+
+// Long-press an app → Choose Icon…: search the App Store by name and pick the
+// app whose icon a sideloaded copy (re-signed under another bundle id) shows.
+@interface WQIconPickerViewController : UITableViewController <UISearchBarDelegate>
+- (instancetype)initWithBundleID:(NSString *)bundleID name:(NSString *)name;
+@end
+
+@implementation WQIconPickerViewController {
+    NSString *_bundleID;
+    NSString *_term;
+    NSArray<NSDictionary *> *_results;
+    NSString *_status;   // shown instead of results: searching, nothing found, offline
+    NSUInteger _generation;
+    NSCache<NSURL *, UIImage *> *_thumbs;
+    NSMutableSet<NSURL *> *_loading;
+    UISearchBar *_searchBar;
+    BOOL _picking, _saving, _closed;
+}
+
+- (instancetype)initWithBundleID:(NSString *)bundleID name:(NSString *)name
+{
+    if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
+        _bundleID = [bundleID copy];
+        // A name that is the bundle id itself says little: search its last part.
+        _term = [name isEqualToString:bundleID] ? [bundleID componentsSeparatedByString:@"."].lastObject : [name copy];
+        _thumbs = [NSCache new];
+        _loading = [NSMutableSet new];
+        self.title = WQLocalized(@"Choose Icon");
+    }
+    return self;
+}
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    // The app's own word, not UIKit's system item (that follows the system language).
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:WQLocalized(@"Cancel") style:UIBarButtonItemStylePlain
+                                                                            target:self action:@selector(cancel)];
+    if (wq_has_chosen_icon(_bundleID))
+        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:WQLocalized(@"Reset Icon") style:UIBarButtonItemStylePlain
+                                                                                 target:self action:@selector(resetIcon)];
+    _searchBar = [UISearchBar new];
+    _searchBar.placeholder = WQLocalized(@"Search the App Store");
+    _searchBar.text = _term;
+    _searchBar.delegate = self;
+    _searchBar.returnKeyType = UIReturnKeySearch;
+    [_searchBar sizeToFit];
+    self.tableView.tableHeaderView = _searchBar;
+    self.tableView.rowHeight = 64;
+    // Nothing is sent before Search is tapped: the footer saying the search
+    // text goes to Apple is on screen first.
+}
+
+- (void)viewDidAppear:(BOOL)animated
+{
+    [super viewDidAppear:animated];
+    if (!_results.count && !_status) [_searchBar becomeFirstResponder];
+}
+
+// Closing drops a download still on its way: it must not pick an icon after
+// Cancel or Reset.
+- (void)close
+{
+    _closed = YES;
+    _generation++;
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)cancel { [self close]; }
+
+- (void)resetIcon { [self apply:nil]; }
+
+// Saves the choice (nil: back to the usual icon) and closes once it is on
+// disk; a failure is shown and the sheet stays.
+- (void)apply:(UIImage *)image
+{
+    if (_closed || _saving) return;
+    _saving = YES;
+    _picking = NO;
+    self.navigationItem.leftBarButtonItem.enabled = NO;
+    self.navigationItem.rightBarButtonItem.enabled = NO;
+    __weak typeof(self) weakSelf = self;
+    wq_set_chosen_icon(_bundleID, image, ^(BOOL saved) {
+        typeof(self) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        strongSelf->_saving = NO;
+        strongSelf.navigationItem.leftBarButtonItem.enabled = YES;
+        strongSelf.navigationItem.rightBarButtonItem.enabled = YES;
+        if (saved) [strongSelf close];
+        else wq_alert(strongSelf, WQLocalized(@"Save failed"), nil);
+    });
+}
+
+- (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar
+{
+    [searchBar resignFirstResponder];
+    [self search:searchBar.text];
+}
+
+- (void)search:(NSString *)term
+{
+    NSString *trimmed = [term stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (!trimmed.length) return;
+    NSUInteger generation = ++_generation;
+    _picking = NO;   // a download for the old results is dropped
+    _results = @[];
+    _status = WQLocalized(@"Searching…");
+    [self.tableView reloadData];
+    __weak typeof(self) weakSelf = self;
+    wq_store_search(trimmed, ^(NSArray<NSDictionary *> *results) {
+        typeof(self) strongSelf = weakSelf;
+        if (!strongSelf || generation != strongSelf->_generation) return;
+        strongSelf->_results = results ?: @[];
+        strongSelf->_status = !results ? WQLocalized(@"Couldn't reach the App Store.")
+                            : !results.count ? WQLocalized(@"No apps found.") : nil;
+        [strongSelf.tableView reloadData];
+    });
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
+{
+    return _status ? 1 : (NSInteger)_results.count;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
+{
+    return WQLocalized(@"Pick the App Store app whose icon this app should show. The search text is sent to Apple.");
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
+{
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"result"]
+        ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"result"];
+    UIListContentConfiguration *content = UIListContentConfiguration.subtitleCellConfiguration;
+    if (_status) {
+        content.text = _status;
+        content.textProperties.color = UIColor.secondaryLabelColor;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        cell.contentConfiguration = content;
+        return cell;
+    }
+    NSDictionary *result = _results[(NSUInteger)indexPath.row];
+    NSURL *art = result[@"artwork"];
+    content.text = result[@"name"];
+    NSString *seller = result[@"seller"];
+    content.secondaryText = seller.length ? [NSString stringWithFormat:@"%@ · %@", seller, result[@"bundleId"]] : result[@"bundleId"];
+    content.secondaryTextProperties.color = UIColor.secondaryLabelColor;
+    content.image = [_thumbs objectForKey:art] ?: [UIImage systemImageNamed:@"app.dashed"];
+    content.imageProperties.maximumSize = CGSizeMake(44, 44);
+    content.imageProperties.reservedLayoutSize = CGSizeMake(44, 44);
+    content.imageProperties.cornerRadius = 10;
+    content.imageProperties.tintColor = UIColor.tertiaryLabelColor;
+    cell.contentConfiguration = content;
+    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+    if (![_thumbs objectForKey:art] && ![_loading containsObject:art]) {
+        [_loading addObject:art];
+        NSUInteger generation = _generation;
+        __weak typeof(self) weakSelf = self;
+        wq_store_download_icon(art, ^(UIImage *image) {
+            typeof(self) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            [strongSelf->_loading removeObject:art];
+            if (!image || generation != strongSelf->_generation) return;
+            [strongSelf->_thumbs setObject:image forKey:art];
+            NSUInteger row = [strongSelf->_results indexOfObjectPassingTest:^BOOL(NSDictionary *r, NSUInteger __unused i, BOOL *__unused stop) {
+                return [r[@"artwork"] isEqual:art];
+            }];
+            if (row != NSNotFound && !strongSelf->_status)
+                [strongSelf.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:(NSInteger)row inSection:0]]
+                                            withRowAnimation:UITableViewRowAnimationNone];
+        });
+    }
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath
+{
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (_status || _picking || _saving || _closed || (NSUInteger)indexPath.row >= _results.count) return;
+    NSURL *art = _results[(NSUInteger)indexPath.row][@"artwork"];
+    UIImage *thumb = [_thumbs objectForKey:art];
+    if (thumb) { [self apply:thumb]; return; }
+    _picking = YES;
+    NSUInteger generation = _generation;   // a new search, Cancel or Reset drops this download
+    __weak typeof(self) weakSelf = self;
+    wq_store_download_icon(art, ^(UIImage *image) {
+        typeof(self) strongSelf = weakSelf;
+        if (!strongSelf || strongSelf->_closed || generation != strongSelf->_generation) return;
+        strongSelf->_picking = NO;
+        if (!image) { wq_alert(strongSelf, WQLocalized(@"Couldn't reach the App Store."), nil); return; }
+        [strongSelf apply:image];
+    });
+}
+
+@end
+
+// What a restore would change: the result of comparing a backup with the
+// live data, grouped by what happened since the backup.
+@interface WQBackupCompareViewController : UITableViewController
+- (instancetype)initWithResult:(NSDictionary<NSString *, NSArray<NSString *> *> *)result backupLabel:(NSString *)label
+                       restore:(void (^)(void))restore;
+@end
+
+@implementation WQBackupCompareViewController {
+    NSDictionary<NSString *, NSArray<NSString *> *> *_result;
+    NSArray<NSString *> *_kinds;   // the kinds that have items, in display order
+    NSString *_label;
+    void (^_restore)(void);
+}
+
+// Long lists stay usable: the Log has every path.
+static const NSUInteger kWQCompareShown = 300;
+
+- (instancetype)initWithResult:(NSDictionary<NSString *, NSArray<NSString *> *> *)result backupLabel:(NSString *)label
+                       restore:(void (^)(void))restore
+{
+    if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
+        _result = [result copy];
+        _label = [label copy];
+        _restore = [restore copy];
+        NSMutableArray *kinds = [NSMutableArray new];
+        for (NSString *kind in @[@"changed", @"deleted", @"new", @"unreadable"])
+            if (result[kind].count) [kinds addObject:kind];
+        _kinds = kinds;
+        self.title = WQLocalizedNullable(@"Backup and Current Data");
+    }
+    return self;
+}
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    if (wq_prism_enabled()) {
+        wq_prism_install_background(self);
+        self.tableView.backgroundColor = [UIColor clearColor];
+    }
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:WQLocalizedNullable(@"Restore…")
+        style:UIBarButtonItemStylePlain target:self action:@selector(restoreTapped)];
+    if (!_kinds.count) {
+        UIContentUnavailableConfiguration *config = [UIContentUnavailableConfiguration emptyConfiguration];
+        config.image = [UIImage systemImageNamed:@"checkmark.circle"];
+        config.text = WQLocalized(@"Nothing Differs");
+        config.secondaryText = WQLocalizedFormat(@"The current data matches the backup from %@.", _label);
+        self.contentUnavailableConfiguration = config;
+    }
+}
+
+- (void)restoreTapped
+{
+    void (^restore)(void) = _restore;
+    [self.navigationController popViewControllerAnimated:YES];
+    if (restore) dispatch_async(dispatch_get_main_queue(), restore);
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return (NSInteger)_kinds.count; }
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
+{
+    return (NSInteger)MIN(_result[_kinds[(NSUInteger)section]].count, kWQCompareShown);
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
+{
+    NSString *kind = _kinds[(NSUInteger)section];
+    unsigned long count = (unsigned long)_result[kind].count;
+    if ([kind isEqualToString:@"changed"]) return WQLocalizedFormat(@"Changed since the backup (%lu)", count);
+    if ([kind isEqualToString:@"deleted"]) return WQLocalizedFormat(@"Deleted since the backup (%lu)", count);
+    if ([kind isEqualToString:@"new"]) return WQLocalizedFormat(@"New since the backup (%lu)", count);
+    return WQLocalizedFormat(@"Could not be read (%lu)", count);
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
+{
+    NSString *kind = _kinds[(NSUInteger)section];
+    NSString *text = [kind isEqualToString:@"changed"] ? WQLocalized(@"A restore replaces these with the backup's version.")
+        : [kind isEqualToString:@"deleted"] ? WQLocalized(@"A restore brings these back.")
+        : [kind isEqualToString:@"new"] ? WQLocalized(@"A restore removes these.")
+        : WQLocalized(@"These files have the same size as in the backup, but could not be read to compare them.");
+    if (_result[kind].count > kWQCompareShown)
+        text = [text stringByAppendingFormat:@" %@", WQLocalizedFormat(@"The first %lu are shown; the Log lists all of them.", (unsigned long)kWQCompareShown)];
+    return text;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
+{
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"item"]
+        ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"item"];
+    NSString *kind = _kinds[(NSUInteger)indexPath.section];
+    NSString *relative = _result[kind][(NSUInteger)indexPath.row];
+    UIListContentConfiguration *c = cell.defaultContentConfiguration;
+    c.text = relative.lastPathComponent;
+    NSString *folder = relative.stringByDeletingLastPathComponent;
+    c.secondaryText = folder.length ? folder : nil;
+    c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
+    c.secondaryTextProperties.numberOfLines = 2;
+    c.image = [UIImage systemImageNamed:[kind isEqualToString:@"changed"] ? @"pencil.circle"
+                                        : [kind isEqualToString:@"deleted"] ? @"minus.circle"
+                                        : [kind isEqualToString:@"new"] ? @"plus.circle" : @"questionmark.circle"];
+    cell.contentConfiguration = c;
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    return cell;
+}
+
+@end
+
 @interface WQAppsViewController () <UIDocumentPickerDelegate>
 @end
 
@@ -51,6 +357,7 @@
     NSDictionary *_shownScanResult;
     BOOL _resumeScan;
     BOOL _refreshingBackups;
+    NSString *_listNote;   // what the navigation prompt would say, where the tab bar covers it
 
     NSArray<WQAppItem *> *_apps;
     NSArray<WQAppItem *> *_visibleApps;
@@ -180,6 +487,8 @@ static NSString *wq_app_backup_root_for_bundle(NSString *bundleID)
 // place, with the manifest, once every file was copied: a failed or
 // interrupted backup never shows up as one that can be restored.
 static NSString *const kBackupManifest = @".wqbackup.plist";
+// Checklist entry of a before-restore copy taken while the data kept changing.
+static NSString *const kBackupTakenWhileChanging = @"TakenWhileChanging";
 // Per-file listing of each part (path -> kind, size, digest prefix), written
 // next to the manifest. It is only used to name the files that changed when a
 // part no longer matches its manifest hash; it is never trusted for restore.
@@ -343,7 +652,8 @@ static NSArray<NSDictionary *> *wq_app_backups(NSString *bundleID)
             sequence = [manifest[@"Sequence"] unsignedIntegerValue];
         [out addObject:@{ @"path": path, @"name": name, @"verified": @(valid && verified),
                           @"reason": valid ? (manifest[@"Reason"] ?: @"") : (validationError ?: WQLocalized(@"invalid manifest")),
-                          @"created": created, @"sequence": @(sequence) }];
+                          @"created": created, @"sequence": @(sequence),
+                          @"changing": @(valid && [manifest[kBackupTakenWhileChanging] isEqual:@YES]) }];
     }
     [out sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
         return WQAppsSupportCompareBackupMetadata(b[@"created"], [b[@"sequence"] unsignedIntegerValue], b[@"name"],
@@ -356,6 +666,7 @@ static NSString *wq_backup_label(NSDictionary *__unused backup)
 {
     NSString *label = backup[@"name"];
     if ([backup[@"reason"] length]) label = [label stringByAppendingFormat:@" (%@)", WQLocalized(backup[@"reason"])];
+    if ([backup[@"changing"] boolValue]) label = [label stringByAppendingString:WQLocalized(@" (taken while the app was writing)")];
     if (![backup[@"verified"] boolValue]) label = [label stringByAppendingString:WQLocalized(@" (older, unverified)")];
     return label;
 }
@@ -382,13 +693,24 @@ static BOOL wq_validate_container(NSString *container, NSString *bundleID, dev_t
 
 // Sockets, FIFOs and device files are not copied and not compared (see
 // WQAppsSupportTreeSignatureOmitting); *omitted gets how many were left out.
-static BOOL wq_copy_part_and_verify(NSString *src, NSString *dst, NSUInteger *omitted, NSString **error)
+// *sourceChanged: the copy failed only because the source was written to
+// meanwhile, so trying again may work (a live app container).
+static BOOL wq_copy_part_and_verify_noting(NSString *src, NSString *dst, NSUInteger *omitted,
+                                           BOOL *sourceChanged, NSString **error)
 {
     if (omitted) *omitted = 0;
+    if (sourceChanged) *sourceChanged = NO;
     BOOL sourceBeforeExists = NO;
     NSString *sourceBefore = WQAppsSupportTreeSignature(src, YES, &sourceBeforeExists, error);
     if (!sourceBefore) return NO;
-    if (!wq_copy_contents(src, dst, error)) return NO;
+    if (!wq_copy_contents(src, dst, error)) {
+        // A file deleted mid-copy fails the copy itself.
+        if (sourceChanged) {
+            NSString *now = WQAppsSupportTreeSignature(src, YES, NULL, NULL);
+            if (now && ![now isEqualToString:sourceBefore]) *sourceChanged = YES;
+        }
+        return NO;
+    }
     BOOL srcExists = NO, dstExists = NO;
     NSString *sourceAfter = WQAppsSupportTreeSignature(src, YES, &srcExists, error);
     NSUInteger sourceOmitted = 0;
@@ -403,6 +725,7 @@ static BOOL wq_copy_part_and_verify(NSString *src, NSString *dst, NSUInteger *om
             // Same files, but the source's dates or inodes moved: something
             // wrote to it while it was copied.
             wq_log(@"copy %@: the source changed while it was copied (the copy itself matches)", src);
+            if (sourceChanged) *sourceChanged = YES;
             if (error) *error = WQLocalized(@"The source changed while it was being copied");
             return NO;
         }
@@ -413,6 +736,8 @@ static BOOL wq_copy_part_and_verify(NSString *src, NSString *dst, NSUInteger *om
                [sourceBefore isEqualToString:sourceAfter ?: @""] ? @"" : @"; the source also changed meanwhile");
         for (NSString *line in differences) wq_log(@"  %@", line);
         if (total > differences.count) wq_log(@"  … and %lu more", (unsigned long)(total - differences.count));
+        // An item added or removed in a live source mid-copy lands here too.
+        if (sourceChanged && sourceAfter && ![sourceBefore isEqualToString:sourceAfter]) *sourceChanged = YES;
         NSString *first = differences.firstObject;
         if (error) *error = first.length
             ? WQLocalizedFormat(@"The copy doesn't match the original (%@); the Log lists every difference", first)
@@ -422,6 +747,11 @@ static BOOL wq_copy_part_and_verify(NSString *src, NSString *dst, NSUInteger *om
     if (sourceOmitted) wq_log(@"copy %@: %lu sockets, pipes or device files left out", src, (unsigned long)sourceOmitted);
     if (omitted) *omitted = sourceOmitted;
     return YES;
+}
+
+static BOOL wq_copy_part_and_verify(NSString *src, NSString *dst, NSUInteger *omitted, NSString **error)
+{
+    return wq_copy_part_and_verify_noting(src, dst, omitted, NULL, error);
 }
 
 // An App Group folder's own metadata file stays (it holds the folder's
@@ -456,10 +786,27 @@ static BOOL wq_purge_and_verify(NSString *dir, unsigned long long *freed, NSStri
 // `stillValid` (optional) re-checks the source before and after publishing.
 // `extraManifest` (optional) adds entries to the manifest (e.g. an import's
 // confirmed identity conflict).
+static NSString *wq_make_backup_tolerating(NSString *bundleID, NSString *container, NSString *reason,
+                                           NSDictionary *extraManifest, BOOL tolerant, BOOL *keptChanging,
+                                           BOOL (^stillValid)(NSString **error), NSString **error);
+
 static NSString *wq_make_backup_from(NSString *bundleID, NSString *container, NSString *reason,
                                      NSDictionary *extraManifest,
                                      BOOL (^stillValid)(NSString **error), NSString **error)
 {
+    return wq_make_backup_tolerating(bundleID, container, reason, extraManifest, NO, NULL, stillValid, error);
+}
+
+// `tolerant`: when the data still changes after every attempt, one more copy
+// is taken as it comes and marked in its checklist: files written during the
+// copy may be caught half-way. Only for the copy kept before a restore the
+// user confirmed. *keptChanging (optional) says that a strict backup failed
+// for this reason alone, so the caller can ask.
+static NSString *wq_make_backup_tolerating(NSString *bundleID, NSString *container, NSString *reason,
+                                           NSDictionary *extraManifest, BOOL tolerant, BOOL *keptChanging,
+                                           BOOL (^stillValid)(NSString **error), NSString **error)
+{
+    if (keptChanging) *keptChanging = NO;
     if (!WQAppsSupportBundleIDValid(bundleID)) {
         if (error) *error = WQLocalized(@"The app identifier is not a valid bundle identifier");
         return nil;
@@ -502,47 +849,110 @@ static NSString *wq_make_backup_from(NSString *bundleID, NSString *container, NS
         return nil;
     }
     NSMutableArray *parts = [NSMutableArray new];
-    NSMutableDictionary<NSString *, NSString *> *sourceStates = [NSMutableDictionary new];
     NSMutableDictionary<NSString *, NSString *> *partHashes = [NSMutableDictionary new];
     NSMutableDictionary<NSString *, NSDictionary *> *partListings = [NSMutableDictionary new];
     NSMutableDictionary<NSString *, NSNumber *> *omittedSpecial = [NSMutableDictionary new];
     BOOL ok = YES;
-    for (NSString *part in backupParts) {
-        NSString *src = wq_part_path(container, part);
-        struct stat st;
-        if (!group && ![top containsObject:part]) continue;   // the app has none (decided from the container listing)
-        if (!wq_stat(src, &st)) { ok = NO; if (error) *error = WQLocalizedFormat(@"Cannot access %@", part); break; }
-        BOOL sourceExists = NO;
-        NSString *sourceState = WQAppsSupportTreeSignature(src, YES, &sourceExists, error);
-        if (!sourceState) { ok = NO; break; }
-        sourceStates[part] = sourceState;
-        NSString *stagedPart = [staging stringByAppendingPathComponent:part];
-        NSUInteger omitted = 0;
-        if (!wq_copy_part_and_verify(src, stagedPart, &omitted, error)) { ok = NO; break; }
-        if (omitted) omittedSpecial[part] = @(omitted);
-        BOOL stagedExists = NO;
-        NSMutableDictionary<NSString *, NSString *> *listing = [NSMutableDictionary new];
-        NSString *contentHash = WQAppsSupportTreeContentSignatureListing(stagedPart, &stagedExists, listing, error);
-        if (!contentHash || !stagedExists) {
-            ok = NO;
-            if (error && !*error) *error = WQLocalized(@"Cannot hash the staged backup part");
-            break;
-        }
-        partHashes[part] = contentHash;
-        partListings[part] = listing;
-        [parts addObject:part];
-    }
-    if (ok) {
+    // A live app (or iOS on its behalf: launch snapshots, caches, an
+    // extension) can write while the copy runs, most of all right after the
+    // app was installed or opened. Each attempt must be snapshot-consistent;
+    // when only the source moved, wait and try again, and log what changed
+    // between attempts so a report names the files.
+    static const NSUInteger kAttempts = 3;
+    NSMutableDictionary<NSString *, NSDictionary *> *changedState = nil;
+    BOOL takenWhileChanging = NO;
+    // The user already saw three strict attempts fail before agreeing to a
+    // tolerant copy: one more strict try, then the copy as it comes.
+    const NSUInteger strictAttempts = tolerant ? 1 : kAttempts;
+    for (NSUInteger attempt = 1; attempt <= strictAttempts + (tolerant ? 1 : 0); attempt++) {
+        BOOL changed = NO;
+        // The pass after the last strict attempt takes the copy as it comes.
+        BOOL lenient = attempt > strictAttempts;
+        ok = YES;
+        // A part the app created since the last attempt belongs to this one:
+        // with the first listing it was skipped and then counted as a change
+        // in every attempt.
+        NSArray<NSString *> *listedNow = attempt > 1 ? wq_list(container, NULL) : nil;
+        if (listedNow) top = listedNow;
+        if (error) *error = nil;
+        [parts removeAllObjects]; [partHashes removeAllObjects];
+        [partListings removeAllObjects]; [omittedSpecial removeAllObjects];
+        for (NSString *name in [fm contentsOfDirectoryAtPath:staging error:nil])
+            [fm removeItemAtPath:[staging stringByAppendingPathComponent:name] error:nil];
+        NSMutableDictionary<NSString *, NSString *> *sourceStates = [NSMutableDictionary new];
         for (NSString *part in backupParts) {
             NSString *src = wq_part_path(container, part);
+            struct stat st;
+            if (!group && ![top containsObject:part]) continue;   // the app has none (decided from the container listing)
+            if (!wq_stat(src, &st)) { ok = NO; if (error) *error = WQLocalizedFormat(@"Cannot access %@", part); break; }
             BOOL sourceExists = NO;
             NSString *sourceState = WQAppsSupportTreeSignature(src, YES, &sourceExists, error);
-            NSString *before = sourceStates[part] ?: @"<missing>";
-            if (!sourceState || ![before isEqualToString:sourceState]) {
+            if (!sourceState) { ok = NO; break; }
+            sourceStates[part] = sourceState;
+            NSString *stagedPart = [staging stringByAppendingPathComponent:part];
+            NSUInteger omitted = 0;
+            if (lenient ? !wq_copy_contents(src, stagedPart, error)
+                        : !wq_copy_part_and_verify_noting(src, stagedPart, &omitted, &changed, error)) { ok = NO; break; }
+            if (omitted) omittedSpecial[part] = @(omitted);
+            BOOL stagedExists = NO;
+            NSMutableDictionary<NSString *, NSString *> *listing = [NSMutableDictionary new];
+            NSString *contentHash = WQAppsSupportTreeContentSignatureListing(stagedPart, &stagedExists, listing, error);
+            if (!contentHash || !stagedExists) {
                 ok = NO;
-                if (error && !*error) *error = WQLocalized(@"The app data changed while it was being backed up; no snapshot-consistent copy was made");
+                if (error && !*error) *error = WQLocalized(@"Cannot hash the staged backup part");
                 break;
             }
+            partHashes[part] = contentHash;
+            partListings[part] = listing;
+            [parts addObject:part];
+        }
+        if (ok && lenient) {
+            takenWhileChanging = YES;
+            wq_log(@"app backup %@: taken while the data was changing; files written during the copy may be incomplete", bundleID);
+            break;
+        }
+        if (ok) {
+            for (NSString *part in backupParts) {
+                NSString *src = wq_part_path(container, part);
+                BOOL sourceExists = NO;
+                NSString *sourceState = WQAppsSupportTreeSignature(src, YES, &sourceExists, error);
+                NSString *before = sourceStates[part] ?: @"<missing>";
+                if (!sourceState || ![before isEqualToString:sourceState]) {
+                    ok = NO;
+                    changed = sourceState != nil;
+                    if (error && !*error) *error = WQLocalized(@"The app data changed while it was being backed up; no snapshot-consistent copy was made");
+                    break;
+                }
+            }
+        }
+        if (ok || !changed) break;
+        // Name what moved since the previous attempt failed the same way.
+        NSMutableDictionary<NSString *, NSDictionary *> *now = [NSMutableDictionary new];
+        for (NSString *part in backupParts) {
+            NSDictionary *items = WQAppsSupportTreeIdentityItems(wq_part_path(container, part));
+            if (items) now[part] = items;
+        }
+        if (changedState) {
+            for (NSString *part in backupParts) {
+                if (!changedState[part] || !now[part]) continue;
+                NSUInteger total = 0;
+                NSArray<NSString *> *lines = WQAppsSupportItemDifferences(changedState[part], now[part],
+                                                                          @"removed", @"added", 10, &total);
+                if (!total) continue;
+                wq_log(@"app backup %@: %@ changed during the copy, %lu item(s):", bundleID, part, (unsigned long)total);
+                for (NSString *line in lines) wq_log(@"  %@", line);
+                if (total > lines.count) wq_log(@"  … and %lu more", (unsigned long)(total - lines.count));
+            }
+        }
+        changedState = now;
+        if (attempt < strictAttempts) {
+            wq_log(@"app backup %@: the data changed during the copy (attempt %lu of %lu); trying again",
+                   bundleID, (unsigned long)attempt, (unsigned long)strictAttempts);
+            [NSThread sleepForTimeInterval:2.0 * attempt];
+        } else if (attempt == strictAttempts) {
+            if (tolerant) continue;   // one lenient pass follows
+            if (keptChanging) *keptChanging = YES;
+            if (error) *error = WQLocalized(@"The app kept changing its files while they were copied. Close it (swipe it away in the app switcher), wait a moment and try again");
         }
     }
     NSDate *created = NSDate.date;
@@ -564,6 +974,7 @@ static NSString *wq_make_backup_from(NSString *bundleID, NSString *container, NS
     // Sockets, pipes and device files hold no data and are never copied.
     if (omittedSpecial.count) manifest[@"OmittedSpecialFiles"] = omittedSpecial;
     if (group) manifest[@"Kind"] = @"AppGroup";
+    if (takenWhileChanging) manifest[kBackupTakenWhileChanging] = @YES;
     if (ok) {
         // Diagnostics only: a backup without its listing is still complete.
         NSError *listingError = nil;
@@ -609,12 +1020,19 @@ static NSString *wq_make_backup_from(NSString *bundleID, NSString *container, NS
 
 static NSString *const kBackupReasonImported = @"Imported";
 
+static NSString *wq_make_app_backup_tolerating(NSString *bundleID, NSString *container, dev_t expectedDevice,
+                                               ino_t expectedInode, NSString *reason, BOOL tolerant,
+                                               BOOL *keptChanging, NSString **error)
+{
+    return wq_make_backup_tolerating(bundleID, container, reason, nil, tolerant, keptChanging, ^BOOL(NSString **validationError) {
+        return wq_validate_container(container, bundleID, expectedDevice, expectedInode, validationError);
+    }, error);
+}
+
 static NSString *wq_make_app_backup(NSString *bundleID, NSString *container, dev_t expectedDevice,
                                     ino_t expectedInode, NSString *reason, NSString **error)
 {
-    return wq_make_backup_from(bundleID, container, reason, nil, ^BOOL(NSString **validationError) {
-        return wq_validate_container(container, bundleID, expectedDevice, expectedInode, validationError);
-    }, error);
+    return wq_make_app_backup_tolerating(bundleID, container, expectedDevice, expectedInode, reason, NO, NULL, error);
 }
 
 #pragma mark - App Groups
@@ -682,6 +1100,12 @@ static NSArray<WQAppItem *> *wq_group_items(NSArray<NSString *> *groupIDs)
 }
 
 #pragma mark - Shortcuts
+
+static void wq_restore_backup(WQAppItem *app, NSString *backup, NSDictionary<NSString *, NSString *> *accepted,
+                              BOOL tolerateChanging, BOOL *keptChanging,
+                              BOOL *restored, NSString **title, NSString **message);
+static NSDictionary<NSString *, NSString *> *wq_backup_edited_parts(NSString *backup, NSString *bundleID, NSDictionary **approved,
+                                                                    NSDictionary<NSString *, NSString *> **details, NSString **error);
 
 // The data container of an app, from the LaunchServices database (no scan:
 // a shortcut may run with nobody there to answer the full-scan question).
@@ -775,6 +1199,121 @@ WQShortcutResult *wq_shortcut_backup_app(NSString *bundleID)
     });
 }
 
+// The folder that carries `groupID` now, from the LaunchServices database (no
+// scan, and nothing is measured: a shortcut should not wait for that).
+static NSString *wq_shortcut_group_folder(NSString *groupID, dev_t *device, ino_t *inode, NSString **error)
+{
+    if (!WQAppsSupportIsGroupID(groupID)) {
+        if (error) *error = WQLocalized(@"This is not an App Group identifier. Group identifiers start with group., for example group.com.example.app.");
+        return nil;
+    }
+    wq_load_display_names();
+    NSDictionary<NSString *, NSString *> *folders = wq_ls_group_folders();
+    for (NSString *folder in [folders.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+        if (![folders[folder] isEqualToString:groupID]) continue;
+        struct stat st;
+        if (!(wq_grant(folder) && wq_stat(folder, &st)) || !S_ISDIR(st.st_mode)) continue;
+        // The folder's own identifier has to agree with the database.
+        if (![wq_container_label(folder) isEqualToString:groupID]) continue;
+        *device = st.st_dev;
+        *inode = st.st_ino;
+        return folder;
+    }
+    wq_log(@"shortcut: no folder for the App Group %@", groupID);
+    if (error) *error = WQLocalized(@"No App Group with this identifier was found. Use Copy Identifier in Apps → App Groups… to get it.");
+    return nil;
+}
+
+WQShortcutResult *wq_shortcut_backup_group(NSString *groupID)
+{
+    WQShortcutResult *refusal = wq_shortcut_refusal(NO);
+    if (refusal) return refusal;
+    return wq_shortcut_perform([@"back up " stringByAppendingString:groupID ?: @"?"], WQShortcutGateChange, ^WQShortcutResult *{
+        dev_t device = 0;
+        ino_t inode = 0;
+        NSString *error = nil;
+        NSString *folder = wq_shortcut_group_folder(groupID, &device, &inode, &error);
+        if (!folder) return wq_shortcut_failure(error);
+        NSString *backup = wq_make_app_backup(groupID, folder, device, inode, nil, &error);
+        if (!backup) return wq_shortcut_failure(error);
+        WQShortcutResult *result = [WQShortcutResult new];
+        result.ok = YES;
+        result.path = backup;
+        return result;
+    });
+}
+
+// Restores one of WQ Files' own backups, named by its folder (as List App
+// Backups gives it), into the app or App Group it belongs to. The same restore
+// as in the app, with its safety backup and rollback. What the app asks about
+// first, a shortcut can't answer: such a backup is refused here.
+WQShortcutResult *wq_shortcut_restore_backup(NSString *backupPath)
+{
+    WQShortcutResult *refusal = wq_shortcut_refusal(NO);
+    if (refusal) return refusal;
+    NSString *backup = [backupPath isKindOfClass:NSString.class] ? backupPath.stringByStandardizingPath : @"";
+    return wq_shortcut_perform([@"restore backup " stringByAppendingString:backup], WQShortcutGateChange, ^WQShortcutResult *{
+        // AppBackups/<identifier>/<backup>: the identifier is the folder above.
+        NSString *identifier = backup.stringByDeletingLastPathComponent.lastPathComponent;
+        if (!backup.isAbsolutePath || !WQAppsSupportBundleIDValid(identifier) || !wq_backup_root_child(backup, identifier))
+            return wq_shortcut_failure(WQLocalized(@"This is not the folder of an app backup. List App Backups gives the folders that can be restored."));
+        NSString *error = nil;
+        BOOL verified = NO;
+        if (!wq_validate_backup(backup, identifier, YES, NULL, NULL, &verified, &error))
+            return wq_shortcut_failure(WQLocalizedFormat(@"The backup is not safe to restore (%@). Nothing was changed.", error ?: WQLocalized(@"invalid manifest")));
+        NSDictionary *approved = nil;
+        NSDictionary *edited = verified ? wq_backup_edited_parts(backup, identifier, &approved, NULL, &error) : nil;
+        if (verified && !edited)
+            return wq_shortcut_failure(WQLocalizedFormat(@"The backup is not safe to restore (%@). Nothing was changed.", error ?: WQLocalized(@"see Log")));
+        if (!verified || edited.count) {
+            wq_log(@"shortcut: backup %@ of %@ is %@; left to the app", backup.lastPathComponent, identifier,
+                   verified ? @"edited" : @"unverified");
+            return wq_shortcut_failure(WQLocalized(@"This backup is unverified or was changed after it was made. Restore it in WQ Files, which shows what is different and asks first."));
+        }
+        BOOL group = WQAppsSupportIsGroupID(identifier);
+        dev_t device = 0;
+        ino_t inode = 0;
+        NSString *container = group ? wq_shortcut_group_folder(identifier, &device, &inode, &error)
+                                    : wq_shortcut_app_container(identifier, NO, &device, &inode, &error);
+        if (!container) return wq_shortcut_failure(error);
+        WQAppItem *app = [WQAppItem new];
+        app.container = container;
+        app.bundleID = identifier;
+        app.name = group ? identifier : (wq_display_name(identifier) ?: identifier);
+        app.isGroup = group;
+        app.hasAccess = YES;
+        app.hasIdentity = YES;
+        app.containerDevice = device;
+        app.containerInode = inode;
+        app.backups = @[];
+        BOOL restored = NO;
+        NSString *title = nil, *message = nil;
+        // Nobody is there to confirm a copy taken while the app writes: strict.
+        wq_restore_backup(app, backup, nil, NO, NULL, &restored, &title, &message);
+        if (!restored) return wq_shortcut_failure(message ?: title);
+        WQShortcutResult *result = [WQShortcutResult new];
+        result.ok = YES;
+        result.path = container;
+        return result;
+    });
+}
+
+WQShortcutResult *wq_shortcut_list_backups(NSString *identifier)
+{
+    return wq_shortcut_perform([@"list backups of " stringByAppendingString:identifier ?: @"?"], WQShortcutGateRead, ^WQShortcutResult *{
+        // An app's or a group's identifier; the app need not be installed.
+        if (!WQAppsSupportBundleIDValid(identifier))
+            return wq_shortcut_failure(WQLocalized(@"The app identifier is not a valid bundle identifier"));
+        NSMutableArray<NSString *> *paths = [NSMutableArray new];
+        for (NSDictionary *backup in wq_app_backups(identifier))   // newest first, as the app lists them
+            if ([backup[@"path"] isKindOfClass:NSString.class]) [paths addObject:backup[@"path"]];
+        WQShortcutResult *result = [WQShortcutResult new];
+        result.ok = YES;
+        result.paths = paths;
+        return result;
+    });
+}
+
 static BOOL wq_dir_size_cancellable(NSString *dir, NSString *taskID, WQScanCancellation *cancellation,
                                      unsigned long long *sizeOut, BOOL *completeOut)
 {
@@ -831,12 +1370,18 @@ static BOOL wq_dir_size_cancellable(NSString *dir, NSString *taskID, WQScanCance
     _status = _scanning ? (_scanTask.paused ? WQLocalized(@"Scan paused") :
         (_scanTask.status.length ? WQLocalized(_scanTask.status) : WQLocalized(@"Scan queued; previous results kept"))) :
         (_scanTask.status.length ? WQLocalized(_scanTask.status) : ([result[@"note"] isKindOfClass:NSString.class] ? result[@"note"] : nil));
+    NSString *prompt = nil;
     if (_scanTask.finishedAt) {
         NSString *date = [NSDateFormatter localizedStringFromDate:_scanTask.finishedAt dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterShortStyle];
-        self.navigationItem.prompt = WQLocalizedFormat(@"Last scanned %@ · Pull to refresh", date);
+        prompt = WQLocalizedFormat(@"Last scanned %@ · Pull to refresh", date);
     }
     _busy = _scanning;
-    if (_scanTask.persistenceFailed) self.navigationItem.prompt = WQLocalized(@"Could not save scan state. Keep WQ Files open.");
+    if (_scanTask.persistenceFailed) prompt = WQLocalized(@"Could not save scan state. Keep WQ Files open.");
+    // The iPad's tab bar sits where the prompt is drawn: the list shows it then.
+    BOOL covered = wq_tab_bar_covers_prompt(self);
+    if (covered) self.navigationItem.prompt = nil;
+    else if (prompt) self.navigationItem.prompt = prompt;
+    _listNote = covered ? prompt : nil;
     if (!_scanning) [self.refreshControl endRefreshing];
     [self.tableView reloadData];
     NSMutableArray *buttons = [NSMutableArray arrayWithObject:[self sortButton]];
@@ -884,6 +1429,12 @@ static BOOL wq_dir_size_cancellable(NSString *dir, NSString *taskID, WQScanCance
     _scanTask = [WQScanTask taskNamed:@"apps"];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(scanTaskChanged:) name:WQScanTaskChangedNotification object:_scanTask];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(storeIconsChanged:) name:WQStoreIconsChangedNotification object:nil];
+    // A resized iPad window moves the tab bar between top and bottom, and
+    // with it the place for the "Last scanned" line.
+    [self registerForTraitChanges:@[UITraitHorizontalSizeClass.class]
+                      withHandler:^(__kindof id<UITraitEnvironment> environment, UITraitCollection *__unused previous) {
+        [environment scanTaskChanged:nil];
+    }];
     [self scanTaskChanged:nil];
     if (!_scanTask.running && !_scanTask.userPaused && (!_scanTask.result || _scanTask.interrupted)) {
         _resumeScan = _scanTask.interrupted;
@@ -1278,6 +1829,22 @@ static void WQAppScanWatch(WQScanCancellation *cancellation, NSUInteger lastSeri
                                                          animated:YES];
             }]];
         }
+        if (app.bundleID.length && !app.isGroup) {
+            [actions addObject:[UIAction actionWithTitle:WQLocalizedNullable(@"Choose Icon…") image:[UIImage systemImageNamed:@"photo.badge.plus"] identifier:nil
+                                                  handler:^(UIAction *__unused a) {
+                WQIconPickerViewController *picker = [[WQIconPickerViewController alloc] initWithBundleID:app.bundleID name:app.name ?: app.bundleID];
+                UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:picker];
+                [weakSelf presentViewController:nav animated:YES completion:nil];
+            }]];
+            if (wq_has_chosen_icon(app.bundleID)) {
+                [actions addObject:[UIAction actionWithTitle:WQLocalizedNullable(@"Reset Icon") image:[UIImage systemImageNamed:@"arrow.uturn.backward"] identifier:nil
+                                                      handler:^(UIAction *__unused a) {
+                    wq_set_chosen_icon(app.bundleID, nil, ^(BOOL saved) {
+                        if (!saved && weakSelf) wq_alert(weakSelf, WQLocalized(@"Save failed"), nil);
+                    });
+                }]];
+            }
+        }
         // Only where bundle containers open (see the startup check).
         NSString *bundlePath = app.bundleID.length && wq_app_bundles_reachable() && wq_display_names_loaded()
             ? wq_bundle_path_for_id(app.bundleID) : nil;
@@ -1315,6 +1882,12 @@ static void WQAppScanWatch(WQScanCancellation *cancellation, NSUInteger lastSeri
 }
 
 - (NSString *)headerText
+{
+    NSString *text = [self countsText];
+    return _listNote.length ? [NSString stringWithFormat:@"%@\n%@", text, _listNote] : text;
+}
+
+- (NSString *)countsText
 {
     if (_status) return _status;
     unsigned long long total = 0;
@@ -1436,9 +2009,8 @@ static void WQAppScanWatch(WQScanCancellation *cancellation, NSUInteger lastSeri
         [sheet addAction:wq_alert_action(title, UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
             [self pickBackupToRestore:app from:[tableView cellForRowAtIndexPath:indexPath]];
         })];
-        [sheet addAction:wq_alert_action(WQLocalized(@"Share Latest Backup (AirDrop…)"), UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
-            UITableViewCell *c = [tableView cellForRowAtIndexPath:indexPath];
-            wq_share_folder(self, latest, [NSString stringWithFormat:@"%@ %@", app.name, latest.lastPathComponent], c);
+        [sheet addAction:wq_alert_action([self shareBackupTitle:app], UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
+            [self pickBackupToShare:app from:[tableView cellForRowAtIndexPath:indexPath]];
         })];
     }
     if (wq_deleting_allowed()) {
@@ -1474,7 +2046,8 @@ static void WQAppScanWatch(WQScanCancellation *cancellation, NSUInteger lastSeri
     // Files and folders are asked for separately: one picker for both left
     // nothing selectable on some devices (issue #72).
     UIAlertController *ask = wq_alert_controller(WQLocalized(@"Import as Backup…"),
-        WQLocalized(@"Choose a ZIP or Apps Manager .adbk file, or a folder that holds Documents or Library."),
+        app.isGroup ? WQLocalized(@"Choose an App Group backup shared from WQ Files: its ZIP file, or the unpacked folder.")
+                    : WQLocalized(@"Choose a ZIP or Apps Manager .adbk file, or a folder that holds Documents or Library."),
         UIAlertControllerStyleActionSheet);
     [ask addAction:wq_alert_action(WQLocalized(@"File"), UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
         [self presentImportPickerFor:app folder:NO];
@@ -1544,6 +2117,7 @@ static void wq_import_discard_copy(NSURL *url)
 {
     [self setBusy:YES status:WQLocalizedFormat(@"Importing a backup of %@…", app.name)];
     NSString *bundleID = app.bundleID;
+    BOOL group = app.isGroup;
     dispatch_async(wq_io(), ^{
         BOOL scoped = [url startAccessingSecurityScopedResource];
         __block NSString *error = nil, *dest = nil;
@@ -1577,7 +2151,8 @@ static void wq_import_discard_copy(NSURL *url)
                 skippedLinks = skipped;
                 source = work;
             }
-            NSString *root = WQAppsSupportImportRoot(source, &error);
+            // An App Group backup keeps the group's files in its Group folder.
+            NSString *root = group ? WQAppsSupportGroupImportRoot(source, &error) : WQAppsSupportImportRoot(source, &error);
             if (!root) return;
             // Every identity declaration counts: a manifest naming this app
             // must not hide container metadata naming another one.
@@ -1589,14 +2164,15 @@ static void wq_import_discard_copy(NSURL *url)
             }
             BOOL foreign = declared.count > 1 || (declared.count == 1 && ![declared.firstObject isEqualToString:bundleID]);
             if (foreign && ![[NSSet setWithArray:confirmed ?: @[]] isEqualToSet:[NSSet setWithArray:declared]]) return;   // ask first
-            ignored = WQAppsSupportImportIgnored(root);
-            NSString *adbkDir = WQAppsSupportADBKDir(source, root);
+            if (!group) ignored = WQAppsSupportImportIgnored(root);
+            NSString *adbkDir = group ? nil : WQAppsSupportADBKDir(source, root);
             if (adbkDir) {
                 adbkGroups = WQAppsSupportADBKGroups(adbkDir);
                 adbkKeychain = WQAppsSupportADBKHasKeychain(adbkDir);
             }
             NSDictionary *extra = foreign ? @{ @"ImportDeclaredBundleIDs": declared } : nil;
-            dest = wq_make_backup_from(bundleID, root, kBackupReasonImported, extra, nil, &error);
+            dest = wq_make_backup_from(bundleID, group ? [root stringByAppendingPathComponent:kWQGroupBackupPart] : root,
+                                       kBackupReasonImported, extra, nil, &error);
         }];
         if (coordinationError && !error && !dest) error = coordinationError.localizedDescription;
         if (scoped) [url stopAccessingSecurityScopedResource];
@@ -1611,7 +2187,7 @@ static void wq_import_discard_copy(NSURL *url)
         // An import may hold one part only; restoring it leaves the other alone.
         NSMutableArray<NSString *> *absent = [NSMutableArray new];
         for (NSString *part in kAppBackupParts())
-            if (dest && ![fm fileExistsAtPath:[dest stringByAppendingPathComponent:part]]) [absent addObject:part];
+            if (dest && !group && ![fm fileExistsAtPath:[dest stringByAppendingPathComponent:part]]) [absent addObject:part];
         if (adbkGroups.count || adbkKeychain)
             wq_log(@"import backup %@: Apps Manager backup; App Groups not imported: %@; keychain items: %@", bundleID,
                    adbkGroups.count ? [adbkGroups componentsJoinedByString:@", "] : @"none", adbkKeychain ? @"not imported" : @"none");
@@ -1796,10 +2372,14 @@ static void wq_import_discard_copy(NSURL *url)
         [sheet addAction:wq_alert_action(title, UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
             [self pickBackupToRestore:group from:source];
         })];
-        [sheet addAction:wq_alert_action(WQLocalized(@"Share Latest Backup (AirDrop…)"), UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
-            wq_share_folder(self, latest, [NSString stringWithFormat:@"%@ %@", group.bundleID, latest.lastPathComponent], source);
+        [sheet addAction:wq_alert_action([self shareBackupTitle:group], UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
+            [self pickBackupToShare:group from:source];
         })];
     }
+    // The way in for a group backup shared from another device.
+    [sheet addAction:wq_alert_action(WQLocalized(@"Import as Backup…"), UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
+        [self pickImportFor:group from:source];
+    })];
     [sheet addAction:wq_alert_action(WQLocalized(@"Open Data Folder"), UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
         [self.navigationController pushViewController:[[WQDirViewController alloc] initWithPath:group.container title:group.bundleID] animated:YES];
     })];
@@ -1895,6 +2475,32 @@ static void wq_import_discard_copy(NSURL *url)
     [self presentViewController:sheet animated:YES completion:nil];
 }
 
+// Sharing: the newest backup when there is one, otherwise any of them. The
+// ZIP is what Import as Backup takes on another device.
+- (NSString *)shareBackupTitle:(WQAppItem *)app
+{
+    return app.backups.count > 1 ? WQLocalizedFormat(@"Share a Backup… (%lu)", (unsigned long)app.backups.count)
+                                 : WQLocalized(@"Share Latest Backup (AirDrop…)");
+}
+
+- (void)pickBackupToShare:(WQAppItem *)app from:(UIView *)source
+{
+    NSArray *backups = app.backups;
+    NSString *name = app.isGroup ? app.bundleID : app.name;
+    void (^share)(NSDictionary *) = ^(NSDictionary *backup) {
+        NSString *path = backup[@"path"];
+        wq_share_folder(self, path, [NSString stringWithFormat:@"%@ %@", name, path.lastPathComponent], source);
+    };
+    if (backups.count <= 1) { if (backups.firstObject) share(backups.firstObject); return; }
+    UIAlertController *sheet = wq_alert_controller(WQLocalized(@"Share which backup?"), WQVerbatim(name), UIAlertControllerStyleActionSheet);
+    for (NSDictionary *b in backups)
+        [sheet addAction:wq_alert_action(wq_backup_label(b), UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) { share(b); })];
+    [sheet addAction:wq_alert_action(WQLocalized(@"Cancel"), UIAlertActionStyleCancel, nil)];
+    sheet.popoverPresentationController.sourceView = source ?: self.view;
+    sheet.popoverPresentationController.sourceRect = (source ?: self.view).bounds;
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
 - (NSString *)groupRestoreBody:(WQAppItem *)group label:(NSString *)label warning:(NSString *)warning
 {
     NSString *body = WQLocalizedFormat(@"Replaces everything in the App Group %@ with the backup from %@. The current contents are backed up first, and put back if anything fails. Every app that uses this group sees the change: close them first.", group.bundleID, label);
@@ -1916,6 +2522,9 @@ static void wq_import_discard_copy(NSURL *url)
         : WQLocalizedFormat(@"Replaces the app's current Documents and Library with the backup from %@; tmp is left untouched. The current data is backed up first, and put back if anything fails; after a successful restore that backup is deleted (Keep Data Before Restore is off). Close the app first: a running app can make the operation non-snapshot-consistent.%@", wq_backup_label(backup), warning);
     UIAlertController *alert = wq_alert_controller(WQLocalizedFormat(@"Restore %@?", app.name), body, UIAlertControllerStyleAlert);
     [alert addAction:wq_alert_action(WQLocalized(@"Cancel"), UIAlertActionStyleCancel, nil)];
+    [alert addAction:wq_alert_action(WQLocalized(@"Compare with Current Data…"), UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
+        [self compare:app with:backup];
+    })];
     [alert addAction:wq_alert_action(WQLocalized(@"Restore"), UIAlertActionStyleDestructive, ^(UIAlertAction *__unused a) {
         [self setBusy:YES status:WQLocalizedFormat(@"Restoring %@…", app.name)];
         dispatch_async(wq_io(), ^{
@@ -1937,12 +2546,52 @@ static void wq_import_discard_copy(NSURL *url)
                 });
                 return;
             }
-            NSString *title = nil, *message = nil;
-            [self restore:app from:path title:&title message:&message];
-            dispatch_async(dispatch_get_main_queue(), ^{ [self finish:title message:message]; });
+            [self runRestore:app from:path accepting:nil tolerating:NO];
         });
     })];
     [self presentViewController:alert animated:YES completion:nil];
+}
+
+// Shows what a restore would change, without changing anything. Restore…
+// on that screen leads back to the question above.
+- (void)compare:(WQAppItem *)app with:(NSDictionary *)backup
+{
+    NSString *path = backup[@"path"];
+    NSString *name = app.name;
+    [self setBusy:YES status:WQLocalizedFormat(@"Comparing %@ with the backup…", name)];
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(wq_io(), ^{
+        NSString *error = nil;
+        __block CFAbsoluteTime lastShown = 0;
+        NSDictionary<NSString *, NSArray<NSString *> *> *result = wq_compare_backup_with_live(path, app.bundleID, app.container,
+            ^(NSString *part, NSUInteger done, NSUInteger total) {
+                CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+                if (now - lastShown < 0.3 || !total) return;
+                lastShown = now;
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    typeof(self) strongSelf = weakSelf;
+                    if (!strongSelf || !strongSelf->_busy) return;
+                    strongSelf->_status = WQLocalizedFormat(@"Comparing %@: %lu of %lu…", part, (unsigned long)done, (unsigned long)total);
+                    strongSelf->_fraction = (float)((double)done / (double)total);
+                    [strongSelf.tableView reloadData];
+                });
+            }, &error);
+        // Every path goes to the Log; the screen shows the first few hundred.
+        for (NSString *kind in @[@"changed", @"deleted", @"new", @"unreadable"])
+            for (NSString *relative in result[kind]) wq_log(@"  %@: %@", kind, relative);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            typeof(self) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            [strongSelf setBusy:NO status:nil];
+            if (!result) {
+                wq_alert(strongSelf, @"Not compared", WQLocalizedFormat(@"%@ Nothing was changed.", error ?: WQLocalized(@"The comparison failed.")));
+                return;
+            }
+            WQBackupCompareViewController *screen = [[WQBackupCompareViewController alloc] initWithResult:result
+                backupLabel:wq_backup_label(backup) restore:^{ [weakSelf confirmRestore:app from:backup]; }];
+            [strongSelf.navigationController pushViewController:screen animated:YES];
+        });
+    });
 }
 
 - (void)confirmEditedRestore:(WQAppItem *)app from:(NSString *)path edited:(NSDictionary<NSString *, NSString *> *)edited
@@ -1967,16 +2616,47 @@ static void wq_import_discard_copy(NSURL *url)
     [alert addAction:wq_alert_action(WQLocalized(@"Restore Anyway"), UIAlertActionStyleDestructive, ^(UIAlertAction *__unused a) {
         [self setBusy:YES status:WQLocalizedFormat(@"Restoring %@…", app.name)];
         dispatch_async(wq_io(), ^{
-            NSString *title = nil, *message = nil;
-            [self restore:app from:path accepting:approved title:&title message:&message];
-            dispatch_async(dispatch_get_main_queue(), ^{ [self finish:title message:message]; });
+            [self runRestore:app from:path accepting:approved tolerating:NO];
         });
     })];
     [self presentViewController:alert animated:YES completion:nil];
 }
 
+// Puts the verified tree `src` in place of the live part `dst`.
+// Strict (the normal case): `dst` must be empty after the purge and equal to
+// `src` in shape after the copy. `lenient`: the user confirmed a restore
+// although the app keeps writing, so the part can't be expected to hold still.
+// What the app creates meanwhile stays, what can't be removed stays, and every
+// item of `src` is put in place over anything of the same name. Refusing here
+// would leave the part purged with nothing to fill it.
+static BOOL wq_install_part(NSString *src, NSString *dst, BOOL lenient, NSString **error)
+{
+    unsigned long long ignored = 0;
+    if (!lenient) return wq_purge_and_verify(dst, &ignored, error) && wq_copy_part_and_verify(src, dst, NULL, error);
+    if (!wq_purge_contents_keeping_metadata(dst, &ignored))
+        wq_log(@"restore: some items in %@ could not be removed; continuing (the app is writing)", dst);
+    if (!wq_copy_contents(src, dst, error)) return NO;
+    NSUInteger total = 0;
+    NSArray<NSString *> *differences = WQAppsSupportTreeShapeDifferences(src, dst, 10, &total);
+    if (total) {
+        wq_log(@"restore: %@ differs from the backup in %lu item(s) right after the copy (the app is writing):", dst, (unsigned long)total);
+        for (NSString *line in differences) wq_log(@"  %@", line);
+    }
+    return YES;
+}
+
+// Empties a live part the backup doesn't hold; see wq_install_part for `lenient`.
+static BOOL wq_empty_part(NSString *dst, BOOL lenient, NSString **error)
+{
+    unsigned long long ignored = 0;
+    if (!lenient) return wq_purge_and_verify(dst, &ignored, error);
+    if (!wq_purge_contents_keeping_metadata(dst, &ignored))
+        wq_log(@"restore: some items in %@ could not be removed; continuing (the app is writing)", dst);
+    return YES;
+}
+
 // Replaces one part (Documents/Library) of the container with `src`.
-static BOOL wq_replace_part(NSString *src, NSString *dst, NSString **error)
+static BOOL wq_replace_part(NSString *src, NSString *dst, BOOL lenient, NSString **error)
 {
     // Stage the source before purging the live destination. If a named safety
     // part disappears or becomes unreadable, no live data may be purged first.
@@ -1987,12 +2667,17 @@ static BOOL wq_replace_part(NSString *src, NSString *dst, NSString **error)
         [NSFileManager.defaultManager removeItemAtPath:staging error:nil];
         return NO;
     }
-    unsigned long long ignored = 0;
-    BOOL ok = wq_purge_and_verify(dst, &ignored, error);
-    if (ok) {
-        ok = wq_copy_part_and_verify(staging, dst, NULL, error);
-        if (!ok && error && !*error) *error = [NSString stringWithFormat:@"Could not restore %@", dst.lastPathComponent];
+    BOOL ok = wq_install_part(staging, dst, NO, error);
+    if (!ok && lenient) {
+        // The copy this comes from was taken while the app was writing, with
+        // the user's consent: the app is probably still writing now, and
+        // giving up here leaves the part purged or half filled.
+        wq_log(@"restore: putting %@ back strictly failed (%@); trying again without requiring it to hold still",
+               dst.lastPathComponent, error && *error ? *error : @"no reason");
+        if (error) *error = nil;
+        ok = wq_install_part(staging, dst, YES, error);
     }
+    if (!ok && error && !*error) *error = [NSString stringWithFormat:@"Could not restore %@", dst.lastPathComponent];
     [NSFileManager.defaultManager removeItemAtPath:staging error:nil];
     return ok;
 }
@@ -2229,6 +2914,82 @@ static NSDictionary<NSString *, NSString *> *wq_backup_edited_parts(NSString *ba
     return edited;
 }
 
+// What a restore of `backup` would change in the live data: paths (with their
+// part in front, e.g. "Library/Preferences/a.plist") that changed, are new or
+// were deleted since the backup, and files that couldn't be read. Nothing is
+// written. nil with *error when the backup or the live data can't be read.
+static NSDictionary<NSString *, NSArray<NSString *> *> *wq_compare_backup_with_live(NSString *backup, NSString *bundleID, NSString *container,
+                                                                                    void (^progress)(NSString *part, NSUInteger done, NSUInteger total),
+                                                                                    NSString **error)
+{
+    NSArray<NSString *> *parts = nil;
+    NSDictionary *manifest = nil;
+    if (!wq_validate_backup(backup, bundleID, YES, &parts, &manifest, NULL, error)) return nil;
+    wq_grant(container);
+    if (!wq_list(container, NULL)) {
+        if (error) *error = WQLocalized(@"WQ Files has no access to the current data right now. Try again.");
+        return nil;
+    }
+    NSDictionary *recordedParts = wq_backup_listing(backup);
+    BOOL group = WQAppsSupportIsGroupID(bundleID);
+    NSMutableDictionary<NSString *, NSMutableArray<NSString *> *> *all = [NSMutableDictionary new];
+    for (NSString *kind in @[@"changed", @"new", @"deleted", @"unreadable"]) all[kind] = [NSMutableArray new];
+    for (NSString *part in parts) {
+        // A backup made before listings existed: take the listing from its files now.
+        id recorded = recordedParts[part];
+        if (![recorded isKindOfClass:NSDictionary.class]) {
+            NSMutableDictionary<NSString *, NSString *> *fresh = [NSMutableDictionary new];
+            BOOL exists = NO;
+            if (!WQAppsSupportTreeContentSignatureListing([backup stringByAppendingPathComponent:part], &exists, fresh, error) || !exists) {
+                if (error && !*error) *error = WQLocalizedFormat(@"Cannot access %@", part);
+                return nil;
+            }
+            recorded = fresh;
+        }
+        NSString *live = wq_part_path(container, part);
+        NSDictionary<NSString *, NSArray<NSString *> *> *diff = nil;
+        struct stat st;
+        if (!wq_stat(live, &st)) {
+            // The app has no such folder now: everything in the backup's part is gone.
+            diff = @{ @"deleted": [[recorded allKeys] sortedArrayUsingSelector:@selector(compare:)] };
+        } else {
+            diff = WQAppsSupportCompareListingWithTree(recorded, live, nil, ^(NSUInteger done, NSUInteger total) {
+                if (progress) progress(part, done, total);
+            });
+            if (!diff) {
+                if (error) *error = WQLocalizedFormat(@"Cannot access %@", part);
+                return nil;
+            }
+        }
+        for (NSString *kind in all)
+            for (NSString *relative in diff[kind])
+                [all[kind] addObject:group ? relative : [part stringByAppendingPathComponent:relative]];
+    }
+    // A part the backup doesn't hold: unless the backup was imported, the
+    // restore empties it, so everything in it now is "new" (and would go).
+    if (WQAppsSupportRestorePurgesMissingPart(manifest[@"Reason"])) {
+        for (NSString *part in WQAppsSupportBackupParts(bundleID)) {
+            if ([parts containsObject:part]) continue;
+            NSString *live = wq_part_path(container, part);
+            struct stat st;
+            if (!wq_stat(live, &st)) continue;   // the app has none now either
+            NSDictionary<NSString *, NSArray<NSString *> *> *diff = WQAppsSupportCompareListingWithTree(@{}, live, nil, ^(NSUInteger done, NSUInteger total) {
+                if (progress) progress(part, done, total);
+            });
+            if (!diff) {
+                if (error) *error = WQLocalizedFormat(@"Cannot access %@", part);
+                return nil;
+            }
+            for (NSString *relative in diff[@"new"])
+                [all[@"new"] addObject:group ? relative : [part stringByAppendingPathComponent:relative]];
+        }
+    }
+    wq_log(@"compare %@ with backup %@: %lu changed, %lu new, %lu deleted, %lu unreadable", bundleID, backup.lastPathComponent,
+           (unsigned long)all[@"changed"].count, (unsigned long)all[@"new"].count,
+           (unsigned long)all[@"deleted"].count, (unsigned long)all[@"unreadable"].count);
+    return all;
+}
+
 static BOOL wq_rollback_safety(NSString *container, NSString *bundleID, NSString *safety,
                                dev_t expectedDevice, ino_t expectedInode, NSString **error)
 {
@@ -2244,6 +3005,9 @@ static BOOL wq_rollback_safety(NSString *container, NSString *bundleID, NSString
         !wq_validate_backup(safety, bundleID, NO, &parts, &safetyManifest, NULL, error) ||
         !wq_validate_backup_hashes(safety, parts, safetyManifest, error)) return NO;
     BOOL ok = YES;
+    // A copy taken while the app was writing: the same app can't be expected
+    // to hold still while its data is put back.
+    BOOL lenient = [safetyManifest[kBackupTakenWhileChanging] isEqual:@YES];
     for (NSString *part in WQAppsSupportBackupParts(bundleID)) {
         NSString *saved = [safety stringByAppendingPathComponent:part];
         NSString *dst = wq_part_path(container, part);
@@ -2252,12 +3016,12 @@ static BOOL wq_rollback_safety(NSString *container, NSString *bundleID, NSString
             break;
         }
         if ([parts containsObject:part]) {
-            if (!wq_replace_part(saved, dst, error)) ok = NO;
-        } else {
-            unsigned long long ignored = 0;
-            if (!wq_purge_and_verify(dst, &ignored, error)) {
-                ok = NO;
-            }
+            if (!wq_replace_part(saved, dst, lenient, error)) ok = NO;
+        } else if (!wq_empty_part(dst, NO, error)) {
+            // Strict first, as above; a part the copy doesn't hold was absent
+            // (or appeared mid-copy) and is emptied as far as it goes.
+            if (lenient) { if (error) *error = nil; ok = wq_empty_part(dst, YES, error); }
+            else ok = NO;
         }
         if (!ok) break;
     }
@@ -2360,14 +3124,47 @@ NSString *wq_recover_interrupted_restore(void)
     return [NSString stringWithFormat:WQLocalized(@"An interrupted restore of %@ was recovered from its safety backup."), bundleID];
 }
 
-- (void)restore:(WQAppItem *)app from:(NSString *)backup title:(NSString **)title message:(NSString **)message
+// Runs the restore (on the I/O queue) and shows its outcome. When the current
+// data can't be copied first because the app keeps writing, nothing was
+// changed yet: the user decides whether to go on with a copy taken as it comes.
+- (void)runRestore:(WQAppItem *)app from:(NSString *)backup accepting:(NSDictionary<NSString *, NSString *> *)accepted
+        tolerating:(BOOL)tolerate
 {
-    [self restore:app from:backup accepting:nil title:title message:message];
+    BOOL keptChanging = NO;
+    NSString *title = nil, *message = nil;
+    wq_restore_backup(app, backup, accepted, tolerate, &keptChanging, NULL, &title, &message);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!keptChanging || tolerate) { [self finish:title message:message]; return; }
+        [self setBusy:NO status:nil];
+        NSString *body = app.isGroup
+            ? WQLocalizedFormat(@"The files in the App Group %@ kept changing, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose every app that uses the group and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back.", app.bundleID)
+            : WQLocalizedFormat(@"%@ kept changing its files, so WQ Files could not make a clean copy of the current data before the restore. Nothing was changed.\n\nClose the app (swipe it away in the app switcher), wait a moment and try again. Or restore anyway: the copy of the current data is then taken as it is, and files being written at that moment may be incomplete in it. That copy is only needed to put the current data back.", app.name);
+        UIAlertController *ask = wq_alert_controller(@"Current Data Keeps Changing", body, UIAlertControllerStyleAlert);
+        [ask addAction:wq_alert_action(WQLocalized(@"Cancel"), UIAlertActionStyleCancel, ^(UIAlertAction *__unused a) { [self scan]; })];
+        [ask addAction:wq_alert_action(WQLocalized(@"Try Again"), UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
+            [self setBusy:YES status:WQLocalizedFormat(@"Restoring %@…", app.name)];
+            dispatch_async(wq_io(), ^{ [self runRestore:app from:backup accepting:accepted tolerating:NO]; });
+        })];
+        [ask addAction:wq_alert_action(WQLocalized(@"Restore Anyway"), UIAlertActionStyleDestructive, ^(UIAlertAction *__unused a) {
+            wq_log(@"restore %@: the user chose to restore although the current data keeps changing", app.bundleID);
+            [self setBusy:YES status:WQLocalizedFormat(@"Restoring %@…", app.name)];
+            dispatch_async(wq_io(), ^{ [self runRestore:app from:backup accepting:accepted tolerating:YES]; });
+        })];
+        [self presentViewController:ask animated:YES completion:nil];
+    });
 }
 
-- (void)restore:(WQAppItem *)app from:(NSString *)backup accepting:(NSDictionary<NSString *, NSString *> *)accepted
-          title:(NSString **)title message:(NSString **)message
+// The restore itself, for the app's own screens and the Shortcuts action.
+// *restored (optional) says whether the app now holds the backup's data.
+// *keptChanging (optional): nothing was changed, because the current data
+// couldn't be copied while the app kept writing; `tolerateChanging` runs it
+// again accepting such a copy, once the user agreed.
+static void wq_restore_backup(WQAppItem *app, NSString *backup, NSDictionary<NSString *, NSString *> *accepted,
+                              BOOL tolerateChanging, BOOL *keptChanging,
+                              BOOL *restored, NSString **title, NSString **message)
 {
+    if (restored) *restored = NO;
+    if (keptChanging) *keptChanging = NO;
     // 1. Validate all typed manifest fields and all required parts before any
     // safety backup, journal, purge, or replacement is allowed.
     NSArray<NSString *> *parts = nil;
@@ -2399,9 +3196,11 @@ NSString *wq_recover_interrupted_restore(void)
     }
     // 2. Keep the current data and a durable recovery journal before touching
     // anything, so both ordinary failures and process termination are covered.
-    NSString *safety = wq_make_app_backup(app.bundleID, app.container, app.containerDevice,
-                                           app.containerInode, kBackupReasonBeforeRestore, &error);
+    BOOL sourceKeptChanging = NO;
+    NSString *safety = wq_make_app_backup_tolerating(app.bundleID, app.container, app.containerDevice, app.containerInode,
+                                                      kBackupReasonBeforeRestore, tolerateChanging, &sourceKeptChanging, &error);
     if (!safety) {
+        if (keptChanging) *keptChanging = sourceKeptChanging;
         *title = WQLocalized(@"Not restored");
         *message = WQLocalizedFormat(@"The current data couldn't be backed up first (%@). Nothing was changed.", error ?: WQLocalized(@"see Log"));
         return;
@@ -2447,17 +3246,21 @@ NSString *wq_recover_interrupted_restore(void)
             break;
         }
         if ([restorePlan[part] boolValue]) {
-            unsigned long long ignored = 0;
-            if (!wq_purge_and_verify(dst, &ignored, &error) ||
-                !wq_copy_part_and_verify(src, dst, NULL, &error)) { ok = NO; break; }
+            // With the user's consent to restore while the app writes, a part
+            // that doesn't hold still is not a failure (see wq_install_part).
+            BOOL installed = wq_install_part(src, dst, NO, &error);
+            if (!installed && tolerateChanging) {
+                wq_log(@"restore %@: %@ did not hold still (%@); installing the backup over it", app.bundleID, part, error ?: @"no reason");
+                error = nil;
+                installed = wq_install_part(src, dst, YES, &error);
+            }
+            if (!installed) { ok = NO; break; }
         } else if (!purgeMissing) {
             wq_log(@"restore %@: the imported backup holds no %@; the app's %@ is left as it is", app.bundleID, part, part);
-        } else {
-            unsigned long long ignored = 0;
-            if (!wq_purge_and_verify(dst, &ignored, &error)) {
-                ok = NO;
-                break;
-            }
+        } else if (!wq_empty_part(dst, NO, &error)) {
+            if (!tolerateChanging) { ok = NO; break; }
+            error = nil;
+            (void)wq_empty_part(dst, YES, &error);
         }
     }
     [fm removeItemAtPath:staging error:nil];
@@ -2471,6 +3274,7 @@ NSString *wq_recover_interrupted_restore(void)
             if (!removed) wq_log(@"restore %@: journal cleanup pending (%@)", app.bundleID, removeError);
             wq_log(@"restore %@ from %@: OK", app.bundleID, backup.lastPathComponent);
             *title = WQLocalized(@"Restored");
+            if (restored) *restored = YES;
             NSString *cleanup = removed ? @"" : WQLocalized(@" The recovery journal is committed and will be cleaned up at the next launch.");
             // Keep Data Before Restore off: the safety backup was only needed
             // while the restore could still fail. Kept while the journal still

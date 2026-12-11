@@ -47,6 +47,57 @@ static inline NSString *WQStoreIconsCountry(NSString *_Nullable regionCode)
     return code;
 }
 
+// The App Store most people writing a language use, for one preferred-language
+// tag ("zh-Hans-US", "ja_JP", "ko"); nil when unknown. iOS appends the device
+// region to these tags, so for the languages below the region subtag only
+// decides between stores of the same language (zh-Hant: hk, mo or tw).
+static inline NSString *_Nullable WQStoreIconsLanguageCountry(NSString *_Nullable tag)
+{
+    if (![tag isKindOfClass:NSString.class] || tag.length > 64) return nil;
+    NSArray<NSString *> *parts = [tag componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"-_"]];
+    NSString *lang = parts.firstObject.lowercaseString;
+    NSString *script = nil, *region = nil;
+    for (NSUInteger i = 1; i < parts.count; i++) {
+        if (parts[i].length == 4 && !script) script = parts[i].lowercaseString;
+        else if (parts[i].length == 2 && !region) region = parts[i].lowercaseString;
+    }
+    if ([lang isEqualToString:@"zh"]) {
+        BOOL traditional = [script isEqualToString:@"hant"] ||
+            (!script && ([region isEqualToString:@"tw"] || [region isEqualToString:@"hk"] || [region isEqualToString:@"mo"]));
+        if (!traditional) return @"cn";
+        return ([region isEqualToString:@"hk"] || [region isEqualToString:@"mo"]) ? region : @"tw";
+    }
+    static NSDictionary<NSString *, NSString *> *stores;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        stores = @{ @"ja": @"jp", @"ko": @"kr", @"vi": @"vn", @"th": @"th", @"ru": @"ru", @"tr": @"tr",
+                    @"id": @"id", @"ms": @"my", @"hi": @"in", @"uk": @"ua", @"he": @"il", @"el": @"gr",
+                    @"pl": @"pl", @"cs": @"cz", @"hu": @"hu", @"ro": @"ro", @"bg": @"bg", @"fil": @"ph",
+                    @"bn": @"bd", @"ur": @"pk", @"ta": @"in", @"sv": @"se", @"da": @"dk", @"nb": @"no",
+                    @"fi": @"fi", @"et": @"ee", @"lv": @"lv", @"lt": @"lt", @"sk": @"sk", @"sl": @"si",
+                    @"hr": @"hr", @"sr": @"rs", @"is": @"is", @"ar": @"sa", @"de": @"de", @"fr": @"fr",
+                    @"it": @"it", @"nl": @"nl" };
+    });
+    return stores[lang ?: @""];
+}
+
+// Stores to ask, after the region's own, for apps it doesn't have: those of
+// the first two preferred languages, then the US store (which has most apps).
+static inline NSArray<NSString *> *WQStoreIconsFallbackCountries(NSString *_Nullable regionCode, NSArray *_Nullable preferredLanguages)
+{
+    NSString *home = WQStoreIconsCountry(regionCode);
+    NSMutableOrderedSet<NSString *> *stores = [NSMutableOrderedSet new];
+    NSUInteger looked = 0;
+    for (id tag in [preferredLanguages isKindOfClass:NSArray.class] ? preferredLanguages : @[]) {
+        if (looked++ == 2) break;
+        NSString *store = WQStoreIconsLanguageCountry(tag);
+        if (store) [stores addObject:store];
+    }
+    [stores addObject:@"us"];
+    [stores removeObject:home];
+    return stores.array;
+}
+
 static inline NSURL *_Nullable WQStoreIconsLookupURL(NSArray<NSString *> *bundleIDs, NSString *country)
 {
     if (!bundleIDs.count || bundleIDs.count > WQStoreIconsBatch) return nil;
@@ -74,14 +125,16 @@ static inline NSURL *_Nullable WQStoreIconsArtworkURL(id _Nullable value)
 }
 
 // Bundle id (as asked) -> icon URL, from a lookup response. Ids that weren't
-// asked for, and entries without a usable icon, are left out.
-static inline NSDictionary<NSString *, NSURL *> *WQStoreIconsArtwork(NSData *_Nullable json, NSArray<NSString *> *asked)
+// asked for, and entries without a usable icon, are left out. Nil when the
+// response isn't a lookup answer at all: that says nothing about which apps
+// the store has, so nothing may be recorded as missing.
+static inline NSDictionary<NSString *, NSURL *> *_Nullable WQStoreIconsArtwork(NSData *_Nullable json, NSArray<NSString *> *asked)
 {
     NSMutableDictionary<NSString *, NSURL *> *found = [NSMutableDictionary new];
-    if (json.length == 0 || json.length > WQStoreIconsMaxResponseBytes) return found;
+    if (json.length == 0 || json.length > WQStoreIconsMaxResponseBytes) return nil;
     id root = [NSJSONSerialization JSONObjectWithData:json options:0 error:NULL];
     NSArray *results = [root isKindOfClass:NSDictionary.class] ? root[@"results"] : nil;
-    if (![results isKindOfClass:NSArray.class]) return found;
+    if (![results isKindOfClass:NSArray.class]) return nil;
     NSMutableDictionary<NSString *, NSString *> *byLower = [NSMutableDictionary new];
     for (NSString *bid in asked) byLower[bid.lowercaseString] = bid;
     for (id result in results) {
@@ -91,6 +144,52 @@ static inline NSDictionary<NSString *, NSURL *> *WQStoreIconsArtwork(NSData *_Nu
         if (!key || found[key]) continue;
         NSURL *art = WQStoreIconsArtworkURL(result[@"artworkUrl100"]) ?: WQStoreIconsArtworkURL(result[@"artworkUrl60"]);
         if (art) found[key] = art;
+    }
+    return found;
+}
+
+// Choose Icon… (long-press an app): search one store by name, for sideloaded
+// apps whose bundle id isn't in the App Store. Sends only the search text and
+// the store's country.
+enum { WQStoreIconsSearchLimit = 25, WQStoreIconsSearchTermMax = 100 };
+
+static inline NSURL *_Nullable WQStoreIconsSearchURL(NSString *_Nullable term, NSString *_Nullable country)
+{
+    if (![term isKindOfClass:NSString.class]) return nil;
+    NSString *trimmed = [term stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (!trimmed.length || trimmed.length > WQStoreIconsSearchTermMax) return nil;
+    NSURLComponents *url = [NSURLComponents componentsWithString:@"https://itunes.apple.com/search"];
+    url.queryItems = @[[NSURLQueryItem queryItemWithName:@"term" value:trimmed],
+                       [NSURLQueryItem queryItemWithName:@"country" value:WQStoreIconsCountry(country)],
+                       [NSURLQueryItem queryItemWithName:@"entity" value:@"software"],
+                       [NSURLQueryItem queryItemWithName:@"limit" value:[NSString stringWithFormat:@"%d", WQStoreIconsSearchLimit]]];
+    return url.URL;
+}
+
+// Search results, in order: @{ @"name", @"seller" (may be ""), @"bundleId",
+// @"artwork" (NSURL) }. Entries without a name, a bundle id or a usable icon,
+// and bundle ids already listed (by an earlier store), are left out. Nil when
+// the response isn't a search answer (not "no apps found").
+static inline NSArray<NSDictionary *> *_Nullable WQStoreIconsSearchResults(NSData *_Nullable json, NSMutableSet<NSString *> *_Nullable seen)
+{
+    NSMutableArray<NSDictionary *> *found = [NSMutableArray new];
+    if (json.length == 0 || json.length > WQStoreIconsMaxResponseBytes) return nil;
+    id root = [NSJSONSerialization JSONObjectWithData:json options:0 error:NULL];
+    NSArray *results = [root isKindOfClass:NSDictionary.class] ? root[@"results"] : nil;
+    if (![results isKindOfClass:NSArray.class]) return nil;
+    NSMutableSet<NSString *> *listed = seen ?: [NSMutableSet new];
+    for (id result in results) {
+        if (found.count == WQStoreIconsSearchLimit) break;
+        if (![result isKindOfClass:NSDictionary.class]) continue;
+        id name = result[@"trackName"], bid = result[@"bundleId"], seller = result[@"sellerName"] ?: result[@"artistName"];
+        if (![name isKindOfClass:NSString.class] || ![(NSString *)name length] || [(NSString *)name length] > 300) continue;
+        if (![bid isKindOfClass:NSString.class] || ![(NSString *)bid length] || [(NSString *)bid length] > 300) continue;
+        if ([listed containsObject:[(NSString *)bid lowercaseString]]) continue;
+        NSURL *art = WQStoreIconsArtworkURL(result[@"artworkUrl100"]) ?: WQStoreIconsArtworkURL(result[@"artworkUrl60"]);
+        if (!art) continue;
+        if (![seller isKindOfClass:NSString.class] || [(NSString *)seller length] > 300) seller = @"";
+        [listed addObject:[(NSString *)bid lowercaseString]];
+        [found addObject:@{ @"name": name, @"seller": seller, @"bundleId": bid, @"artwork": art }];
     }
     return found;
 }

@@ -5,8 +5,9 @@
 //  What the Shortcuts actions (WQShortcuts.swift, App Intents) do. Each call
 //  runs the same code as the matching action in the app, on the same serial
 //  I/O queue, and follows the same rules: Allow Deleting, backups of deleted
-//  and replaced files, never replacing an item by accident. Everything that
-//  changes files also needs Settings → Allow Shortcuts to Change Files.
+//  and replaced files, never replacing an item by accident. Reading needs
+//  Settings → Allow Shortcuts to Read Files, changing files Allow Shortcuts
+//  to Change Files; both are off until the user turns them on.
 //
 //  Foundation types only: this header is the Swift bridging header.
 //
@@ -22,7 +23,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) BOOL ok;
 @property (nonatomic, copy, nullable) NSString *message;
 @property (nonatomic, copy, nullable) NSString *path;              // the item made, moved or renamed
-@property (nonatomic, copy, nullable) NSArray<NSString *> *paths;  // List Folder
+@property (nonatomic, copy, nullable) NSArray<NSString *> *paths;  // List Folder, List App Backups
 @property (nonatomic) unsigned long long bytes;                    // Clean Caches: bytes freed
 @end
 
@@ -30,13 +31,20 @@ NS_ASSUME_NONNULL_BEGIN
 BOOL wq_shortcuts_may_change(void);
 void wq_set_shortcuts_may_change(BOOL allowed);
 
-// Reading: always allowed.
+// Settings → Allow Shortcuts to Read Files (off until the user turns it on).
+BOOL wq_shortcuts_may_read(void);
+void wq_set_shortcuts_may_read(BOOL allowed);
+
+// Reading: needs Allow Shortcuts to Read Files.
 WQShortcutResult *wq_shortcut_list(NSString *folder);
 // Copies a file to a temporary place of WQ Files' own and gives that path.
 WQShortcutResult *wq_shortcut_export(NSString *path);
 
 // Changing: need the setting. Copy and Save give "Name 2" for a name that
 // is taken; Move, Rename and New Folder refuse it.
+// Copy and Move also need Allow Shortcuts to Read Files: they take data out
+// of where it was. No changing action touches WQ Files' own container
+// outside its Documents folder.
 WQShortcutResult *wq_shortcut_copy(NSString *path, NSString *toFolder);
 WQShortcutResult *wq_shortcut_move(NSString *path, NSString *toFolder);
 WQShortcutResult *wq_shortcut_rename(NSString *path, NSString *newName);
@@ -52,6 +60,15 @@ WQShortcutResult *wq_shortcut_delete(NSString *path);
 WQShortcutResult *wq_shortcut_clean_caches(NSString *bundleID);
 // Backs up Documents and Library like Apps → Back Up. Needs the setting.
 WQShortcutResult *wq_shortcut_backup_app(NSString *bundleID);
+// Backs up an App Group's folder like App Groups… → Back Up Data. Needs the setting.
+WQShortcutResult *wq_shortcut_backup_group(NSString *groupID);
+// Restores a backup of WQ Files' own, named by its folder, into its app or
+// App Group; `path` is the data folder. Needs the setting. Refuses a backup
+// the app would ask about first (unverified, or edited after it was made).
+WQShortcutResult *wq_shortcut_restore_backup(NSString *backupPath);
+// The backups WQ Files holds for an app or App Group, newest first (`paths`).
+// Reading: needs Allow Shortcuts to Read Files. No backups is an empty list, not a failure.
+WQShortcutResult *wq_shortcut_list_backups(NSString *identifier);
 
 // What an action needs: nothing, the Shortcuts setting, or that and Allow Deleting.
 typedef NS_ENUM(NSInteger, WQShortcutGate) { WQShortcutGateRead = 0, WQShortcutGateChange, WQShortcutGateDelete };

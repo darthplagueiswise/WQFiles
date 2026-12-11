@@ -24,6 +24,7 @@
 #import <fcntl.h>
 #import <string.h>
 #import <stdatomic.h>
+#import <sys/attr.h>
 #import <sys/clonefile.h>
 #import <sys/stat.h>
 #import <sys/mount.h>
@@ -953,6 +954,26 @@ NSString *wq_sqlite_family_refusal(NSString *path)
     return wq_sqlite_family_refusal_text(path.lastPathComponent, wq_sqlite_family_locked_member(path));
 }
 
+// A database nobody has open can still keep committed rows in its -wal (or
+// a hot -journal) that aren't in the main file yet. Moving or renaming the
+// main file or that companion alone splits them and loses those rows.
+NSString *wq_sqlite_family_pending_refusal(NSString *path)
+{
+    NSString *name = path.lastPathComponent;
+    NSString *base = wq_sqlite_family_base(name);
+    if ([name hasSuffix:@"-shm"]) return nil;   // rebuilt by SQLite, holds no rows
+    NSString *dir = path.stringByDeletingLastPathComponent;
+    struct stat st;
+    if (lstat([dir stringByAppendingPathComponent:base].fileSystemRepresentation, &st) != 0 || !S_ISREG(st.st_mode)) return nil;
+    for (NSString *suffix in @[@"-wal", @"-journal"]) {
+        NSString *companion = [base stringByAppendingString:suffix];
+        if (lstat([dir stringByAppendingPathComponent:companion].fileSystemRepresentation, &st) == 0 &&
+            S_ISREG(st.st_mode) && st.st_size > 0)
+            return WQLocalizedFormat(@"Not changed: %@ holds changes of the same SQLite database that aren't in %@ yet. Moving or renaming one of its files alone would lose them.", companion, base);
+    }
+    return nil;
+}
+
 NSString *wq_sqlite_family_skipped_text(NSString *failedName)
 {
     return WQLocalizedFormat(@"Not changed: %@ of the same SQLite database failed, and its files are only changed together.", failedName);
@@ -1292,6 +1313,20 @@ BOOL wq_write_from_file_with_backup(NSString *path, NSString *source, NSString *
 BOOL wq_write_from_file_if_unchanged(NSString *path, NSString *source, NSDictionary *expected, NSString **errorText)
 {
     return wq_write_from_file_checked(path, source, expected, NULL, errorText);
+}
+
+BOOL wq_replace_file_from(NSString *path, NSString *source, BOOL *replaceable, NSString **errorText)
+{
+    *replaceable = NO;
+    NSDictionary *version = wq_file_version(path);   // lstat: a link is not a regular file
+    if (!version) return NO;
+    *replaceable = YES;
+    // New bytes under an old -wal would be read with the old rows applied.
+    NSString *refusal = wq_sqlite_family_pending_refusal(path);
+    if (refusal) { if (errorText) *errorText = refusal; return NO; }
+    BOOL ok = wq_write_from_file_checked(path, source, version, NULL, errorText);
+    wq_log(@"replace upload: %@: %@", path, ok ? @"OK" : errorText && *errorText ? *errorText : @"failed");
+    return ok;
 }
 
 static BOOL wq_write_from_file_checked(NSString *path, NSString *source, NSDictionary *expected,
@@ -2058,6 +2093,11 @@ BOOL wq_delete_tree(NSString *path, BOOL (^cancelled)(void), void (^progress)(NS
     return wq_delete_tree_expecting(path, nil, cancelled, progress, deleted, backupUnit, errorText);
 }
 
+static NSString *wq_dirent_name(const struct dirent *entry)
+{
+    return [NSFileManager.defaultManager stringWithFileSystemRepresentation:entry->d_name length:strlen(entry->d_name)] ?: @"?";
+}
+
 WQTreeCount wq_tree_count(NSString *path, NSUInteger limit)
 {
     WQTreeCount count = { 0, 0, 0, WQTreeCountExact };
@@ -2071,21 +2111,38 @@ WQTreeCount wq_tree_count(NSString *path, NSUInteger limit)
         else count.other = 1;
         return count;
     }
+    // Entries are read one at a time and counting stops at the limit even in
+    // the middle of a folder: a flat folder of a million files costs no more
+    // than `limit` stat calls and is never held in memory as a whole.
     NSMutableArray<NSString *> *pending = [NSMutableArray arrayWithObject:path];
-    while (pending.count) @autoreleasepool {
-        if (count.regular + count.other >= limit) { count.state = WQTreeCountLimited; break; }
+    BOOL limited = NO;
+    while (pending.count && !limited) @autoreleasepool {
+        if (count.regular + count.other >= limit) { limited = YES; break; }
         NSString *dir = pending.lastObject;
         [pending removeLastObject];
-        NSArray<NSString *> *children = wq_list(dir, NULL);
-        if (!children) { count.state = WQTreeCountUnreadable; continue; }
-        for (NSString *child in children) {
-            NSString *p = [dir stringByAppendingPathComponent:child];
-            if (!wq_stat(p, &st)) { if (errno != ENOENT) count.state = WQTreeCountUnreadable; continue; }
-            if (S_ISDIR(st.st_mode)) [pending addObject:p];
-            else if (S_ISREG(st.st_mode)) { count.regular++; count.bytes += (unsigned long long)st.st_size; }
+        DIR *listing = opendir(dir.fileSystemRepresentation);
+        if (!listing && wq_is_denied(errno) && wq_grant(dir)) listing = opendir(dir.fileSystemRepresentation);
+        if (!listing) { count.state = WQTreeCountUnreadable; continue; }
+        struct dirent *entry;
+        errno = 0;
+        while ((entry = readdir(listing))) @autoreleasepool {
+            if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+            if (count.regular + count.other >= limit) { limited = YES; break; }
+            struct stat cs;
+            NSString *p = nil;
+            if (fstatat(dirfd(listing), entry->d_name, &cs, AT_SYMLINK_NOFOLLOW) != 0) {
+                p = [dir stringByAppendingPathComponent:wq_dirent_name(entry)];
+                if (!wq_stat(p, &cs)) { if (errno != ENOENT) count.state = WQTreeCountUnreadable; errno = 0; continue; }
+            }
+            if (S_ISDIR(cs.st_mode)) [pending addObject:p ?: [dir stringByAppendingPathComponent:wq_dirent_name(entry)]];
+            else if (S_ISREG(cs.st_mode)) { count.regular++; count.bytes += (unsigned long long)cs.st_size; }
             else count.other++;
+            errno = 0;
         }
+        if (!entry && errno != 0) count.state = WQTreeCountUnreadable;
+        closedir(listing);
     }
+    if (limited && count.state != WQTreeCountUnreadable) count.state = WQTreeCountLimited;
     // An unreadable part outranks the limit: the totals are not even a lower
     // bound for what the delete will meet there.
     return count;
@@ -2207,6 +2264,10 @@ BOOL wq_rename_expecting(NSString *path, NSString *newName, NSDictionary<NSStrin
         NSString *refusal = wq_sqlite_family_refusal([path.stringByDeletingLastPathComponent stringByAppendingPathComponent:newName]);
         if (refusal) { if (errorText) *errorText = refusal; return NO; }
     }
+    // As for delete and write: renaming one file of a database another app
+    // has open leaves its committed -wal rows behind.
+    NSString *sourceRefusal = wq_sqlite_family_refusal(path) ?: wq_sqlite_family_pending_refusal(path);
+    if (sourceRefusal) { if (errorText) *errorText = sourceRefusal; return NO; }
     NSString *parentPath = path.stringByDeletingLastPathComponent;
     int parent = wq_open_directory_flags(parentPath, O_SEARCH);
     if (parent < 0) { if (errorText) *errorText = wq_errno(errno); return NO; }
@@ -2294,7 +2355,22 @@ BOOL wq_chmod_expecting(NSString *path, mode_t mode, NSDictionary<NSString *, NS
     return ok;
 }
 
+static BOOL wq_move_impl(NSString *path, NSString *destDir, NSDictionary<NSString *, NSNumber *> *identity,
+                         BOOL wholeSet, NSString **errorText);
+
 BOOL wq_move_expecting(NSString *path, NSString *destDir, NSDictionary<NSString *, NSNumber *> *identity, NSString **errorText)
+{
+    return wq_move_impl(path, destDir, identity, NO, errorText);
+}
+
+BOOL wq_move_set_member_expecting(NSString *path, NSString *destDir, NSDictionary<NSString *, NSNumber *> *identity,
+                                  NSString **errorText)
+{
+    return wq_move_impl(path, destDir, identity, YES, errorText);
+}
+
+static BOOL wq_move_impl(NSString *path, NSString *destDir, NSDictionary<NSString *, NSNumber *> *identity,
+                         BOOL wholeSet, NSString **errorText)
 {
     NSString *source = WQCanonicalVarPath(path), *target = WQCanonicalVarPath(destDir);
     NSString *name = source.lastPathComponent;
@@ -2323,6 +2399,10 @@ BOOL wq_move_expecting(NSString *path, NSString *destDir, NSDictionary<NSString 
         NSString *refusal = wq_sqlite_family_refusal([target stringByAppendingPathComponent:name]);
         if (refusal) { if (errorText) *errorText = refusal; return NO; }
     }
+    // As for delete and write: moving one file of a database another app has
+    // open leaves its committed -wal rows behind.
+    NSString *sourceRefusal = wq_sqlite_family_refusal(source) ?: (wholeSet ? nil : wq_sqlite_family_pending_refusal(source));
+    if (sourceRefusal) { if (errorText) *errorText = sourceRefusal; return NO; }
     int from = wq_open_directory_flags(sourceParent, O_SEARCH);
     if (from < 0) { if (errorText) *errorText = wq_errno(errno); return NO; }
     int to = wq_open_directory_flags(target, O_SEARCH);
@@ -3580,6 +3660,194 @@ BOOL wq_stat(NSString *path, struct stat *st)
     return NO;
 }
 
+#ifdef WQ_ACCESS_TESTING
+static BOOL wq_test_measure_without_bulk;   // the tests run both readers
+// The tests make the bulk call fail: 1 the call itself on every other batch,
+// 2 every third entry (as an error the kernel reports for that entry).
+static int wq_test_measure_bulk_failure;
+#endif
+
+// Opens a folder for measuring. Opened directly: the children come from this
+// walk (lstat types), so a component can only be a link after a swap, and
+// measuring never writes. Walking every path from "/" again cost about ten
+// opens per directory. Sandbox tokens are asked for sparingly: a token for the
+// measured folder covers its subfolders, so a denied subfolder gets at most a
+// few tries per measurement (a failed query isn't remembered by wq_grant and
+// costs two round trips under the global grant lock). EACCES is file
+// permissions, which no token changes.
+static int wq_measure_open(NSString *path, BOOL isRoot, NSUInteger *grantTries)
+{
+    int fd = open(path.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0 && (isRoot ? wq_is_denied(errno) : errno == EPERM && *grantTries < 3)) {
+        int denied = errno;
+        if (!isRoot) (*grantTries)++;
+        if (wq_grant(path)) fd = open(path.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        else errno = denied;
+    }
+    return fd;
+}
+
+// The object types getattrlistbulk reports (enum vtype). The iOS SDK leaves
+// out <sys/vnode.h>, which names them; the values are part of the kernel ABI.
+enum { kWQObjectNone = 0, kWQObjectRegular = 1, kWQObjectDirectory = 2 };
+
+// What the bulk reader couldn't read, for the Log: a few lines per run, so a
+// device where it fails says why without filling the Log.
+static void wq_measure_note_bulk_failure(NSString *what, int err)
+{
+    static atomic_uint logged;
+    if (atomic_fetch_add(&logged, 1) < 20)
+        wq_log(@"measure: bulk read failed for %@ (%@); read with stat instead", what, wq_errno(err));
+}
+
+// One entry as readdir plus fstatat reads it: a regular file's size goes to
+// *total, a folder to `pending`, links and other types are left out.
+static void wq_measure_stat_entry(int fd, const char *name, NSString *path, unsigned long long *total,
+                                  NSMutableArray<NSString *> *pending, NSUInteger *skipped,
+                                  void (^noteLimit)(NSString *what, int err))
+{
+    struct stat st;
+    if (fstatat(fd, name, &st, AT_SYMLINK_NOFOLLOW) != 0) {
+        int err = errno;
+        if (err == ENOENT) (*skipped)++;   // removed since it was listed
+        else noteLimit([path stringByAppendingPathComponent:@(name)], err);
+        return;
+    }
+    if (S_ISREG(st.st_mode)) *total += (unsigned long long)MAX((off_t)0, st.st_size);
+    else if (S_ISDIR(st.st_mode)) {
+        NSString *child = [NSFileManager.defaultManager stringWithFileSystemRepresentation:name length:strlen(name)];
+        if (child) [pending addObject:[path stringByAppendingPathComponent:child]];
+    }
+}
+
+// Adds the sizes of the regular files in the open folder `fd` to *total and
+// its subfolders to `pending`; links are not followed. Closes `fd`. Entries
+// removed since they were listed count in *skipped; anything else that can't
+// be read goes to `noteLimit`.
+//
+// One getattrlistbulk call gives name, type and size of hundreds of entries;
+// readdir with an fstatat per entry needed a call each (about 1.5 times the
+// time for a large tree). The bulk reader never decides that something can't
+// be measured: an entry it reports an error for is read again with fstatat,
+// and a folder it fails on is read again with readdir, as before 0.9.40
+// (Alipay's data showed "size unavailable" in 0.9.40 only).
+static void wq_measure_directory(int fd, NSString *path, WQScanCancellation *cancellation, unsigned long long *total,
+                                 NSMutableArray<NSString *> *pending, NSUInteger *skipped,
+                                 void (^noteLimit)(NSString *what, int err))
+{
+    struct attrlist wanted = {0};
+    wanted.bitmapcount = ATTR_BIT_MAP_COUNT;
+    wanted.commonattr = ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_NAME | ATTR_CMN_ERROR | ATTR_CMN_OBJTYPE;
+    wanted.fileattr = ATTR_FILE_DATALENGTH;
+    BOOL bulk = YES;
+#ifdef WQ_ACCESS_TESTING
+    if (wq_test_measure_without_bulk) bulk = NO;
+#endif
+    // Kept apart until the folder is read to the end: if the bulk call fails
+    // halfway, readdir reads the whole folder again and these are dropped.
+    unsigned long long bulkTotal = 0;
+    NSUInteger bulkSkipped = 0;
+    NSMutableArray<NSString *> *bulkFolders = [NSMutableArray new];
+    // Heap, not stack: this runs on dispatch worker threads.
+    static const size_t kBufferSize = 128 * 1024;
+    char *buffer = bulk ? malloc(kBufferSize) : NULL;
+    if (!buffer) bulk = NO;
+    while (bulk) {
+        if (cancellation.isCancelled) break;
+        int count = getattrlistbulk(fd, &wanted, buffer, kBufferSize, 0);
+#ifdef WQ_ACCESS_TESTING
+        static _Thread_local int batches;
+        if (count > 0 && wq_test_measure_bulk_failure == 1 && batches++ % 2 == 1) { count = -1; errno = EIO; }
+#endif
+        if (count == 0) break;
+        if (count < 0) {
+            if (errno == EINTR) continue;
+            int err = errno;
+            // Not supported here (ENOTSUP, EINVAL) or failed: readdir takes over.
+            if (err != ENOTSUP && err != EINVAL) wq_measure_note_bulk_failure(path, err);
+            bulk = NO;
+            break;
+        }
+        char *entry = buffer;
+        for (int i = 0; i < count; i++) {
+            char *field = entry;
+            uint32_t length;
+            memcpy(&length, field, sizeof(length));
+            field += sizeof(uint32_t);
+            attribute_set_t returned;
+            memcpy(&returned, field, sizeof(returned));
+            field += sizeof(attribute_set_t);
+            uint32_t entryError = 0;
+            if (returned.commonattr & ATTR_CMN_ERROR) {
+                memcpy(&entryError, field, sizeof(entryError));
+                field += sizeof(uint32_t);
+            }
+            const char *name = NULL;
+            if (returned.commonattr & ATTR_CMN_NAME) {
+                attrreference_t reference;
+                memcpy(&reference, field, sizeof(reference));
+                name = field + reference.attr_dataoffset;
+                field += sizeof(attrreference_t);
+            }
+            fsobj_type_t type = kWQObjectNone;
+            BOOL typed = (returned.commonattr & ATTR_CMN_OBJTYPE) != 0;
+            if (typed) {
+                memcpy(&type, field, sizeof(type));
+                field += sizeof(fsobj_type_t);
+            }
+            entry += length;
+#ifdef WQ_ACCESS_TESTING
+            if (wq_test_measure_bulk_failure == 2 && i % 3 == 0) entryError = EPERM;
+#endif
+            if (!name || !name[0]) { noteLimit(path, entryError ?: EIO); continue; }
+            if (!strcmp(name, ".") || !strcmp(name, "..")) continue;
+            BOOL sized = (returned.fileattr & ATTR_FILE_DATALENGTH) != 0;
+            if (entryError || !typed || (type == kWQObjectRegular && !sized)) {
+                // Not answered in bulk: ask for this entry alone.
+                if (entryError && entryError != ENOENT)
+                    wq_measure_note_bulk_failure([path stringByAppendingPathComponent:@(name)], (int)entryError);
+                wq_measure_stat_entry(fd, name, path, &bulkTotal, bulkFolders, &bulkSkipped, noteLimit);
+                continue;
+            }
+            if (type == kWQObjectRegular) {
+                off_t size;
+                memcpy(&size, field, sizeof(size));
+                bulkTotal += (unsigned long long)MAX((off_t)0, size);
+            } else if (type == kWQObjectDirectory) {
+                NSString *child = [NSFileManager.defaultManager stringWithFileSystemRepresentation:name length:strlen(name)];
+                if (child) [bulkFolders addObject:[path stringByAppendingPathComponent:child]];
+            }
+        }
+    }
+    free(buffer);
+    if (bulk || cancellation.isCancelled) {
+        *total += bulkTotal;
+        *skipped += bulkSkipped;
+        [pending addObjectsFromArray:bulkFolders];
+        close(fd);
+        return;
+    }
+    // From the start again: what the bulk call read before it failed is dropped.
+    if (lseek(fd, 0, SEEK_SET) < 0) { int err = errno; close(fd); noteLimit(path, err); return; }
+
+    DIR *stream = fdopendir(fd);
+    if (!stream) { int err = errno; close(fd); noteLimit(path, err); return; }
+    rewinddir(stream);
+    struct dirent *entry;
+    errno = 0;
+    while ((entry = readdir(stream))) {
+        if (cancellation.isCancelled) break;
+        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+        if (entry->d_type == DT_LNK) continue;
+        wq_measure_stat_entry(fd, entry->d_name, path, total, pending, skipped, noteLimit);
+        errno = 0;
+    }
+    if (errno) noteLimit(path, errno);
+    closedir(stream);
+}
+
+// The plain measurement (Show Folder Sizes, App Group sizes): the same walk as
+// the resumable one below, without its journal and queue trips.
 WQMeasureResult wq_measure_tree(NSString *dir, WQScanCancellation *cancellation, unsigned long long *bytes)
 {
     if (cancellation.isCancelled) return WQMeasureResultCancelled;
@@ -3591,40 +3859,30 @@ WQMeasureResult wq_measure_tree(NSString *dir, WQScanCancellation *cancellation,
         return WQMeasureResultLimited;
     }
     if (!S_ISDIR(st.st_mode)) return WQMeasureResultLimited;
-    if (![NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:nil]) wq_grant(dir);
-
-    NSURL *root = [NSURL fileURLWithPath:dir isDirectory:YES];
-    NSArray<NSURLResourceKey> *keys = @[NSURLIsRegularFileKey, NSURLIsSymbolicLinkKey,
-                                       NSURLFileSizeKey, NSURLIsDirectoryKey];
-    __block BOOL limited = NO;
-    NSDirectoryEnumerator<NSURL *> *enumerator = [NSFileManager.defaultManager
-        enumeratorAtURL:root includingPropertiesForKeys:keys options:0
-           errorHandler:^BOOL(NSURL *errorURL, NSError *error) {
-        limited = YES;
-        wq_log(@"measure: cannot enumerate %@ (%@)", errorURL.path, error.localizedDescription ?: @"unknown error");
-        return YES;
-    }];
-    if (!enumerator) return WQMeasureResultLimited;
 
     unsigned long long total = 0;
-    for (NSURL *item in enumerator) @autoreleasepool {
+    __block BOOL limited = NO;
+    __block NSString *firstLimit = nil;
+    void (^noteLimit)(NSString *, int) = ^(NSString *what, int err) {
+        limited = YES;
+        if (!firstLimit) firstLimit = [NSString stringWithFormat:@"%@ (%@)", what, wq_errno(err)];
+    };
+    NSUInteger grantTries = 0, skipped = 0;
+    NSMutableArray<NSString *> *pending = [NSMutableArray arrayWithObject:dir];
+    while (pending.count) @autoreleasepool {
         if (cancellation.isCancelled) return WQMeasureResultCancelled;
-        NSNumber *isLink = nil, *isRegular = nil, *size = nil;
-        NSError *error = nil;
-        if (![item getResourceValue:&isLink forKey:NSURLIsSymbolicLinkKey error:&error] ||
-            ![item getResourceValue:&isRegular forKey:NSURLIsRegularFileKey error:&error]) {
-            limited = YES;
-            continue;
-        }
-        if (isLink.boolValue || !isRegular.boolValue) continue;
-        if (![item getResourceValue:&size forKey:NSURLFileSizeKey error:&error]) {
-            limited = YES;
-            continue;
-        }
-        total += size.unsignedLongLongValue;
+        NSString *path = pending.lastObject;
+        [pending removeLastObject];
+        BOOL isRoot = [path isEqualToString:dir];
+        int fd = wq_measure_open(path, isRoot, &grantTries);
+        // A subfolder removed since it was listed was simply not there.
+        if (fd < 0 && !isRoot && (errno == ENOENT || errno == ENOTDIR)) continue;
+        if (fd < 0) { noteLimit(path, errno); continue; }
+        wq_measure_directory(fd, path, cancellation, &total, pending, &skipped, noteLimit);
     }
     if (cancellation.isCancelled) return WQMeasureResultCancelled;
     if (bytes) *bytes = total;
+    if (firstLimit) wq_log(@"measure: %@ limited, first at %@", dir.lastPathComponent, firstLimit);
     return limited ? WQMeasureResultLimited : WQMeasureResultKnown;
 }
 
@@ -3676,11 +3934,6 @@ WQMeasureResult wq_measure_tree_resumable(NSString *dir, NSString *scope, NSStri
     // Small directories finish before the first save; a finished measurement
     // removes its journal.
     NSTimeInterval lastSave = NSDate.date.timeIntervalSinceReferenceDate;
-    // Sandbox tokens are asked for sparingly: a token for the measured folder
-    // covers its subfolders, so a denied subfolder gets at most a few tries per
-    // measurement (a failed query isn't remembered by wq_grant and costs two
-    // round trips under the global grant lock). EACCES is file permissions,
-    // which no token changes.
     __block NSUInteger grantTries = 0;
     __block NSUInteger skipped = 0;
     __block NSString *firstLimit = nil;
@@ -3698,47 +3951,13 @@ WQMeasureResult wq_measure_tree_resumable(NSString *dir, NSString *scope, NSStri
                 if (cancellation.isCancelled) return;
                 NSString *path = pending.lastObject;
                 [pending removeLastObject];
-                // Opened directly: the children come from this walk (lstat
-                // types), so a component can only be a link after a swap, and
-                // measuring never writes. Walking every path from "/" again
-                // cost about ten opens per directory.
                 BOOL isRoot = [path isEqualToString:dir];
-                int fd = open(path.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-                if (fd < 0 && (isRoot ? wq_is_denied(errno) : errno == EPERM && grantTries < 3)) {
-                    int denied = errno;
-                    if (!isRoot) grantTries++;
-                    if (wq_grant(path)) fd = open(path.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-                    else errno = denied;
-                }
+                int fd = wq_measure_open(path, isRoot, &grantTries);
                 // A subfolder removed since it was listed (crash logs and
                 // caches change while they are measured) was simply not there.
                 if (fd < 0 && !isRoot && (errno == ENOENT || errno == ENOTDIR)) { skipped++; continue; }
-                int openErr = errno;
-                DIR *stream = fd >= 0 ? fdopendir(fd) : NULL;
-                if (!stream) { if (fd >= 0) { openErr = errno; close(fd); } noteLimit(path, openErr); continue; }
-                struct dirent *entry;
-                errno = 0;
-                while ((entry = readdir(stream))) {
-                    if (cancellation.isCancelled) break;
-                    if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
-                    if (entry->d_type == DT_LNK) continue;
-                    struct stat st;
-                    if (fstatat(fd, entry->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0) {
-                        int err = errno;
-                        if (err == ENOENT) skipped++;   // removed since it was listed
-                        else noteLimit([path stringByAppendingPathComponent:@(entry->d_name)], err);
-                        errno = 0;
-                        continue;
-                    }
-                    if (S_ISREG(st.st_mode)) total += (unsigned long long)MAX((off_t)0, st.st_size);
-                    else if (S_ISDIR(st.st_mode)) {
-                        NSString *name = [NSFileManager.defaultManager stringWithFileSystemRepresentation:entry->d_name length:strlen(entry->d_name)];
-                        if (name) [pending addObject:[path stringByAppendingPathComponent:name]];
-                    }
-                    errno = 0;
-                }
-                if (errno) noteLimit(path, errno);
-                closedir(stream);
+                if (fd < 0) { noteLimit(path, errno); continue; }
+                wq_measure_directory(fd, path, cancellation, &total, pending, &skipped, noteLimit);
             } while (pending.count && CFAbsoluteTimeGetCurrent() - sliceStart < kWQMeasureSlice);
         });
         if (cancellation.isCancelled) return WQMeasureResultCancelled;
@@ -3887,6 +4106,30 @@ BOOL wq_purge_contents_cancellable(NSString *dir, unsigned long long *freed, WQS
     if (fd < 0) {
         if (errno == ENOENT) return YES;
         wq_log(@"purge: %@ -> unsafe ancestry or inaccessible (%@)", dir, wq_errno(errno));
+        return NO;
+    }
+    BOOL ok = wq_purge_fd(fd, dir, freed, cancellation);
+    close(fd);
+    return ok;
+}
+
+BOOL wq_purge_contents_expecting(NSString *dir, dev_t device, ino_t inode, unsigned long long *freed,
+                                 WQScanCancellation *cancellation)
+{
+    if (cancellation.isCancelled) return NO;
+    if (!WQAbsolutePathGrammar(WQCanonicalVarPath(dir))) return NO;
+    int fd = wq_open_directory(dir);
+    if (fd < 0) {
+        if (errno == ENOENT) return YES;
+        wq_log(@"purge: %@ -> unsafe ancestry or inaccessible (%@)", dir, wq_errno(errno));
+        return NO;
+    }
+    // The folder opened must be the one that was scanned and validated: a
+    // folder put in its place meanwhile is left alone.
+    struct stat opened;
+    if (fstat(fd, &opened) != 0 || !S_ISDIR(opened.st_mode) || opened.st_dev != device || opened.st_ino != inode) {
+        wq_log(@"purge: %@ -> not the folder that was scanned, left alone", dir);
+        close(fd);
         return NO;
     }
     BOOL ok = wq_purge_fd(fd, dir, freed, cancellation);

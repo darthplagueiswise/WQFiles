@@ -33,6 +33,74 @@ static void TestCountry(void)
     WQCheck([WQStoreIconsCountry(@"d&") isEqualToString:@"us"]);
 }
 
+static void TestLanguageCountry(void)
+{
+    WQCheck([WQStoreIconsLanguageCountry(@"zh-Hans-US") isEqualToString:@"cn"]);
+    WQCheck([WQStoreIconsLanguageCountry(@"zh-Hans") isEqualToString:@"cn"]);
+    WQCheck([WQStoreIconsLanguageCountry(@"zh_CN") isEqualToString:@"cn"]);
+    WQCheck([WQStoreIconsLanguageCountry(@"zh-Hant-US") isEqualToString:@"tw"]);
+    WQCheck([WQStoreIconsLanguageCountry(@"zh-Hant-HK") isEqualToString:@"hk"]);
+    WQCheck([WQStoreIconsLanguageCountry(@"zh-HK") isEqualToString:@"hk"]);
+    WQCheck([WQStoreIconsLanguageCountry(@"ja-US") isEqualToString:@"jp"]);
+    WQCheck([WQStoreIconsLanguageCountry(@"fil") isEqualToString:@"ph"]);
+    WQCheck(WQStoreIconsLanguageCountry(@"en-US") == nil);
+    WQCheck(WQStoreIconsLanguageCountry(@"") == nil);
+    WQCheck(WQStoreIconsLanguageCountry(nil) == nil);
+    WQCheck(WQStoreIconsLanguageCountry((NSString *)@42) == nil);
+}
+
+static void TestFallbackCountries(void)
+{
+    // US region, Chinese device language: China store, then nothing else new.
+    WQCheck(([WQStoreIconsFallbackCountries(@"US", @[@"zh-Hans-US", @"en-US"]) isEqualToArray:@[@"cn"]]));
+    WQCheck(([WQStoreIconsFallbackCountries(@"CN", @[@"zh-Hans-CN"]) isEqualToArray:@[@"us"]]));
+    WQCheck(([WQStoreIconsFallbackCountries(@"DE", @[@"en-DE", @"ja-DE"]) isEqualToArray:@[@"jp", @"us"]]));
+    WQCheck(([WQStoreIconsFallbackCountries(@"US", @[@"en-US"]) isEqualToArray:@[]]));
+    WQCheck(([WQStoreIconsFallbackCountries(nil, nil) isEqualToArray:@[]]));
+    // Only the first two languages count.
+    WQCheck(([WQStoreIconsFallbackCountries(@"GB", @[@"en", @"fr", @"ko"]) isEqualToArray:@[@"fr", @"us"]]));
+}
+
+static void TestSearch(void)
+{
+    NSURL *url = WQStoreIconsSearchURL(@"  红果短剧 & co ", @"CN");
+    NSURLComponents *parts = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
+    WQCheck([parts.host isEqualToString:@"itunes.apple.com"] && [parts.path isEqualToString:@"/search"]);
+    NSMutableDictionary *query = [NSMutableDictionary new];
+    for (NSURLQueryItem *item in parts.queryItems) query[item.name] = item.value;
+    WQCheck(([query isEqualToDictionary:@{ @"term": @"红果短剧 & co", @"country": @"cn", @"entity": @"software", @"limit": @"25" }]));
+    WQCheck(parts.queryItems.count == 4);   // "&" stayed inside the term
+    WQCheck(WQStoreIconsSearchURL(@"   ", @"us") == nil);
+    WQCheck(WQStoreIconsSearchURL(nil, @"us") == nil);
+    WQCheck(WQStoreIconsSearchURL([@"" stringByPaddingToLength:101 withString:@"a" startingAtIndex:0], @"us") == nil);
+
+    NSDictionary *response = @{ @"results": @[
+        @{ @"trackName": @"Spotify", @"sellerName": @"Spotify AB", @"bundleId": @"com.spotify.client",
+           @"artworkUrl100": @"https://is1-ssl.mzstatic.com/a/100x100bb.jpg" },
+        @{ @"trackName": @"No icon", @"bundleId": @"com.example.noicon", @"artworkUrl100": @"https://evil.example.com/100x100bb.jpg" },
+        @{ @"trackName": @"No id", @"artworkUrl100": @"https://is1-ssl.mzstatic.com/b/100x100bb.jpg" },
+        @{ @"trackName": @"Spotify again", @"bundleId": @"COM.SPOTIFY.CLIENT", @"artworkUrl100": @"https://is1-ssl.mzstatic.com/c/100x100bb.jpg" },
+        @{ @"trackName": @"Seller missing", @"bundleId": @"com.example.app", @"sellerName": @42,
+           @"artworkUrl60": @"https://is2-ssl.mzstatic.com/d/60x60bb.jpg" },
+        @"junk" ] };
+    NSData *json = [NSJSONSerialization dataWithJSONObject:response options:0 error:NULL];
+    NSMutableSet *seen = [NSMutableSet new];
+    NSArray<NSDictionary *> *results = WQStoreIconsSearchResults(json, seen);
+    WQCheck(results.count == 2);
+    WQCheck([results.firstObject[@"name"] isEqualToString:@"Spotify"]);
+    WQCheck([results.firstObject[@"seller"] isEqualToString:@"Spotify AB"]);
+    WQCheck([[results.firstObject[@"artwork"] absoluteString] isEqualToString:@"https://is1-ssl.mzstatic.com/a/120x120bb.png"]);
+    WQCheck([results.lastObject[@"seller"] isEqualToString:@""]);
+    // A second store's answer leaves out what the first already listed.
+    WQCheck(WQStoreIconsSearchResults(json, seen).count == 0);
+    // Not an answer (nil) is different from no apps found (empty).
+    WQCheck(WQStoreIconsSearchResults(nil, nil) == nil);
+    WQCheck(WQStoreIconsSearchResults([@"{\"results\":7}" dataUsingEncoding:NSUTF8StringEncoding], nil) == nil);
+    WQCheck(WQStoreIconsSearchResults([@"<html>busy</html>" dataUsingEncoding:NSUTF8StringEncoding], nil) == nil);
+    NSArray *none = WQStoreIconsSearchResults([@"{\"resultCount\":0,\"results\":[]}" dataUsingEncoding:NSUTF8StringEncoding], nil);
+    WQCheck(none != nil && none.count == 0);
+}
+
 static void TestLookupURL(void)
 {
     NSURL *url = WQStoreIconsLookupURL(@[@"com.facebook.Facebook", @"pinterest"], @"DE");
@@ -71,9 +139,12 @@ static void TestArtwork(void)
     WQCheck([[found[@"com.facebook.Facebook"] absoluteString] hasSuffix:@"/a/120x120bb.png"]);
     WQCheck([[found[@"pinterest"] absoluteString] hasSuffix:@"/b/120x120bb.png"]);   // matched case-insensitively, keyed as asked
     WQCheck(found[@"net.whatsapp.WhatsApp"] == nil);
-    WQCheck(WQStoreIconsArtwork([@"not json" dataUsingEncoding:NSUTF8StringEncoding], @[@"pinterest"]).count == 0);
-    WQCheck(WQStoreIconsArtwork([@"[1,2]" dataUsingEncoding:NSUTF8StringEncoding], @[@"pinterest"]).count == 0);
-    WQCheck(WQStoreIconsArtwork(nil, @[@"pinterest"]).count == 0);
+    // Not a lookup answer: nil, so nothing is recorded as missing for a week.
+    WQCheck(WQStoreIconsArtwork([@"not json" dataUsingEncoding:NSUTF8StringEncoding], @[@"pinterest"]) == nil);
+    WQCheck(WQStoreIconsArtwork([@"[1,2]" dataUsingEncoding:NSUTF8StringEncoding], @[@"pinterest"]) == nil);
+    WQCheck(WQStoreIconsArtwork(nil, @[@"pinterest"]) == nil);
+    NSDictionary *none = WQStoreIconsArtwork([@"{\"resultCount\":0,\"results\":[]}" dataUsingEncoding:NSUTF8StringEncoding], @[@"pinterest"]);
+    WQCheck(none != nil && none.count == 0);
 }
 
 int main(void)
@@ -81,7 +152,10 @@ int main(void)
     @autoreleasepool {
         TestEligible();
         TestCountry();
-        TestLookupURL();
+        TestLanguageCountry();
+    TestFallbackCountries();
+    TestSearch();
+    TestLookupURL();
         TestArtworkURL();
         TestArtwork();
     }
