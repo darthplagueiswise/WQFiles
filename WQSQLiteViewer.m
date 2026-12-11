@@ -505,8 +505,7 @@ static BOOL wq_sqlite_bind_typed(sqlite3_stmt *stmt, int index, NSString *text, 
 - (void)refreshIfChanged
 {
     // Changed through SQL (or another screen) since these rows were read.
-    if (_generation != _snapshot.generation) {
- [self reloadAllRows];
+    if (_generation != _snapshot.generation) [self reloadAllRows];
 }
 
 - (void)reloadAllRows

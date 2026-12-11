@@ -422,7 +422,7 @@ static const NSUInteger kViewLimit = 4 * 1024 * 1024;
     UISearchBar *_documentSearch;
     NSUInteger _findGeneration;
     NSRange _activeFindRange;
-    BOOL _jsonBOM;
+    BOOL _updatingFindAttributes, _jsonBOM;
 }
 
 static UIColor *wq_syntax_color(WQSyntaxKind kind)
@@ -497,7 +497,7 @@ static UIColor *wq_syntax_color(WQSyntaxKind kind)
 {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemBackgroundColor;
-    _textView = [[UITextView alloc] initUsingTextLayoutManager:NO];
+    _textView = [UITextView new];
     _textView.translatesAutoresizingMaskIntoConstraints = NO;
     _textView.font = WQEditorFont(UIFontWeightRegular, YES, NO);
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
@@ -749,23 +749,32 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
 
 - (void)updateFindHighlights
 {
-    NSLayoutManager *layout = _textView.layoutManager;
-    NSString *text = _textView.text;
+    if (_updatingFindAttributes || _textView.markedTextRange) return;
+    NSTextStorage *storage = _textView.textStorage;
+    NSString *text = storage.string;
     NSRange all = NSMakeRange(0, text.length);
     if (!all.length) return;
-    [layout removeTemporaryAttribute:NSBackgroundColorAttributeName forCharacterRange:all];
     NSString *query = _searchPanel.hidden ? nil : _documentSearch.text;
-    if (!query.length || query.length > 1024 || _textView.markedTextRange) return;
-    UIColor *color = WQEditorMatchColor();
-    for (NSUInteger start = 0; start < text.length;) {
-        NSRange hit = WQEditorMatchRange(text, query, NSMakeRange(start, text.length - start));
-        if (hit.location == NSNotFound) break;
-        [layout addTemporaryAttribute:NSBackgroundColorAttributeName value:color forCharacterRange:hit];
-        start = NSMaxRange(hit);
+    _updatingFindAttributes = YES;
+    [storage beginEditing];
+    [storage removeAttribute:NSBackgroundColorAttributeName range:all];
+    if (query.length && query.length <= 1024) {
+        UIColor *color = WQEditorMatchColor();
+        for (NSUInteger start = 0; start < text.length;) {
+            NSRange hit = WQEditorMatchRange(text, query, NSMakeRange(start, text.length - start));
+            if (hit.location == NSNotFound) break;
+            [storage addAttribute:NSBackgroundColorAttributeName value:color range:hit];
+            start = NSMaxRange(hit);
+        }
+        if (_activeFindRange.length && NSMaxRange(_activeFindRange) <= text.length)
+            [storage addAttribute:NSBackgroundColorAttributeName value:[UIColor.systemOrangeColor colorWithAlphaComponent:0.55]
+                           range:_activeFindRange];
     }
-    if (_activeFindRange.length && NSMaxRange(_activeFindRange) <= text.length)
-        [layout addTemporaryAttribute:NSBackgroundColorAttributeName value:[UIColor.systemOrangeColor colorWithAlphaComponent:0.55]
-                    forCharacterRange:_activeFindRange];
+    [storage endEditing];
+    NSMutableDictionary *typing = [_textView.typingAttributes mutableCopy];
+    [typing removeObjectForKey:NSBackgroundColorAttributeName];
+    _textView.typingAttributes = typing;
+    _updatingFindAttributes = NO;
 }
 
 - (NSArray<NSString *> *)textSnapshot
@@ -961,7 +970,7 @@ static UIImage *wq_downsampled_image(NSString *path, NSData *head, NSDictionary 
 
 - (void)textViewDidChange:(UITextView *)textView
 {
-    if (_editState.saving) return;
+    if (_editState.saving || _updatingFindAttributes) return;
     _findGeneration++;
     [_editState noteChange];
     _activeFindRange = NSMakeRange(0, 0);

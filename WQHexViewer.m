@@ -333,7 +333,7 @@ static void wqh_alert(UIViewController *host, NSString *title, NSString *message
             handler:^(UIAction *__unused action) { [weakSelf loadTextAtOffset:start + WQHexTextWindow]; }];
         if (!start) previous.attributes = UIMenuElementAttributesDisabled;
         if (start + WQHexTextWindow >= _size) next.attributes = UIMenuElementAttributesDisabled;
-        [options addObject:[UIMenu menuWithTitle:@"" options:UIMenuOptionsDisplayInline children:@[previous, next]]];
+        [options addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[previous, next]]];
     }
     [items addObject:[[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"]
         menu:[UIMenu menuWithChildren:options]]];
